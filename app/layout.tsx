@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "The Double — Шифрование и дешифрование",
-  description: "Инструмент для шифрования, дешифрования и распознавания шифров.",
+  title: "The Double — криптография и библиотека",
+  description: "Криптографические инструменты, генераторы, аккаунты и библиотека материалов.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
