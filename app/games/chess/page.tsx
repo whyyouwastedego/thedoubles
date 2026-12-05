@@ -358,7 +358,7 @@ export default function ChessPage() {
         {mode === "online" && <div className="chess-online-tools">
           <button className="tool-primary" onClick={createOnlineGame} disabled={busy || !userId}>＋ Создать комнату</button>
           <form onSubmit={event => { event.preventDefault(); void joinOnlineGame(); }}>
-            <input value={inviteCode} onChange={event => setInviteCode(event.target.value.toUpperCase())} maxLength={8} placeholder="Код приглашения"/>
+            <input value={inviteCode} onChange={event => setInviteCode(event.target.value.toUpperCase())} maxLength={16} placeholder="Код приглашения"/>
             <button className="tool-secondary" disabled={busy || !inviteCode.trim() || !userId}>Войти</button>
           </form>
           {onlineGame && <div className="chess-invite-box">
