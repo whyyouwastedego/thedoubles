@@ -1582,7 +1582,8 @@ html, body { margin: 0; min-height: 100%; }
 @media(max-width:600px){.feed-post-image-link{aspect-ratio:4/3;max-height:380px}.post-actions{gap:8px 12px}.post-comment-form{flex-direction:column}.post-share-chat select{width:100%;flex-basis:100%}}
 
 /* Profile verification and pinned posts */
-.verified-badge{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;background:#2388ed;color:white;font-size:13px;font-weight:800;vertical-align:middle;margin-left:5px}
+.verified-badge{display:inline-block;width:14px;height:12px;margin-left:5px;padding:0;border:0;border-radius:0;background:currentColor;color:#fff;font-size:0;line-height:0;vertical-align:middle;clip-path:polygon(0 45%,14% 30%,39% 57%,86% 0,100% 14%,42% 100%)}
+:root[data-theme="light"] .verified-badge{color:#111}
 .profile-verification-box{margin-top:18px;padding:16px;border:1px solid var(--line-hair);background:var(--bg-field)}
 .profile-verification-box h3{font-size:14px;margin:0 0 8px}
 .profile-verification-box p{font-size:12px;color:var(--ink-muted);margin:7px 0 12px}
@@ -1596,3 +1597,18 @@ html, body { margin: 0; min-height: 100%; }
 .chat-profile-link:hover{color:var(--brass)}
 .chat-window-head>div{display:flex;flex-direction:column;gap:3px}
 @media(max-width:600px){.profile-post-toolbar{align-items:flex-start}.profile-post-actions{width:100%}.profile-post-actions button{flex:1}.profile-verification-box{padding:12px}}
+
+/* Community identity and collaboration components */
+.post-comment{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:start;gap:8px}
+.post-comment-avatar{width:30px;height:30px;display:grid;place-items:center;overflow:hidden;background:var(--bg-active);border:1px solid var(--line-hair);color:var(--ink-secondary);font-size:12px;flex-shrink:0}
+.post-comment-avatar img{width:100%;height:100%;object-fit:cover}.post-comment-body{min-width:0}
+.post-comment-author{display:inline-flex;align-items:center;gap:3px;color:var(--ink-primary);text-decoration:none;font-size:12px;font-weight:650}
+.post-comment-delete{border:0;background:transparent;color:var(--ink-muted);font:inherit;font-size:11px;cursor:pointer;padding:3px 5px}.post-comment-delete:hover{color:var(--status-err)}
+.board-collab-grid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px;margin:12px 0}.board-members,.board-chat{min-width:0;border:1px solid var(--line-hair);background:var(--bg-pane);padding:12px}.board-members-list{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.board-member{display:flex;align-items:center;gap:7px;min-width:0;font-size:11px;color:var(--ink-secondary)}.board-member img,.board-member-avatar{width:28px;height:28px;object-fit:cover;display:grid;place-items:center;background:var(--bg-active);border:1px solid var(--line-hair);flex-shrink:0}
+.board-chat-messages{height:180px;overflow:auto;display:flex;flex-direction:column;gap:7px;margin:10px 0}.board-chat-message{padding:7px;background:var(--bg-field);overflow-wrap:anywhere;font-size:12px}.board-chat-message small{display:block;color:var(--ink-muted);font-size:10px;margin-bottom:3px}.board-chat-form{display:flex;gap:6px}.board-chat-form input{flex:1;min-width:0;background:var(--bg-field);border:1px solid var(--line-hair);color:var(--ink-primary);padding:8px;font:inherit}
+.book-contributor{display:flex;align-items:center;gap:8px;color:var(--ink-muted);font-size:11px;margin:4px 0 8px}.book-contributor a{color:var(--ink-secondary);text-decoration:none}.book-contributor-avatar{width:25px;height:25px;overflow:hidden;display:grid;place-items:center;background:var(--bg-active);border:1px solid var(--line-hair)}.book-contributor-avatar img{width:100%;height:100%;object-fit:cover}
+.chat-board-invite{display:flex;gap:8px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--line-hair)}.chat-board-invite select{min-width:0;flex:1;background:var(--bg-field);border:1px solid var(--line-hair);color:var(--ink-primary);padding:8px;font:inherit}
+@media(max-width:760px){.board-collab-grid{grid-template-columns:1fr}.board-chat-messages{height:140px}}
+
+.book-share-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.book-share-row select{flex:1;min-width:180px;background:var(--bg-field);border:1px solid var(--line-hair);color:var(--ink-primary);padding:8px;font:inherit}
+@media(max-width:600px){.book-share-row select,.book-share-row button{width:100%}}
