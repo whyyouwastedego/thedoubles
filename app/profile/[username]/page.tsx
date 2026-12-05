@@ -7,8 +7,7 @@ import DoubleLogo from "../../../components/brand/DoubleLogo";
 
 type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null };
 type PollOption = { id:string; label:string; position:number };
-type PollVote = { option_id:string; user_id:string };
-type Poll = { id:string; question:string; poll_options:PollOption[]; poll_votes:PollVote[] };
+type Poll = { id:string; question:string; poll_options:PollOption[] };
 type Post = { id:string; user_id:string; content:string; image_url:string|null; created_at:string; post_polls:Poll[]|Poll|null };
 
 const socials = [
@@ -35,7 +34,7 @@ export default function PublicProfilePage() {
       if (error || !data) { setNotice(error?.message || "Пользователь не найден."); return; }
       setProfile(data as Profile); setIsOwner(auth.user?.id === data.user_id);
       const {data:rows,error:postError} = await supabase.from("posts")
-        .select("id,user_id,content,image_url,created_at,post_polls(id,question,poll_options(id,label,position),poll_votes(option_id,user_id))")
+        .select("id,user_id,content,image_url,created_at,post_polls(id,question,poll_options(id,label,position))")
         .eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(100);
       if (!active) return;
       if (postError) setNotice("Не удалось загрузить публикации: " + postError.message);
@@ -63,15 +62,12 @@ export default function PublicProfilePage() {
         </div>
         <h2 className="feed-section-title">Публикации</h2>
         <div className="feed-list">{posts.map(post => {
-          const poll=Array.isArray(post.post_polls) ? post.post_polls[0] : post.post_polls, votes=poll?.poll_votes||[], total=votes.length;
+          const poll=Array.isArray(post.post_polls) ? post.post_polls[0] : post.post_polls;
           return <article className="feed-post" key={post.id}>
             <div className="feed-post-date">{new Date(post.created_at).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"})}</div>
             <p className="feed-post-content">{post.content}</p>
             {post.image_url && <a className="feed-post-image-link" href={post.image_url} target="_blank" rel="noopener noreferrer"><img className="feed-post-image" src={post.image_url} alt="Изображение публикации" loading="lazy"/></a>}
-            {poll && <section className="feed-poll"><h3>{poll.question}</h3>{poll.poll_options.slice().sort((a,b)=>a.position-b.position).map(option=>{
-              const count=votes.filter(v=>v.option_id===option.id).length;
-              return <div className="profile-poll-result" key={option.id}><span>{option.label}</span><strong>{total ? Math.round(count/total*100) : 0}% · {count}</strong></div>;
-            })}<div className="poll-total">{total} голосов</div></section>}
+            {poll && <section className="feed-poll"><h3>{poll.question}</h3>{poll.poll_options.slice().sort((a,b)=>a.position-b.position).map(option=><div className="profile-poll-result" key={option.id}><span>{option.label}</span></div>)}</section>}
           </article>;
         })}{posts.length===0 && !notice && <p className="tool-empty">У пользователя пока нет публикаций.</p>}</div>
       </>}
