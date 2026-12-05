@@ -1,0 +1,14 @@
+.logo {
+  display: block;
+  flex-shrink: 0;
+  height: 32px;
+  width: auto;
+  color: var(--double-logo-color, #181a1e);
+}
+@media (prefers-color-scheme: dark) {
+  .logo { color: var(--double-logo-color, #f1f2f4); }
+}
+:global([data-theme="light"]) .logo,
+:global(.light) .logo { color: var(--double-logo-color, #181a1e); }
+:global([data-theme="dark"]) .logo,
+:global(.dark) .logo { color: var(--double-logo-color, #f1f2f4); }
