@@ -1,5 +1,7 @@
 "use client";
 
+import DoubleLogo from "../../components/brand/DoubleLogo";
+
 import { useMemo, useState } from "react";
 
 type KeySize = 128 | 192 | 256;
@@ -67,7 +69,7 @@ export default function KeysPage() {
   return (
     <main className="keys-page">
       <header className="keys-topbar">
-        <a className="keys-brand" href="/">THE DOUBLE</a>
+        <a className="keys-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{ height: 30, color: "var(--chrome)" }} /></a>
         <nav aria-label="Навигация"><a href="/">← Вернуться к шифратору</a></nav>
       </header>
 
