@@ -495,7 +495,7 @@
 
   
   let currentCipherId = 'caesar';
-  let currentMode = 'encode';
+  let currentMode = 'decode';
 
   
   const cipherSelect = document.getElementById('cipherSelect');
