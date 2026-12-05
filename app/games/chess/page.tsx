@@ -21,10 +21,24 @@ type OnlineGame = {
 };
 
 const files = "abcdefgh";
-const glyph: Record<string,string> = {
-  wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",
-  bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"
-};
+function ChessPiece({type,color}:{type:string;color:"w"|"b"}) {
+  const white=color==="w";
+  const fill=white?"url(#piece-white)":"url(#piece-black)";
+  const stroke=white?"#4b5158":"#101820";
+  const common={fill,stroke,strokeWidth:1.35,strokeLinejoin:"round" as const,strokeLinecap:"round" as const};
+  const base=<><path d="M7 28h18l-1.8 3.5H8.8z" {...common}/><path d="M9 25.5h14v2.8H9z" {...common}/></>;
+  let shape;
+  switch(type){
+    case "k": shape=<><path d="M16 3v7M12.5 6.5h7" stroke={stroke} strokeWidth="2.4" strokeLinecap="round"/><path d="M10 12c-1.8 2.4-1.6 5.2.1 7.3l-2.5 6.2h17l-2.5-6.2c1.7-2.1 1.9-4.9.1-7.3-3.2 2-7.8 2-12.2 0Z" {...common}/>{base}</>;break;
+    case "q": shape=<><path d="m7 11-3-5 6 2 6-5 6 5 6-2-3 5-2 13H9L7 11Z" {...common}/><path d="M8 14h16M9 20h14" stroke={stroke} strokeWidth="1.2"/>{[4,10,16,22,28].map(x=><circle key={x} cx={x} cy={5+(x===16? -2:0)} r="1.8" {...common}/>)}{base}</>;break;
+    case "r": shape=<><path d="M7 5h5v4h3V5h5v4h3v17H7V9h3V5Z" {...common}/><path d="M10 13h12M10 18h12" stroke={stroke} strokeWidth="1.2"/>{base}</>;break;
+    case "b": shape=<><path d="M16 4c-5 3-8 7-7 12 .4 2 2 3.5 2 5h10c0-1.5 1.6-3 2-5 1-5-2-9-7-12Z" {...common}/><path d="m12 8 8 8" stroke={stroke} strokeWidth="1.8"/><path d="M11 22h10" stroke={stroke} strokeWidth="1.4"/>{base}</>;break;
+    case "n": shape=<><path d="M8 25c1-4-1-7-2-10 3-1 4-4 4-7 4 1 6-1 8-4 4 4 7 8 6 13l-2 8H8Z" {...common}/><path d="m10 8 5 4-3 2M19 11h.1" stroke={stroke} strokeWidth="1.6"/><circle cx="19" cy="11" r="1" fill={stroke}/>{base}</>;break;
+    default: shape=<><path d="M16 7c-4 0-7 4-7 9 0 3 1 5 2 7h10c1-2 2-4 2-7 0-5-3-9-7-9Z" {...common}/><circle cx="16" cy="5" r="3.4" {...common}/>{base}</>;
+  }
+  return <svg className={"chess-piece "+(white?"white-piece":"black-piece")} viewBox="0 0 32 34" aria-hidden="true"><defs><linearGradient id="piece-white" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fffef8"/><stop offset="1" stopColor="#c9c8c0"/></linearGradient><linearGradient id="piece-black" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#69717b"/><stop offset="1" stopColor="#171c23"/></linearGradient></defs>{shape}</svg>;
+}
+
 const levels = [
   { name:"Очень легко", skill:0, depth:5 },
   { name:"Легко", skill:2, depth:7 },
@@ -382,7 +396,7 @@ export default function ChessPage() {
               const dark = (row + col) % 2 === 1;
               const target = targets.includes(square);
               return <button key={square} type="button" role="gridcell" aria-label={square} className={"chess-square " + (dark ? "dark" : "light") + (selected === square ? " selected" : "") + (target ? " target" : "")} onClick={() => clickSquare(square)}>
-                {piece && <span className={"chess-piece " + (piece.color === "w" ? "white-piece" : "black-piece")}>{glyph[piece.color + piece.type]}</span>}
+                {piece && <ChessPiece type={piece.type} color={piece.color}/>}
                 {target && !piece && <span className="chess-dot"/>}{target && piece && <span className="chess-capture"/>}
                 {col === 0 && <small className="chess-rank">{flipped ? row+1 : 8-row}</small>}{row === 7 && <small className="chess-file">{files[flipped ? 7-col : col]}</small>}
               </button>;
@@ -395,7 +409,7 @@ export default function ChessPage() {
             {promotionChoice && <div className="chess-promotion-picker">
               <strong>Выбери фигуру для превращения</strong>
               <div>
-                {(["q","r","b","n"] as const).map(piece => <button key={piece} type="button" onClick={() => { const choice = promotionChoice; if (!choice) return; setPromotionChoice(null); void playMove(choice.from, choice.to, piece); }}>{({q:"♛ Ферзь",r:"♜ Ладья",b:"♝ Слон",n:"♞ Конь"})[piece]}</button>)}
+                {(["q","r","b","n"] as const).map(piece => <button key={piece} type="button" onClick={() => { const choice = promotionChoice; if (!choice) return; setPromotionChoice(null); void playMove(choice.from, choice.to, piece); }}>{({q:"Ферзь",r:"Ладья",b:"Слон",n:"Конь"})[piece]}</button>)}
                 <button type="button" onClick={() => setPromotionChoice(null)}>Отмена</button>
               </div>
             </div>}
