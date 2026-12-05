@@ -142,7 +142,7 @@ export default function ChessPage() {
       worker.current = engine;
       engine.onmessage = (event: MessageEvent<string>) => {
         if (!active) return;
-        const messages = String(event.data ?? "").split(/\\r?\\n/).map(item => item.trim()).filter(Boolean);
+        const messages = String(event.data ?? "").split(/\r?\n/.map(item => item.trim()).filter(Boolean);
         for (const line of messages) {
           if (line === "uciok") {
             engine.postMessage("isready");
@@ -159,7 +159,7 @@ export default function ChessPage() {
 
           engineBusy.current = false;
           setEngineThinking(false);
-          const move = line.split(/\\s+/)[1];
+          const move = line.split(/\s+/)[1];
           if (modeRef.current !== "computer") continue;
           if (!move || move === "(none)" || game.current.fen() !== engineFen.current) {
             if (game.current.turn() === "b" && !game.current.isGameOver()) {
