@@ -39,6 +39,9 @@ $function$;
 revoke all on function public.create_shared_board(text) from public, anon;
 grant execute on function public.create_shared_board(text) to authenticated;
 
+-- Remove the reactions feature and its stored rows.
+drop table if exists public.message_reactions;
+
 -- One counted view per signed-in user per post.
 create table if not exists public.post_views (
   post_id uuid not null references public.posts(id) on delete cascade,
