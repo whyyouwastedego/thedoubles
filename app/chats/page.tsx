@@ -7,6 +7,8 @@ import DoubleLogo from "../../components/brand/DoubleLogo";
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean };
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string; is_group?: boolean; group_name?: string | null; created_by?: string | null };
 type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null };
+type Reaction = {message_id:string;user_id:string;emoji:string};
+const reactionChoices = ["👍","❤️","😂","😮","😢","🔥"];
 
 export default function ChatsPage() {
   const [userId, setUserId] = useState("");
@@ -14,7 +16,7 @@ export default function ChatsPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [people, setPeople] = useState<Record<string, Profile>>({});
   const [active, setActive] = useState<Conversation | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);\n  const [reactions,setReactions]=useState<Reaction[]>([]);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("Загрузка чатов…");
@@ -123,7 +125,7 @@ export default function ChatsPage() {
     setBusy(false);
   }
 
-  async function sendMessage(event: React.FormEvent) {
+  async function toggleReaction(messageId:string,emoji:string){if(!supabase||!userId)return;const current=reactions.find(item=>item.message_id===messageId&&item.user_id===userId);const result=current?.emoji===emoji?await supabase.from("message_reactions").delete().eq("message_id",messageId).eq("user_id",userId):await supabase.from("message_reactions").upsert({message_id:messageId,user_id:userId,emoji},{onConflict:"message_id,user_id"});if(result.error)setNotice("Не удалось поставить реакцию: "+result.error.message);else if(active)await loadMessages(active.id);}\n\n  async function sendMessage(event: React.FormEvent) {
     event.preventDefault();
     const body = draft.trim();
     if (!supabase || !active || (!body && !photo) || !userId) return;
@@ -215,6 +217,7 @@ export default function ChatsPage() {
               {m.body && <p>{(m.body.startsWith("[[BOARD_INVITE:")?m.body.slice(m.body.indexOf("]]" )+2).trim():m.body)}</p>}{m.body?.startsWith("[[BOARD_INVITE:")&&m.sender_id!==userId&&<button className="tool-secondary" type="button" onClick={()=>acceptBoardInvite(m)}>Принять приглашение в доску</button>}
               {m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
               {m.attachment_name && <small className="chat-attachment-name">{m.attachment_name}</small>}
+              <div className="chat-message-reactions">{reactionChoices.map(emoji=>{const picked=reactions.filter(item=>item.message_id===m.id&&item.emoji===emoji);return <button key={emoji} type="button" className={picked.some(item=>item.user_id===userId)?"selected":""} onClick={()=>toggleReaction(m.id,emoji)} aria-label={"Реакция "+emoji}>{emoji}{picked.length>0&&<small>{picked.length}</small>}</button>;})}</div>
               <time>{new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</time>
             </div>)}{messages.length === 0 && <p className="chat-empty">Это начало вашей переписки.</p>}</div>
             <form className="chat-compose chat-compose-stack" onSubmit={sendMessage}>
