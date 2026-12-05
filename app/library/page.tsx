@@ -69,7 +69,7 @@ export default function LibraryPage() {
   async function saveBook(event: React.FormEvent) {
     event.preventDefault();
     if (!supabase || !canManage) return;
-    const allowedTypes=["application/pdf","application/epub+zip","application/x-mobipocket-ebook","application/vnd.amazon.ebook","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.oasis.opendocument.text","application/rtf","text/rtf","text/plain","text/markdown","text/html"];
+    const allowedTypes=["application/pdf","application/epub+zip","application/x-mobipocket-ebook","application/vnd.amazon.ebook","application/vnd.amazon.mobi8-ebook","application/octet-stream","application/x-fictionbook+xml","image/vnd.djvu","application/vnd.comicbook+zip","application/vnd.comicbook-rar","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.oasis.opendocument.text","application/rtf","text/rtf","text/plain","text/markdown","text/html"];
     if(pdfFile && (pdfFile.size>50*1024*1024 || (pdfFile.type && !allowedTypes.includes(pdfFile.type)))){setNotice("Формат не поддерживается или файл больше 50 МБ.");return;}
     let nextPdfPath=pdfPath,nextAttachmentPath=attachmentPath,nextAttachmentName=attachmentName,nextAttachmentType=attachmentType;
     if(pdfFile){
@@ -115,7 +115,7 @@ export default function LibraryPage() {
         <label className="tool-field"><span>Краткое описание</span><textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
         <label className="tool-field"><span>Текст / заметки</span><textarea rows={8} value={content} onChange={(e) => setContent(e.target.value)} /></label>
         <label className="tool-field"><span>Ссылка на внешний источник (не встраивается в ридер)</span><input type="url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://" /></label>
-        <label className="tool-field"><span>Файл книги или документа (PDF, EPUB, MOBI, DOC/DOCX, ODT, RTF, TXT, MD, HTML; до 50 МБ)</span><input type="file" accept=".pdf,.epub,.mobi,.azw,.azw3,.doc,.docx,.odt,.rtf,.txt,.md,.html,.htm,application/pdf,application/epub+zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/html" onChange={e=>setPdfFile(e.target.files?.[0]||null)}/></label>
+        <label className="tool-field"><span>Файл книги или документа (PDF, EPUB, MOBI, AZW/AZW3, FB2, DJVU, CBZ/CBR, DOC/DOCX, ODT, RTF, TXT, MD, HTML; до 50 МБ)</span><input type="file" accept=".pdf,.epub,.mobi,.azw,.azw3,.fb2,.djvu,.cbz,.cbr,.doc,.docx,.odt,.rtf,.txt,.md,.html,.htm,application/pdf,application/epub+zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/html" onChange={e=>setPdfFile(e.target.files?.[0]||null)}/></label>
         {(pdfPath||attachmentPath) && <p className="tool-status">Файл уже прикреплён. {pdfFile?"Будет заменён выбранным файлом.":"Оставьте поле пустым, чтобы сохранить текущий файл."}</p>}
         {pdfFile && <p className="tool-status">Выбран файл: {pdfFile.name}</p>}
         <label className="tool-check"><input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />Опубликовать материал</label>
