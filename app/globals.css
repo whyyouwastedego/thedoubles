@@ -1675,3 +1675,7 @@ html, body { margin: 0; min-height: 100%; }
 .verified-badge{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;position:relative;top:-.06em;flex:0 0 auto}
 .feed-post-author,.feed-post-author a,.post-comment-author,.book-contributor>span:last-child{display:inline-flex;align-items:center;gap:3px}
 .chat-group-picks label{min-height:30px}
+
+.book-pdf-reader{margin-top:14px;border:1px solid var(--line-hair);background:var(--bg-field)}
+.book-pdf-reader summary{padding:11px 13px;color:var(--ink-primary);cursor:pointer;font-size:12px}
+.book-pdf-reader iframe{display:block;width:100%;height:min(78vh,900px);min-height:520px;border:0;background:#fff}
