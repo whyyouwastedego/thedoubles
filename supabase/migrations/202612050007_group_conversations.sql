@@ -8,6 +8,28 @@ alter table public.conversations
   add column if not exists group_name text,
   add column if not exists created_by uuid references auth.users(id) on delete set null;
 
+do $
+declare c record;
+begin
+  -- The old pair-only unique constraint cannot represent multiple group chats.
+  for c in
+    select conname
+    from pg_constraint
+    where conrelid = 'public.conversations'::regclass
+      and contype = 'u'
+      and (select array_agg(a.attname order by a.attname)
+           from unnest(conkey) as k(attnum)
+           join pg_attribute a on a.attrelid = conrelid and a.attnum = k.attnum)
+          @> array['user_one','user_two']::name[]
+  loop
+    execute format('alter table public.conversations drop constraint %I', c.conname);
+  end loop;
+end $;
+
+create unique index if not exists conversations_direct_pair_unique_idx
+on public.conversations (least(user_one, user_two), greatest(user_one, user_two))
+where is_group = false;
+
 create table if not exists public.conversation_members (
   conversation_id uuid not null references public.conversations(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -27,11 +49,7 @@ alter table public.conversation_members enable row level security;
 drop policy if exists "Conversation members read group membership" on public.conversation_members;
 create policy "Conversation members read group membership"
 on public.conversation_members for select to authenticated
-using (exists (
-  select 1 from public.conversation_members mine
-  where mine.conversation_id = conversation_members.conversation_id
-    and mine.user_id = auth.uid()
-));
+using (user_id = auth.uid());
 
 drop policy if exists "Group members read conversations" on public.conversations;
 create policy "Group members read conversations"
@@ -84,7 +102,7 @@ begin
 
   select count(distinct member_id)
   into unique_member_count
-  from unnest(member_ids) as member_id;
+  from unnest(member_ids) as members(member_id);
 
   if unique_member_count <> cardinality(member_ids)
      or not (auth.uid() = any(member_ids)) then
@@ -92,14 +110,14 @@ begin
   end if;
 
   if exists (
-    select 1 from unnest(member_ids) as member_id
-    where not exists (select 1 from auth.users u where u.id = member_id)
+    select 1 from unnest(member_ids) as members(member_id)
+    where not exists (select 1 from auth.users u where u.id = members.member_id)
   ) then
     raise exception 'One or more participants do not exist';
   end if;
 
   select member_id into first_other
-  from unnest(member_ids) as member_id
+  from unnest(member_ids) as members(member_id)
   where member_id <> auth.uid()
   limit 1;
 
