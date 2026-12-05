@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import DoubleLogo from "../../components/brand/DoubleLogo";
 
-type Book = { id: string; title: string; author: string | null; genre: string | null; description: string | null; content: string | null; source_url: string | null; pdf_path?: string | null; published: boolean; created_at: string; created_by?:string|null };
+type Book = { id: string; title: string; author: string | null; genre: string | null; description: string | null; content: string | null; source_url: string | null; pdf_path?: string | null; file_path?:string|null; file_name?:string|null; file_type?:string|null; published: boolean; created_at: string; created_by?:string|null };
 type Contributor={user_id:string;username:string;display_name:string;avatar_url:string|null;is_verified:boolean};
 
 export default function LibraryPage() {
@@ -28,6 +28,10 @@ export default function LibraryPage() {
   const [published, setPublished] = useState(true);
   const [pdfFile,setPdfFile]=useState<File|null>(null);
   const [pdfPath,setPdfPath]=useState<string|null>(null);
+  const [bookFile,setBookFile]=useState<File|null>(null);
+  const [bookFilePath,setBookFilePath]=useState<string|null>(null);
+  const [bookFileName,setBookFileName]=useState<string|null>(null);
+  const [bookFileType,setBookFileType]=useState<string|null>(null);
   const [editorOpen,setEditorOpen]=useState(false);
 
   async function load() {
@@ -55,11 +59,11 @@ export default function LibraryPage() {
   }, []);
 
   function resetForm() {
-    setEditing(null); setTitle(""); setAuthor(""); setGenre(""); setDescription(""); setContent(""); setSourceUrl(""); setPublished(true); setPdfFile(null); setPdfPath(null);
+    setEditing(null); setTitle(""); setAuthor(""); setGenre(""); setDescription(""); setContent(""); setSourceUrl(""); setPublished(true); setPdfFile(null); setPdfPath(null); setBookFile(null); setBookFilePath(null); setBookFileName(null); setBookFileType(null);
   }
 
   function editBook(book: Book) {
-    setEditing(book.id); setTitle(book.title); setAuthor(book.author || ""); setGenre(book.genre || ""); setDescription(book.description || ""); setContent(book.content || ""); setSourceUrl(book.source_url || ""); setPublished(book.published); setPdfPath(book.pdf_path||null); setPdfFile(null);
+    setEditing(book.id); setTitle(book.title); setAuthor(book.author || ""); setGenre(book.genre || ""); setDescription(book.description || ""); setContent(book.content || ""); setSourceUrl(book.source_url || ""); setPublished(book.published); setPdfPath(book.pdf_path||null); setPdfFile(null); setBookFile(null); setBookFilePath(book.file_path||null); setBookFileName(book.file_name||null); setBookFileType(book.file_type||null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -74,7 +78,15 @@ export default function LibraryPage() {
       if(uploadError){setNotice("Не удалось загрузить PDF: "+uploadError.message);return;}
       nextPdfPath=path;
     }
-    const payload = { title, author: author || null, genre: genre || null, description: description || null, content: content || null, source_url: sourceUrl || null, pdf_path:nextPdfPath, published, ...(!editing ? {created_by:userId} : {}) };
+    let nextFilePath=bookFilePath,nextFileName=bookFileName,nextFileType=bookFileType;
+    if(bookFile){
+      if(bookFile.size>50*1024*1024){setNotice("Файл книги не должен превышать 50 МБ.");return;}
+      const safeName=bookFile.name.replace(/[^a-zA-Z0-9._-]/g,"_");const path=(userId||"")+"/"+crypto.randomUUID()+"-"+safeName;
+      const {error:uploadError}=await supabase.storage.from("literature-files").upload(path,bookFile,{contentType:bookFile.type||"application/octet-stream",upsert:false});
+      if(uploadError){setNotice("Не удалось загрузить файл: "+uploadError.message);return;}
+      nextFilePath=path;nextFileName=bookFile.name;nextFileType=bookFile.type||"application/octet-stream";
+    }
+    const payload = { title, author: author || null, genre: genre || null, description: description || null, content: content || null, source_url: sourceUrl || null, pdf_path:nextPdfPath, file_path:nextFilePath, file_name:nextFileName, file_type:nextFileType, published, ...(!editing ? {created_by:userId} : {}) };
     const result = editing
       ? await supabase.from("literature").update(payload).eq("id", editing)
       : await supabase.from("literature").insert(payload);
@@ -109,7 +121,10 @@ export default function LibraryPage() {
         <label className="tool-field"><span>Краткое описание</span><textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
         <label className="tool-field"><span>Текст / заметки</span><textarea rows={8} value={content} onChange={(e) => setContent(e.target.value)} /></label>
         <label className="tool-field"><span>Ссылка на внешний источник (не встраивается в ридер)</span><input type="url" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://" /></label>
-        <label className="tool-field"><span>Полный PDF-файл для чтения на сайте (до 50 МБ)</span><input type="file" accept="application/pdf,.pdf" onChange={e=>setPdfFile(e.target.files?.[0]||null)}/></label>
+        <label className="tool-field"><span>PDF для встроенного ридера (до 50 МБ)</span><input type="file" accept="application/pdf,.pdf" onChange={e=>setPdfFile(e.target.files?.[0]||null)}/></label>
+        <label className="tool-field"><span>Файл книги или материала — EPUB, MOBI, FB2, DOCX, DOC, TXT, RTF, ODT, ZIP и другие форматы (до 50 МБ)</span><input type="file" accept="*/*" onChange={e=>setBookFile(e.target.files?.[0]||null)}/></label>
+        {bookFilePath&&<p className="tool-status">Прикреплён файл: {bookFileName||bookFilePath}. {bookFile?"Будет заменён выбранным файлом.":"Оставьте поле пустым, чтобы сохранить текущий."}</p>}
+        {bookFile&&<p className="tool-status">Выбран файл: {bookFile.name}</p> }
         {pdfPath && <p className="tool-status">PDF уже прикреплён. {pdfFile?"Будет заменён выбранным файлом.":"Оставьте поле пустым, чтобы сохранить текущий файл."}</p>}
         {pdfFile && <p className="tool-status">Выбран файл: {pdfFile.name}</p>}
         <label className="tool-check"><input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />Опубликовать материал</label>
@@ -122,6 +137,7 @@ export default function LibraryPage() {
         {book.author && <p className="tool-book-author">{book.author}</p>}{contributors[book.created_by||""]&&<div className="book-contributor"><span className="book-contributor-avatar">{contributors[book.created_by||""]!.avatar_url?<img src={contributors[book.created_by||""]!.avatar_url!} alt=""/>:(contributors[book.created_by||""]!.display_name||"У").slice(0,1).toUpperCase()}</span><span>Добавил(а): <a href={"/profile/"+encodeURIComponent(contributors[book.created_by||""]!.username)}>{contributors[book.created_by||""]!.display_name}</a> {contributors[book.created_by||""]!.is_verified&&<span className="verified-badge">✓</span>}</span></div>}
         {book.description && <p>{book.description}</p>}
         {book.content && <details><summary>Читать материал</summary><div className="tool-book-content">{book.content}</div></details>}
+        {book.file_path&&<p><a className="tool-book-link" href={supabase?.storage.from("literature-files").getPublicUrl(book.file_path).data.publicUrl} target="_blank" rel="noreferrer" download={book.file_name||true}>Скачать файл: {book.file_name||"Материал"} ↧</a></p>}
         {book.pdf_path && <details className="book-pdf-reader"><summary>Читать PDF на сайте</summary><iframe src={supabase?.storage.from("literature-pdfs").getPublicUrl(book.pdf_path).data.publicUrl+"#toolbar=1&navpanes=0"} title={"Чтение: "+book.title} loading="lazy"/></details>}
         {book.source_url && <a className="tool-book-link" href={book.source_url} target="_blank" rel="noreferrer">Открыть источник ↗</a>}{signedIn&&<details className="post-share-menu book-share-menu"><summary aria-label="Поделиться книгой" title="Поделиться">↗</summary><div><select value={shareTarget[book.id]||""} onChange={e=>setShareTarget(items=>({...items,[book.id]:e.target.value}))}><option value="">Кому отправить…</option>{people.map(person=><option key={person.user_id} value={person.user_id}>{person.display_name} (@{person.username})</option>)}</select><button className="tool-secondary" type="button" disabled={!shareTarget[book.id]} onClick={()=>shareBook(book)}>Отправить</button></div></details>}
         {canManage && <div className="tool-actions"><button onClick={() => editBook(book)}>Изменить</button>{isAdmin && <button onClick={() => removeBook(book.id)}>Удалить</button>}</div>}
