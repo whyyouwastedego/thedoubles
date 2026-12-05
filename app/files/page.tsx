@@ -14,7 +14,7 @@ function join(parts: Uint8Array[]) {
 }
 
 function download(data: Uint8Array, name: string) {
-  const url = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
+  const url = URL.createObjectURL(new Blob([data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer], { type: "application/octet-stream" }));
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = name;
