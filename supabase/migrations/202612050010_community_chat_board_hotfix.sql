@@ -104,6 +104,33 @@ revoke all on function public.create_group_conversation(uuid[], text) from publi
 grant execute on function public.create_group_conversation(uuid[], text) to authenticated;
 grant select on public.conversation_members to authenticated;
 
+drop policy if exists "Group members read conversations" on public.conversations;
+create policy "Group members read conversations"
+  on public.conversations for select to authenticated
+  using (exists (
+    select 1 from public.conversation_members cm
+    where cm.conversation_id = conversations.id and cm.user_id = auth.uid()
+  ));
+
+drop policy if exists "Group members read messages" on public.messages;
+create policy "Group members read messages"
+  on public.messages for select to authenticated
+  using (exists (
+    select 1 from public.conversation_members cm
+    where cm.conversation_id = messages.conversation_id and cm.user_id = auth.uid()
+  ));
+
+drop policy if exists "Group members send messages" on public.messages;
+create policy "Group members send messages"
+  on public.messages for insert to authenticated
+  with check (
+    sender_id = auth.uid()
+    and exists (
+      select 1 from public.conversation_members cm
+      where cm.conversation_id = messages.conversation_id and cm.user_id = auth.uid()
+    )
+  );
+
 -- Recreate the board owner helper and RPC explicitly so PostgREST can discover them.
 alter table public.boards enable row level security;
 alter table public.board_members enable row level security;
