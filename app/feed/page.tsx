@@ -7,7 +7,7 @@ import DoubleLogo from "../../components/brand/DoubleLogo";
 type PollOption = { id: string; label: string; position: number };
 type PollVote = { option_id: string; user_id: string };
 type Poll = { id: string; question: string; poll_options: PollOption[]; poll_votes: PollVote[] };
-type Post = { id: string; user_id: string; content: string; image_url: string | null; created_at: string; post_polls: Poll[] | null };
+type Post = { id: string; user_id: string; content: string; image_url: string | null; created_at: string; post_polls: Poll[] | Poll | null };
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null };
 
 const imageTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -142,7 +142,7 @@ export default function FeedPage() {
       <div className="feed-list">
         {posts.map(post => {
           const author = profiles[post.user_id];
-          const poll = post.post_polls?.[0];
+          const poll = Array.isArray(post.post_polls) ? post.post_polls[0] : post.post_polls;
           const votes = poll?.poll_votes || [];
           const myVote = votes.some(vote => vote.user_id === userId);
           const totalVotes = votes.length;
