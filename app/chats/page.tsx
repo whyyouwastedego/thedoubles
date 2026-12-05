@@ -5,7 +5,7 @@ import { supabase } from "../../lib/supabase";
 import DoubleLogo from "../../components/brand/DoubleLogo";
 
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean };
-type Conversation = { id: string; user_one: string; user_two: string; updated_at: string };
+type Conversation = { id: string; user_one: string; user_two: string; updated_at: string; is_group?: boolean; group_name?: string | null; created_by?: string | null };
 type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null };
 
 export default function ChatsPage() {
@@ -22,15 +22,18 @@ export default function ChatsPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [myBoards,setMyBoards]=useState<{id:string;name:string}[]>([]);
   const [boardInviteId,setBoardInviteId]=useState("");
+  const [groupMode,setGroupMode]=useState(false);
+  const [groupTitle,setGroupTitle]=useState("");
+  const [selectedMembers,setSelectedMembers]=useState<string[]>([]);
 
   const loadConversations = useCallback(async (id: string) => {
     if (!supabase) return;
     const { data, error } = await supabase.from("conversations").select("id,user_one,user_two,updated_at")
       .or(`user_one.eq.${id},user_two.eq.${id}`).order("updated_at", { ascending: false });
     if (error) { setNotice(error.message); return; }
-    const rows = (data || []) as Conversation[];
+    const rows = merged as Conversation[];
     setConversations(rows);
-    const otherIds = [...new Set(rows.map(c => c.user_one === id ? c.user_two : c.user_one))];
+    const otherIds = [...new Set(rows.flatMap(c => c.is_group ? [] : [c.user_one === id ? c.user_two : c.user_one]))];
     if (otherIds.length) {
       const { data: userRows } = await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id", otherIds);
       const map: Record<string, Profile> = {};
@@ -95,6 +98,23 @@ export default function ChatsPage() {
     setBusy(false);
   }
 
+  async function createGroup() {
+    if (!supabase || !userId || selectedMembers.length < 2) { setNotice("Выберите минимум двух участников."); return; }
+    setBusy(true);
+    const { data, error } = await supabase.rpc("create_group_conversation", {
+      member_ids: [userId, ...selectedMembers], group_title: groupTitle.trim() || null
+    });
+    if (error) setNotice("Не удалось создать группу: " + error.message);
+    else {
+      setGroupMode(false); setGroupTitle(""); setSelectedMembers([]);
+      await loadConversations(userId);
+      const { data: created } = await supabase.from("conversations").select("id,user_one,user_two,updated_at,is_group,group_name,created_by").eq("id", data).single();
+      if (created) setActive(created as Conversation);
+      setNotice("Групповой чат создан.");
+    }
+    setBusy(false);
+  }
+
   async function sendMessage(event: React.FormEvent) {
     event.preventDefault();
     const body = draft.trim();
@@ -146,11 +166,18 @@ export default function ChatsPage() {
             const otherId = c.user_one === userId ? c.user_two : c.user_one;
             const person = people[otherId];
             return <button className={active?.id === c.id ? "chat-person active" : "chat-person"} key={c.id} onClick={() => setActive(c)}>
-              <span className="chat-avatar">{person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}</span>
-              <span><strong>{person?.display_name || "Участник"} {person?.is_verified&&<span className="verified-badge">✓</span>}</strong><small>@{person?.username || "user"}</small></span>
+              <span className="chat-avatar">{c.is_group ? "◎" : person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}</span>
+              <span><strong>{c.is_group ? (c.group_name || "Групповой чат") : person?.display_name || "Участник"} {!c.is_group && person?.is_verified&&<span className="verified-badge">✓</span>}</strong><small>{c.is_group ? "Группа" : "@" + (person?.username || "user")}</small></span>
             </button>;
           })}
           <h2 className="chat-new-title">Новый диалог</h2>
+          <button type="button" className="tool-secondary chat-group-toggle" onClick={() => setGroupMode(v => !v)}>{groupMode ? "Отмена" : "＋ Создать групповой чат"}</button>
+          {groupMode && <div className="chat-group-create">
+            <input className="chat-search" value={groupTitle} onChange={e => setGroupTitle(e.target.value)} placeholder="Название группы (необязательно)"/>
+            <p>Выбери участников (минимум 2): {selectedMembers.length}</p>
+            <div className="chat-group-picks">{profiles.map(p => <label key={p.user_id}><input type="checkbox" checked={selectedMembers.includes(p.user_id)} onChange={e => setSelectedMembers(list => e.target.checked ? [...list,p.user_id] : list.filter(id => id !== p.user_id))}/><span>{p.display_name} {p.is_verified && <span className="verified-badge">✓</span>}</span></label>)}</div>
+            <button type="button" className="tool-primary" disabled={busy || selectedMembers.length < 2} onClick={createGroup}>Создать группу</button>
+          </div>
           <input className="chat-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Найти участника…"/>
           <div className="chat-people">{filtered.map(p => <button className="chat-person" key={p.user_id} onClick={() => openChat(p.user_id)} disabled={busy}>
             <span className="chat-avatar">{p.avatar_url ? <img src={p.avatar_url} alt=""/> : p.display_name.slice(0,1).toUpperCase()}</span>
@@ -159,8 +186,8 @@ export default function ChatsPage() {
         </aside>
         <section className="chat-window">
           {active ? <>
-            <div className="chat-window-head"><div><a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge">✓</span>} ↗</a><span>Личный чат</span></div></div>
-            {myBoards.length>0&&<div className="chat-board-invite"><select value={boardInviteId} onChange={e=>setBoardInviteId(e.target.value)}><option value="">Пригласить в свою доску…</option>{myBoards.map(board=><option key={board.id} value={board.id}>{board.name}</option>)}</select><button className="tool-secondary" type="button" disabled={!boardInviteId} onClick={sendBoardInvite}>Отправить приглашение</button></div>}
+            <div className="chat-window-head"><div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div></div>
+            {!active.is_group && myBoards.length>0&&<div className="chat-board-invite"><select value={boardInviteId} onChange={e=>setBoardInviteId(e.target.value)}><option value="">Пригласить в свою доску…</option>{myBoards.map(board=><option key={board.id} value={board.id}>{board.name}</option>)}</select><button className="tool-secondary" type="button" disabled={!boardInviteId} onClick={sendBoardInvite}>Отправить приглашение</button></div>}
             <div className="chat-messages">{messages.map(m => <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"} key={m.id}>
               {m.body && <p>{(m.body.startsWith("[[BOARD_INVITE:")?m.body.slice(m.body.indexOf("]]" )+2).trim():m.body)}</p>}{m.body?.startsWith("[[BOARD_INVITE:")&&m.sender_id!==userId&&<button className="tool-secondary" type="button" onClick={()=>acceptBoardInvite(m)}>Принять приглашение в доску</button>}
               {m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
