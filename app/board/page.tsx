@@ -30,6 +30,21 @@ const TOOL_LIST: {id:Tool;icon:string;label:string;hint:string}[] = [
   {id:"erase",icon:"⌫",label:"Ластик",hint:"E"}
 ];
 
+function BoardToolIcon({id}:{id:Tool}) {
+  const common={width:20,height:20,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round" as const,strokeLinejoin:"round" as const,"aria-hidden":true as const};
+  switch(id) {
+    case "select": return <svg {...common}><path d="m5 3 14 12-7 1-3 6z"/></svg>;
+    case "hand": return <svg {...common}><path d="M8 12V5a1.7 1.7 0 0 1 3.4 0v5-6a1.7 1.7 0 0 1 3.4 0v6-4a1.7 1.7 0 0 1 3.4 0v7l.8-1a1.8 1.8 0 0 1 3.1 1.4l-1 5.2A5.5 5.5 0 0 1 15.7 23h-2.4a5 5 0 0 1-3.8-1.8L5 15.7a1.8 1.8 0 0 1 2.8-2.3L10 16"/></svg>;
+    case "sticky": return <svg {...common}><rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h6M8 16h4"/></svg>;
+    case "text": return <svg {...common}><path d="M4 5h16M12 5v14M8 19h8"/></svg>;
+    case "rectangle": return <svg {...common}><rect x="3.5" y="4.5" width="17" height="15" rx="2"/></svg>;
+    case "ellipse": return <svg {...common}><circle cx="12" cy="12" r="8.3"/></svg>;
+    case "connector": return <svg {...common}><path d="M5 19 19 5m-9 0h9v9"/><circle cx="5" cy="19" r="2"/></svg>;
+    case "pen": return <svg {...common}><path d="m4 16.5-.8 4.3 4.3-.8L20 7.5 16.5 4 4 16.5Z"/><path d="m14.8 5.7 3.5 3.5"/></svg>;
+    case "frame": return <svg {...common}><rect x="3.5" y="4" width="17" height="16" rx="1.7"/><path d="M4 8h16"/></svg>;
+    case "erase": return <svg {...common}><path d="m8 4 12 12-5 5H8L3 16l5-12Z"/><path d="m8 4 9 9M12 21h8"/></svg>;
+  }
+}
 export default function BoardPage() {
   const [mode,setMode] = useState<"offline"|"online">("offline");
   const [items,setItems] = useState<Item[]>([]);
@@ -428,7 +443,7 @@ export default function BoardPage() {
         <aside className="miro-left-rail" aria-label="Инструменты доски">
           <div className="miro-tool-stack">
             {TOOL_LIST.map(item=><button key={item.id} className={"miro-tool "+(tool===item.id?"active":"")} onClick={()=>{setTool(item.id);setConnectionStart(null);}} title={item.label+" · "+item.hint} aria-label={item.label}>
-              <span>{item.icon}</span><small>{item.label}</small>
+              <span className="miro-tool-icon"><BoardToolIcon id={item.id}/></span><small>{item.label}</small>
             </button>)}
           </div>
           <div className="miro-rail-bottom">
