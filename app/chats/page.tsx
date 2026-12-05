@@ -6,7 +6,7 @@ import DoubleLogo from "../../components/brand/DoubleLogo";
 
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean };
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string; is_group?: boolean; group_name?: string | null; created_by?: string | null };
-type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null };
+type Reaction = { id:string; message_id:string; conversation_id:string; user_id:string; emoji:string };\ntype Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null; reactions?:Reaction[] };
 
 export default function ChatsPage() {
   const [userId, setUserId] = useState("");
@@ -58,10 +58,14 @@ export default function ChatsPage() {
       .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
     if (error) { setNotice(error.message); return; }
     const rows = (data || []) as Message[];
+    const ids = rows.map(message=>message.id);
+    const {data:reactionRows} = ids.length ? await supabase.from("message_reactions").select("id,message_id,conversation_id,user_id,emoji").in("message_id",ids) : {data:[]};
+    const reactions = (reactionRows||[]) as Reaction[];
     const withUrls = await Promise.all(rows.map(async message => {
-      if (!message.attachment_path) return message;
-      const { data: signed } = await supabase!.storage.from("chat-attachments").createSignedUrl(message.attachment_path, 3600);
-      return { ...message, attachment_url: signed?.signedUrl || null };
+      const signedUrl = message.attachment_path
+        ? (await supabase!.storage.from("chat-attachments").createSignedUrl(message.attachment_path, 3600)).data?.signedUrl || null
+        : null;
+      return { ...message, attachment_url:signedUrl, reactions:reactions.filter(reaction=>reaction.message_id===message.id) };
     }));
     setMessages(withUrls);
   }, []);
@@ -121,6 +125,16 @@ export default function ChatsPage() {
       setNotice("Групповой чат создан.");
     }
     setBusy(false);
+  }
+
+  async function toggleReaction(message:Message, emoji:string) {
+    if(!supabase||!userId)return;
+    const existing=(message.reactions||[]).find(reaction=>reaction.user_id===userId&&reaction.emoji===emoji);
+    const result=existing
+      ? await supabase.from("message_reactions").delete().eq("id",existing.id)
+      : await supabase.from("message_reactions").insert({message_id:message.id,conversation_id:message.conversation_id,user_id:userId,emoji});
+    if(result.error)setNotice("Не удалось поставить реакцию: "+result.error.message);
+    else await loadMessages(message.conversation_id);
   }
 
   async function sendMessage(event: React.FormEvent) {
@@ -216,6 +230,7 @@ export default function ChatsPage() {
               {m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
               {m.attachment_name && <small className="chat-attachment-name">{m.attachment_name}</small>}
               <time>{new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</time>
+              <div className="chat-message-reactions">{["❤️","👍","😂","🔥","😮","🎉"].map(emoji=>{const matching=(m.reactions||[]).filter(reaction=>reaction.emoji===emoji);return <button type="button" key={emoji} className={matching.some(reaction=>reaction.user_id===userId)?"active":""} onClick={()=>toggleReaction(m,emoji)} aria-label={"Реакция "+emoji}>{emoji}{matching.length>0&&<small>{matching.length}</small>}</button>;})}</div>
             </div>)}{messages.length === 0 && <p className="chat-empty">Это начало вашей переписки.</p>}</div>
             <form className="chat-compose chat-compose-stack" onSubmit={sendMessage}>
               {photo && <div className="chat-photo-preview"><img src={URL.createObjectURL(photo)} alt="Предпросмотр"/><span>{photo.name}</span><button type="button" onClick={() => setPhoto(null)}>Убрать</button></div>}
