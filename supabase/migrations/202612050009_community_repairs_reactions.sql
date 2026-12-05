@@ -22,8 +22,8 @@ create or replace function public.add_board_owner_membership()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
-  insert into public.board_members(board_id,user_id,role)
-  values(new.id,new.owner_id,'owner')
+  insert into public.board_members(board_id,user_id)
+  values(new.id,new.owner_id)
   on conflict(board_id,user_id) do nothing;
   return new;
 end;
