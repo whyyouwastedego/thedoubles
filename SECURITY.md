@@ -11,6 +11,8 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 5. `202612050006_board_chat_librarians.sql`
 6. `202612050007_group_conversations.sql`
 7. `202612050008_literature_pdf_reader.sql`
+8. `202612050009_community_fixes_reactions.sql` (if not already applied)
+9. `202612060001_views_board_library_files.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
@@ -75,6 +77,15 @@ Apply `202612050007_group_conversations.sql` after migration 006. It adds group 
 Apply `202612050008_literature_pdf_reader.sql` after migration 007. It adds `literature.pdf_path` and a public-read PDF bucket with a 50 MB limit. Only catalog editors can upload PDFs, and uploads must be stored under their own Auth UUID folder. The library embeds only PDFs uploaded into this bucket; external source links are never treated as full books or embedded in the reader. Administrators alone can delete uploaded PDF objects.
 
 
-## Community fixes, message reactions and admin badge controls
+## Community fixes and admin badge controls
 
-Apply `202612050009_community_fixes_reactions.sql` after migration 008. It removes the legacy direct-chat pair constraint that otherwise blocks group conversation inserts, while retaining a unique partial index for one-to-one chats. It adds owner-scoped board creation and a security-definer check for adding the creator as the first board member. It also creates member-only message reactions and the admin-only `admin_set_user_verified` RPC used to grant or revoke profile verification. Do not edit `profiles.is_verified` directly from client code.
+Apply `202612050009_community_fixes_reactions.sql` after migration 008. It removes the legacy direct-chat pair constraint that otherwise blocks group conversation inserts, while retaining a unique partial index for one-to-one chats. It adds owner-scoped board creation and a security-definer check for adding the creator as the first board member. The admin-only `admin_set_user_verified` RPC is used to grant or revoke profile verification. Message reactions have been removed from the chat interface. Do not edit `profiles.is_verified` directly from client code.
+
+
+## Post views, book formats and games
+
+Apply `202612060001_views_board_library_files.sql` after migration 009. It makes shared-board owner membership insertion idempotent to avoid duplicate `board_members` primary-key errors, adds one-per-user post view tracking and the `record_post_views` RPC, broadens the existing `literature-pdfs` bucket MIME allowlist, and adds attachment metadata columns for non-PDF books. The library can offer common ebook, document, spreadsheet and presentation files for download; the in-browser reader remains PDF-only. Message reactions are removed from the chat UI and the `message_reactions` table is dropped by migration 010. `/games` currently provides a local two-player chess prototype; it is not an online chess service.
+
+## Post views, board creation and library attachments
+
+Apply `202612060001_views_board_library_files.sql` after migration 009. It makes shared-board owner membership creation idempotent, adds unique-per-authenticated-user post view counts through the `record_post_views(uuid[])` RPC, and adds metadata columns for non-PDF literature attachments. The existing `literature-pdfs` storage bucket is expanded for EPUB, MOBI/AZW, DOC/DOCX, ODT, RTF, TXT, Markdown and HTML files; PDFs remain readable in the embedded reader and other formats are offered as downloads. The application no longer displays message reactions; the legacy table from migration 009 is retained without UI use to avoid destructive data loss.
