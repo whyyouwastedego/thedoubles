@@ -383,7 +383,7 @@ create policy "Board members can view their boards" on public.boards
 for select to authenticated using (public.is_board_member(id::text));
 drop policy if exists "Board members can view membership" on public.board_members;
 create policy "Board members can view membership" on public.board_members
-for select to authenticated using (user_id=(select auth.uid()) or public.is_board_owner(board_id));
+for select to authenticated using (public.is_board_member(board_id::text));
 drop policy if exists "Owners can invite board members" on public.board_members;
 create policy "Owners can invite board members" on public.board_members
 for insert to authenticated with check (public.is_board_owner(board_id));
