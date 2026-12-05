@@ -64,6 +64,8 @@ export default function BoardPage() {
   const [editingId,setEditingId] = useState<string|null>(null);
   const [editingText,setEditingText] = useState("");
   const [connectionStart,setConnectionStart] = useState<string|null>(null);
+  const [connectionPreview,setConnectionPreview] = useState<{x:number;y:number}|null>(null);
+  const connectionDragRef = useRef<string|null>(null);
   const [showChat,setShowChat] = useState(false);
   const [showInspector,setShowInspector] = useState(true);
   const [gridVisible,setGridVisible] = useState(true);
@@ -274,6 +276,15 @@ export default function BoardPage() {
     }
     const point=canvasPoint(event);
     const target=event.target as SVGElement;
+    const connectEl=target.closest("[data-connect-id]") as SVGElement|null;
+    const connectId=connectEl?.getAttribute("data-connect-id");
+    if(tool==="select"&&connectId){
+      connectionDragRef.current=connectId;
+      setConnectionStart(connectId);
+      setConnectionPreview(point);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     const resizeEl=target.closest("[data-resize-id]") as SVGElement|null;
     const resizeId=resizeEl?.getAttribute("data-resize-id");
     if(tool==="select"&&resizeId){
@@ -335,6 +346,7 @@ export default function BoardPage() {
       return;
     }
     const point=canvasPoint(event);
+    if(connectionDragRef.current){setConnectionPreview(point);return;}
     if(draft)setDraft(current=>current?{...current,points:[...(current.points||[]),{x:point.x-current.x,y:point.y-current.y}]}:current);
     if(dragRef.current){
       const drag=dragRef.current;
@@ -348,8 +360,19 @@ export default function BoardPage() {
     }
   }
 
-  async function pointerUp(){
+  async function pointerUp(event:PointerEvent<SVGSVGElement>){
     if(panRef.current){panRef.current=null;return;}
+    if(connectionDragRef.current){
+      const fromId=connectionDragRef.current;
+      connectionDragRef.current=null;
+      const hit=document.elementFromPoint(event.clientX,event.clientY) as SVGElement|null;
+      const toId=hit?.closest("[data-item]")?.getAttribute("data-item");
+      if(toId&&toId!==fromId){
+        const connector:Item={id:crypto.randomUUID(),kind:"connector",x:0,y:0,w:0,h:0,color:"#65758b",fromId,toId};
+        await commit([...itemsRef.current,connector]);setSelected(connector.id);
+      }
+      setConnectionStart(null);setConnectionPreview(null);return;
+    }
     if(draft){
       const next=[...itemsRef.current,draft];itemsRef.current=next;setItems(next);setDraft(null);
       historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.filter(item=>item.id!==draft.id)];futureRef.current=[];
@@ -511,7 +534,7 @@ export default function BoardPage() {
             <div className="miro-toolbar-status">{saving?"Сохранение…":notice}</div>
           </div>
           <div className="miro-canvas-stage" onContextMenu={event=>event.preventDefault()}>
-            {loading?<div className="miro-loading">Открываем рабочее пространство…</div>:mode==="online"&&!boardId?<div className="miro-empty"><span>▧</span><strong>Создай общую доску</strong><p>Она появится здесь, и ты сможешь пригласить коллег.</p></div>:<svg ref={svgRef} className={"miro-canvas "+(tool==="hand"?"is-hand":"")} viewBox={origin.x+" "+origin.y+" "+2400/zoom+" "+1500/zoom} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
+            {loading?<div className="miro-loading">Открываем рабочее пространство…</div>:mode==="online"&&!boardId?<div className="miro-empty"><span>▧</span><strong>Создай общую доску</strong><p>Она появится здесь, и ты сможешь пригласить коллег.</p></div>:<svg ref={svgRef} className={"miro-canvas "+(tool==="hand"?"is-hand":"")} viewBox={origin.x+" "+origin.y+" "+2400/zoom+" "+1500/zoom} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={event=>{connectionDragRef.current=null;setConnectionPreview(null);setConnectionStart(null);void pointerUp(event);}}>
               <defs>
                 <pattern id="miro-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.2" r="1.1" fill="#aab2ba"/></pattern>
                 <marker id="miro-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#65717f"/></marker>
@@ -535,12 +558,13 @@ export default function BoardPage() {
                 {item.kind==="checklist"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="7" fill="#fff" stroke="#d7dfe8" strokeWidth="2"/><rect x={item.x} y={item.y} width={item.w} height="42" rx="7" fill="#edf2f7"/><text x={item.x+14} y={item.y+27} fill="#465466" fontSize="16" fontWeight="700">Список задач</text><foreignObject x={item.x+14} y={item.y+50} width={item.w-28} height={item.h-60}>{editingId===item.id?<textarea className="miro-inline-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void saveText();}}}/>:<div className="miro-note-content">{item.text}</div>}</foreignObject></g>}
                 {item.kind==="frame"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="8" fill="#fff" fillOpacity=".23" stroke="#82909d" strokeWidth="3" strokeDasharray="12 8"/><rect x={item.x} y={item.y} width={item.w} height="48" rx="8" fill="#e8edf2"/><foreignObject x={item.x+16} y={item.y+7} width={item.w-32} height="36">{editingId===item.id?<input className="miro-frame-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText}/>:<div className="miro-frame-title">{item.text||"Область"}</div>}</foreignObject></g>}
                 {item.kind==="image"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="4" fill="#fff" stroke="#d1d8df" strokeWidth="2"/>{item.imageUrl&&<image href={item.imageUrl} x={item.x+4} y={item.y+4} width={item.w-8} height={item.h-8} preserveAspectRatio="xMidYMid meet" pointerEvents="none"/>}</g>}
-                {selected===item.id&&<g><rect x={item.x-4} y={item.y-4} width={item.w+8} height={item.h+8} rx="5" fill="none" stroke="#2775e8" strokeWidth="2" strokeDasharray="7 4"/><rect data-resize-id={item.id} x={item.x+item.w-9} y={item.y+item.h-9} width="18" height="18" rx="4" fill="#2775e8" stroke="#fff" strokeWidth="2" style={{cursor:"nwse-resize"}}/></g>}
+                {selected===item.id&&<g><rect x={item.x-4} y={item.y-4} width={item.w+8} height={item.h+8} rx="5" fill="none" stroke="#2775e8" strokeWidth="2" strokeDasharray="7 4"/><rect data-resize-id={item.id} x={item.x+item.w-9} y={item.y+item.h-9} width="18" height="18" rx="4" fill="#2775e8" stroke="#fff" strokeWidth="2" style={{cursor:"nwse-resize"}}/>{[[item.x+item.w/2,item.y-5],[item.x+item.w+5,item.y+item.h/2],[item.x+item.w/2,item.y+item.h+5],[item.x-5,item.y+item.h/2]].map(([cx,cy],index)=><circle key={index} data-connect-id={item.id} cx={cx} cy={cy} r="7" fill="#fff" stroke="#2775e8" strokeWidth="3" style={{cursor:"crosshair"}}/> )}</g>}
               </g>)}
+              {connectionStart&&connectionPreview&&(()=>{const from=items.find(value=>value.id===connectionStart);return from?<line x1={from.x+from.w/2} y1={from.y+from.h/2} x2={connectionPreview.x} y2={connectionPreview.y} stroke="#2775e8" strokeWidth="3" strokeDasharray="8 6" pointerEvents="none"/>:null})()}
               {draft&&<polyline points={(draft.points||[]).map(point=>(draft.x+point.x)+","+(draft.y+point.y)).join(" ")} fill="none" stroke={draft.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>}
             </svg>}
             {connectionStart&&<div className="miro-hint-banner">Выбери второй объект, чтобы соединить их стрелкой <button onClick={()=>setConnectionStart(null)}>Отмена</button></div>}
-            <div className="miro-canvas-tip">Перетаскивай объекты · «Рука» (H) — двигать холст · Ctrl+D — дублировать</div>
+            <div className="miro-canvas-tip">Двойной щелчок — редактировать текст · Потяни за синюю точку объекта, чтобы соединить · Ctrl+D — дублировать</div>
           </div>
         </section>
         {(showInspector||showChat)&&<aside className="miro-right-panel">
@@ -548,7 +572,6 @@ export default function BoardPage() {
             <div className="miro-panel-heading"><strong>Свойства</strong><button onClick={()=>setShowInspector(false)}>×</button></div>
             {selectedItem?<><span className="miro-inspector-type">{({note:"СТИКЕР",text:"ТЕКСТ",rect:"ПРЯМОУГОЛЬНИК",ellipse:"ЭЛЛИПС",diamond:"РОМБ",checklist:"СПИСОК",frame:"РАМКА",image:"ИЗОБРАЖЕНИЕ",stroke:"РИСУНОК",connector:"СОЕДИНИТЕЛЬ",line:"ЛИНИЯ"})[selectedItem.kind]}</span>
               <label>Цвет объекта</label><div className="miro-color-grid">{COLORS.map(value=><button key={value} className={selectedItem.color===value?"chosen":""} style={{background:value}} onClick={()=>{const next=itemsRef.current.map(item=>item.id===selectedItem.id?{...item,color:value}:item);void commit(next);}} aria-label={"Выбрать цвет "+value}/>)}</div>
-              {["note","text","frame","checklist"].includes(selectedItem.kind)&&<button className="miro-panel-action" onClick={()=>{setEditingId(selectedItem.id);setEditingText(selectedItem.text||"");}}>✎ Редактировать текст</button>}
               <button className="miro-panel-action" onClick={duplicateSelected}>▣ Дублировать</button>
               <button className="miro-panel-action miro-danger" onClick={removeSelected}>⌫ Удалить объект</button>
               <small className="miro-inspector-help">Размер: {Math.round(selectedItem.w)} × {Math.round(selectedItem.h)} px</small>
