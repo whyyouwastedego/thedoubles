@@ -61,7 +61,15 @@ export default function BoardPage() {
     if (!supabase || !boardId) { setItems([]); setLoading(false); return; }
     const {data,error} = await supabase.from("board_items").select("data").eq("board_id",boardId).order("created_at");
     if (error) setNotice(error.message);
-    else setItems((data||[]).map(row=>row.data as Item));
+    else {
+      const loaded=(data||[]).map(row=>row.data as Item);
+      const withUrls=await Promise.all(loaded.map(async item=>{
+        if(item.kind!=="image" || !item.imagePath || !supabase) return item;
+        const {data:signed}=await supabase.storage.from("board-images").createSignedUrl(item.imagePath,3600);
+        return {...item,imageUrl:signed?.signedUrl};
+      }));
+      setItems(withUrls);
+    }
     setLoading(false);
   }, [mode,boardId]);
 
