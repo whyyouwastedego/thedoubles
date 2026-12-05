@@ -71,3 +71,8 @@ grant select, insert, update on public.profiles to authenticated;
 -- insert into public.user_roles (user_id, role)
 -- values ('AUTH_USER_UUID_HERE', 'admin')
 -- on conflict (user_id) do update set role = excluded.role;
+
+drop policy if exists "Admins can delete community media" on storage.objects;
+create policy "Admins can delete community media"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'community-media' and public.is_admin());
