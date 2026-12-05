@@ -75,7 +75,7 @@ export default function LibraryPage() {
     <section className="tool-content tool-library">
       <div className="tool-eyebrow">THE DOUBLE / ЗНАНИЯ</div>
       <h1>Библиотека</h1>
-      <p className="tool-intro">Литература, статьи и учебные материалы по криптографии, математике, истории и технологиям.</p>
+      <p className="tool-intro">Литература, статьи и учебные материалы о технологиях, культуре, науке, истории и творчестве.</p>
       {!supabase && <div className="tool-warning"><strong>База данных не подключена</strong><p>Настройте Supabase и переменные окружения, чтобы включить библиотеку.</p></div>}
       {isAdmin && <form className="tool-panel tool-editor" onSubmit={saveBook}>
         <h2>{editing ? "Редактировать материал" : "Добавить материал"}</h2>
