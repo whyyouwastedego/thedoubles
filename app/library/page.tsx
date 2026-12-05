@@ -1,5 +1,7 @@
 "use client";
 
+import DoubleLogo from "../../components/brand/DoubleLogo";
+
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
@@ -71,7 +73,7 @@ export default function LibraryPage() {
   }
 
   return <main className="tool-page">
-    <header className="tool-topbar"><a className="tool-brand" href="/">THE DOUBLE</a><nav><a href="/">← На главную</a><a href="/account">{signedIn ? "Аккаунт" : "Войти"}</a></nav></header>
+    <header className="tool-topbar"><a className="tool-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{ height: 30, color: "var(--chrome)" }} /></a><nav><a href="/">← На главную</a><a href="/account">{signedIn ? "Аккаунт" : "Войти"}</a></nav></header>
     <section className="tool-content tool-library">
       <div className="tool-eyebrow">THE DOUBLE / ЗНАНИЯ</div>
       <h1>Библиотека</h1>
