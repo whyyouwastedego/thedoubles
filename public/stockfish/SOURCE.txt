@@ -1,0 +1,6 @@
+Stockfish.js 19.0.1 — lite single-threaded WebAssembly build
+Engine JavaScript and WASM files are copied unmodified from the stockfish npm package.
+License: GNU General Public License v3 (GPL-3.0). See Copying.txt.
+Stockfish.js source: https://github.com/nmrugg/stockfish.js/tree/v19.0.1
+Stockfish engine source: https://github.com/official-stockfish/Stockfish
+Package: https://www.npmjs.com/package/stockfish/v/19.0.1
