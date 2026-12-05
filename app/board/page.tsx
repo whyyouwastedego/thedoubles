@@ -94,7 +94,7 @@ export default function BoardPage() {
     const {data: rows,error: boardError}=await supabase.from("boards").select("id,name,owner_id").in("id",ids).order("created_at",{ascending:false});
     if (boardError) { setNotice(boardError.message); return; }
     const next=(rows||[]) as Board[]; setBoards(next);
-    setBoardId(current=>current && next.some(board=>board.id===current)?current:next[0]?.id||null);
+    const requestedBoard=new URLSearchParams(window.location.search).get("board");setBoardId(current=>current && next.some(board=>board.id===current)?current:requestedBoard&&next.some(board=>board.id===requestedBoard)?requestedBoard:next[0]?.id||null);
   },[userId]);
 
   useEffect(()=>{ if(mode==="online" && userId) void loadBoards(); },[mode,userId,loadBoards]);
