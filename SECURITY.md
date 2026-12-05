@@ -10,6 +10,7 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 4. `202612050005_profile_pins_verification.sql`
 5. `202612050006_board_chat_librarians.sql`
 6. `202612050007_group_conversations.sql`
+7. `202612050008_literature_pdf_reader.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
@@ -67,3 +68,8 @@ Catalog editors can add and update literature records; only administrators can d
 ## Group conversations
 
 Apply `202612050007_group_conversations.sql` after migration 006. It adds group metadata and participant membership, migrates existing one-to-one participants into the membership table, and exposes a SECURITY DEFINER RPC that validates the signed-in creator and all selected participant IDs before creating a group. Group message reads and sends are additionally allowed only for conversation members. The group RPC accepts 3–30 participants including the creator.
+
+
+## Full PDF books and on-site reader
+
+Apply `202612050008_literature_pdf_reader.sql` after migration 007. It adds `literature.pdf_path` and a public-read PDF bucket with a 50 MB limit. Only catalog editors can upload PDFs, and uploads must be stored under their own Auth UUID folder. The library embeds only PDFs uploaded into this bucket; external source links are never treated as full books or embedded in the reader. Administrators alone can delete uploaded PDF objects.
