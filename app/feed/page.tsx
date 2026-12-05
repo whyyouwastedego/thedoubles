@@ -109,7 +109,7 @@ export default function FeedPage() {
     const { error } = await supabase.from("posts").delete().eq("id", post.id);
     if (error) setNotice("Не удалось удалить публикацию: " + error.message);
     else {
-      if (post.image_url && post.user_id === userId) {
+      if (post.image_url && (post.user_id === userId || isAdmin)) {
         const marker = "/community-media/";
         const path = post.image_url.split(marker)[1]?.split("?")[0];
         if (path) await supabase.storage.from("community-media").remove([decodeURIComponent(path)]);
