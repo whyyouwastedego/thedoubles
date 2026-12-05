@@ -50,7 +50,9 @@ function restoreGame(row: OnlineGame) {
       break;
     }
   }
-  try { game.load(row.fen); } catch { /* Keep the replayed position if a row is malformed. */ }
+  if (game.fen() !== row.fen) {
+    try { game.load(row.fen); } catch { /* Keep the replayed position if a row is malformed. */ }
+  }
   return game;
 }
 
@@ -294,7 +296,10 @@ export default function ChessPage() {
 
   function undo() {
     if (mode === "online") return;
-    if (game.current.undo()) refresh("Последний ход отменён.");
+    const plies = mode === "computer" && game.current.history().length >= 2 ? 2 : 1;
+    let changed = false;
+    for (let i = 0; i < plies; i++) changed = !!game.current.undo() || changed;
+    if (changed) refresh("Последний ход отменён.");
   }
 
   function resetLocal() {
@@ -392,7 +397,7 @@ export default function ChessPage() {
             {mode === "computer" && engineThinking && <p className="chess-thinking">Stockfish думает…</p>}
             {current.isGameOver() && <p className="chess-result">{current.isCheckmate() ? "Партия завершена матом" : "Партия завершена вничью"}</p>}
             <div className="chess-controls">
-              {mode !== "online" && <button className="tool-secondary" onClick={undo} disabled={!history.length || mode === "computer"}>↶ Отменить ход</button>}
+              {mode !== "online" && <button className="tool-secondary" onClick={undo} disabled={!history.length}>↶ Отменить ход</button>}
               <button className="tool-primary" onClick={mode === "online" ? createOnlineGame : resetLocal} disabled={busy || (mode === "online" && !userId)}>{mode === "online" ? "Новая комната" : "Новая партия"}</button>
             </div>
             <h3>История ходов</h3>
