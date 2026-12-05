@@ -32,3 +32,11 @@ There is deliberately no client insert/update policy or authenticated grant for 
 - Media uploads are restricted by bucket MIME/size limits and a storage path beginning with the authenticated user's UUID. Public reads are intentional for public profile and post images.
 - Social URLs are allow-listed by host/path checks in both the UI and database constraints. Only Telegram, GitHub, Discord, and MAX are included.
 - This is a code/configuration review, not a penetration test. The SQL migrations must be applied to the connected Supabase project before the new features work; verify policies in Supabase after applying them.
+
+## Social features and moderation
+
+Apply `202612050004_social_interactions_moderation.sql` after the profile/security migration. It creates likes, comments, post reports, and user feedback tables with RLS. Users can only create/delete their own likes, add comments as themselves, submit reports/feedback as themselves, and read their own reports/feedback. Admins (via `public.is_admin()`) can review and update moderation statuses and delete any comment. Public reads of likes/comments are intentional for public posts.
+
+The feed supports likes, comments, sharing a post to the current user's feed, sharing a post link to a conversation, and reporting a post. The admin page is at `/admin`; user suggestions and complaints are at `/feedback`. Admin access is checked through the database RPC and is not granted by a client-side flag.
+
+Post images are rendered in a fixed responsive media frame with `object-fit: cover`; opening the image link still displays the original uploaded file. The crop is presentational and does not modify the stored original.
