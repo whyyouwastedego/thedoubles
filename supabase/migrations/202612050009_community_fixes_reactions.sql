@@ -36,9 +36,9 @@ create policy "Users create own boards" on public.boards
 alter table public.board_members enable row level security;
 create or replace function public.is_board_owner(target_board_id uuid)
 returns boolean language sql stable security definer set search_path = ''
-as $
+as $function$
   select exists (select 1 from public.boards b where b.id = target_board_id and b.owner_id = auth.uid());
-$;
+$function$;
 revoke all on function public.is_board_owner(uuid) from public, anon;
 grant execute on function public.is_board_owner(uuid) to authenticated;
 
@@ -52,7 +52,7 @@ grant insert, select on public.board_members to authenticated;
 
 create or replace function public.create_shared_board(board_name text default 'Новая доска')
 returns uuid language plpgsql security definer set search_path = ''
-as $
+as $function$
 declare
   new_board_id uuid;
   creator_id uuid := auth.uid();
@@ -65,7 +65,7 @@ begin
   values (new_board_id, creator_id, 'owner');
   return new_board_id;
 end;
-$;
+$function$;
 revoke all on function public.create_shared_board(text) from public, anon;
 grant execute on function public.create_shared_board(text) to authenticated;
 
