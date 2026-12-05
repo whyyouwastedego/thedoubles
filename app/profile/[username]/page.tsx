@@ -55,12 +55,15 @@ export default function PublicProfilePage() {
         const postRows=(rows||[]) as unknown as Post[];
         setPosts(postRows);
         setUserId(auth.user?.id||"");
-        const [{data:likeRows},{data:commentRows},{data:adminFlag}] = await Promise.all([
+        const [{data:likeRows},{data:adminFlag}] = await Promise.all([
           supabase.from("post_likes").select("post_id,user_id"),
-          postRows.length ? supabase.from("post_comments").select("id,post_id,user_id,content,created_at").in("post_id",postRows.map(x=>x.id)).order("created_at",{ascending:true}) : Promise.resolve({data:[]}),
           supabase.rpc("is_admin")
         ]);
-        const loadedComments=(commentRows||[]) as Comment[];
+        let loadedComments:Comment[]=[];
+        if(postRows.length){
+          const {data:commentRows}=await supabase.from("post_comments").select("id,post_id,user_id,content,created_at").in("post_id",postRows.map(x=>x.id)).order("created_at",{ascending:true});
+          loadedComments=(commentRows||[]) as Comment[];
+        }
         setLikes((likeRows||[]) as Like[]); setComments(loadedComments); setIsAdmin(adminFlag===true);
         const ids=[...new Set([data.user_id,...loadedComments.map(x=>x.user_id)])];
         const {data:peopleRows}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",ids);
@@ -98,7 +101,7 @@ export default function PublicProfilePage() {
 
   async function repost(post:Post) {
     if(!supabase||!userId)return;
-    const {error}=await supabase.from("posts").insert({user_id:userId,content:"↗ Поделился публикацией\\n\\n"+post.content+"\\n\\nОригинал: "+window.location.origin+"/feed?post="+post.id,shared_post_id:post.id});
+    const {error}=await supabase.from("posts").insert({user_id:userId,content:"↗ Поделился публикацией\n\n"+post.content+"\n\nОригинал: "+window.location.origin+"/feed?post="+post.id,shared_post_id:post.id});
     if(error)setNotice("Не удалось сделать репост: "+error.message); else setNotice("Публикация добавлена на вашу страницу.");
   }
 
