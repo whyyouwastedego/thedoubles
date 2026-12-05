@@ -13,6 +13,7 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 7. `202612050008_literature_pdf_reader.sql`
 8. `202612050009_community_fixes_reactions.sql` (if not already applied)
 9. `202612060001_views_board_library_files.sql`
+10. `202612060002_remove_message_reactions.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
@@ -82,10 +83,18 @@ Apply `202612050008_literature_pdf_reader.sql` after migration 007. It adds `lit
 Apply `202612050009_community_fixes_reactions.sql` after migration 008. It removes the legacy direct-chat pair constraint that otherwise blocks group conversation inserts, while retaining a unique partial index for one-to-one chats. It adds owner-scoped board creation and a security-definer check for adding the creator as the first board member. The admin-only `admin_set_user_verified` RPC is used to grant or revoke profile verification. Message reactions have been removed from the chat interface. Do not edit `profiles.is_verified` directly from client code.
 
 
-## Post views, book formats and games
+## Community fixes and admin badge controls
 
-Apply `202612060001_views_board_library_files.sql` after migration 009. It makes shared-board owner membership insertion idempotent to avoid duplicate `board_members` primary-key errors, adds one-per-user post view tracking and the `record_post_views` RPC, broadens the existing `literature-pdfs` bucket MIME allowlist, and adds attachment metadata columns for non-PDF books. The library can offer common ebook, document, spreadsheet and presentation files for download; the in-browser reader remains PDF-only. Message reactions are removed from the chat UI and the `message_reactions` table is dropped by migration 010. `/games` currently provides a local two-player chess prototype; it is not an online chess service.
+Apply `202612050009_community_fixes_reactions.sql` after migration 008, unless it has already been applied. It repairs direct-chat uniqueness, adds secure shared-board creation, and provides the admin-only `admin_set_user_verified` RPC. This RPC is used to grant and revoke verification marks. Do not update `profiles.is_verified` directly from client code.
 
-## Post views, board creation and library attachments
+## Post views, board membership and library formats
 
-Apply `202612060001_views_board_library_files.sql` after migration 009. It makes shared-board owner membership creation idempotent, adds unique-per-authenticated-user post view counts through the `record_post_views(uuid[])` RPC, and adds metadata columns for non-PDF literature attachments. The existing `literature-pdfs` storage bucket is expanded for EPUB, MOBI/AZW, DOC/DOCX, ODT, RTF, TXT, Markdown and HTML files; PDFs remain readable in the embedded reader and other formats are offered as downloads. The application no longer displays message reactions; the legacy table from migration 009 is retained without UI use to avoid destructive data loss.
+Apply `202612060001_views_board_library_files.sql` after migration 009. It makes owner membership insertion during shared-board creation idempotent, adds unique-per-authenticated-user post views and the `record_post_views(uuid[])` RPC, and adds attachment metadata for literature files. The existing `literature-pdfs` bucket is expanded to accept PDF, EPUB, MOBI/AZW, FB2, DJVU, CBZ/CBR, DOC/DOCX, ODT, RTF, TXT, Markdown and HTML up to 50 MB. PDFs remain readable in the embedded reader; other formats are offered as downloads.
+
+## Retired message reactions
+
+Apply `202612060002_remove_message_reactions.sql` after migration 001 to drop the unused `message_reactions` table and its stored reactions. The chat UI and application no longer query this table.
+
+## Games and shared board
+
+The `/games` section currently contains a local two-player chess prototype with legal moves, check/checkmate, move history and undo. It is not an online matchmaking service. The shared board includes a Miro-inspired set of canvas tools and a hand/pan mode, but it is not a pixel-identical or feature-complete Miro replacement.
