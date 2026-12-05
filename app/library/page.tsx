@@ -27,7 +27,8 @@ export default function LibraryPage() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [published, setPublished] = useState(true);
   const [pdfFile,setPdfFile]=useState<File|null>(null);
-  const [pdfPath,setPdfPath]=useState<string|null>(null);\n  const [editorOpen,setEditorOpen]=useState(false);
+  const [pdfPath,setPdfPath]=useState<string|null>(null);
+  const [editorOpen,setEditorOpen]=useState(false);
 
   async function load() {
     if (!supabase) { setLoading(false); return; }
@@ -100,7 +101,8 @@ export default function LibraryPage() {
       <h1>Библиотека</h1>
       <p className="tool-intro">Литература, статьи и учебные материалы о технологиях, культуре, науке, истории и творчестве.</p>
       {!supabase && <div className="tool-warning"><strong>База данных не подключена</strong><p>Настройте Supabase и переменные окружения, чтобы включить библиотеку.</p></div>}
-      {canManage && <div className="library-add-row"><button className="feed-add-button" type="button" onClick={()=>{resetForm();setEditorOpen(value=>!value);}} aria-label="Загрузить книгу">{editorOpen?"×":"＋"}</button></div>}\n      {canManage && editorOpen && <form className="tool-panel tool-editor" onSubmit={saveBook}>
+      {canManage && <div className="library-add-row"><button className="feed-add-button" type="button" onClick={()=>{resetForm();setEditorOpen(value=>!value);}} aria-label="Загрузить книгу">{editorOpen?"×":"＋"}</button></div>}
+      {canManage && editorOpen && <form className="tool-panel tool-editor" onSubmit={saveBook}>
         <h2>{editing ? "Редактировать материал" : "Добавить материал"}</h2>
         <label className="tool-field"><span>Название</span><input required value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="tool-form-grid"><label className="tool-field"><span>Автор</span><input value={author} onChange={(e) => setAuthor(e.target.value)} /></label><label className="tool-field"><span>Раздел / жанр</span><input value={genre} onChange={(e) => setGenre(e.target.value)} /></label></div>
