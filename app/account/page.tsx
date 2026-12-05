@@ -21,6 +21,7 @@ export default function AccountPage() {
   }
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "signup") setMode("signup");
     if (!supabase) return;
     supabase.auth.getUser().then(({ data }) => {
       const user = data.user;
