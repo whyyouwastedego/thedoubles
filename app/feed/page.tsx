@@ -154,7 +154,7 @@ export default function FeedPage() {
             </div>
             <p className="feed-post-content">{post.content}</p>
             {post.image_url && <a className="feed-post-image-link" href={post.image_url} target="_blank" rel="noopener noreferrer"><img className="feed-post-image" src={post.image_url} alt="Изображение публикации" loading="lazy"/></a>}
-            {poll && <section className="feed-poll"><h3>{poll.question}</h3>{poll.poll_options.sort((a,b) => a.position-b.position).map(option => {
+            {poll && <section className="feed-poll"><h3>{poll.question}</h3>{poll.poll_options.slice().sort((a,b) => a.position-b.position).map(option => {
               const count = votes.filter(vote => vote.option_id === option.id).length;
               const percent = totalVotes ? Math.round(count / totalVotes * 100) : 0;
               return <button type="button" className={"feed-poll-option" + (votes.some(vote => vote.user_id === userId && vote.option_id === option.id) ? " chosen" : "")} key={option.id} disabled={myVote} onClick={() => vote(poll.id, option.id)}>
