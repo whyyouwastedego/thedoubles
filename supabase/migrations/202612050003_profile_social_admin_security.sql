@@ -76,3 +76,24 @@ drop policy if exists "Admins can delete community media" on storage.objects;
 create policy "Admins can delete community media"
   on storage.objects for delete to authenticated
   using (bucket_id = 'community-media' and public.is_admin());
+
+-- Public profile pages and their public posts can be viewed without signing in.
+drop policy if exists "Public profiles are readable" on public.profiles;
+create policy "Public profiles are readable"
+  on public.profiles for select to anon, authenticated using (true);
+grant select on public.profiles to anon;
+
+drop policy if exists "Public community posts are readable" on public.posts;
+create policy "Public community posts are readable"
+  on public.posts for select to anon, authenticated using (true);
+grant select on public.posts to anon;
+
+drop policy if exists "Public polls are readable" on public.post_polls;
+create policy "Public polls are readable"
+  on public.post_polls for select to anon, authenticated using (true);
+grant select on public.post_polls to anon;
+
+drop policy if exists "Public poll options are readable" on public.poll_options;
+create policy "Public poll options are readable"
+  on public.poll_options for select to anon, authenticated using (true);
+grant select on public.poll_options to anon;
