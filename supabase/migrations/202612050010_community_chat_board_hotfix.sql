@@ -135,7 +135,7 @@ create policy "Group members send messages"
 alter table public.boards enable row level security;
 alter table public.board_members enable row level security;
 
-create or replace function public.is_board_owner(target_board_id uuid)
+create or replace function public.is_board_owner(p_board_id uuid)
 returns boolean
 language sql
 stable
@@ -144,7 +144,7 @@ set search_path = ''
 as $$
   select exists (
     select 1 from public.boards b
-    where b.id = target_board_id and b.owner_id = auth.uid()
+    where b.id = p_board_id and b.owner_id = auth.uid()
   );
 $$;
 revoke all on function public.is_board_owner(uuid) from public, anon;
@@ -176,7 +176,8 @@ begin
   values (left(coalesce(nullif(trim(board_name), ''), 'Новая доска'), 120), creator_id)
   returning id into new_board_id;
   insert into public.board_members(board_id, user_id, role)
-  values (new_board_id, creator_id, 'owner');
+  values (new_board_id, creator_id, 'owner')
+  on conflict (board_id, user_id) do nothing;
   return new_board_id;
 end;
 $$;
