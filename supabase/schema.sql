@@ -328,14 +328,14 @@ create index if not exists board_members_user_idx on public.board_members(user_i
 -- Automatically register the creator as the first board member.
 create or replace function public.add_board_owner_membership()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $function$
 begin
  insert into public.board_members(board_id,user_id,role)
  values (new.id,new.owner_id,'owner')
  on conflict (board_id,user_id) do nothing;
  return new;
 end;
-$;
+$function$;
 drop trigger if exists add_board_owner_membership_after_insert on public.boards;
 create trigger add_board_owner_membership_after_insert
 after insert on public.boards
