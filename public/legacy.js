@@ -348,7 +348,7 @@
         const code = c.charCodeAt(0);
         return (code >= 33 && code <= 126) ? String.fromCharCode(33 + ((code - 33 + 47) % 94)) : c;
       }).join(''),
-      decode: (t) => CIPHERS[11].encode(t)
+      decode: (t) => CIPHERS.find(c => c.id === 'rot47').encode(t)
     },
     {
       id: 'url', code: 'URL', name: 'URL Encode', meta: '%XX', icon: 'hash',
