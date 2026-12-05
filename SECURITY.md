@@ -11,6 +11,7 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 5. `202612050006_board_chat_librarians.sql`
 6. `202612050007_group_conversations.sql`
 7. `202612050008_literature_pdf_reader.sql`
+8. `202612050009_community_repairs_reactions.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
@@ -73,3 +74,8 @@ Apply `202612050007_group_conversations.sql` after migration 006. It adds group 
 ## Full PDF books and on-site reader
 
 Apply `202612050008_literature_pdf_reader.sql` after migration 007. It adds `literature.pdf_path` and a public-read PDF bucket with a 50 MB limit. Only catalog editors can upload PDFs, and uploads must be stored under their own Auth UUID folder. The library embeds only PDFs uploaded into this bucket; external source links are never treated as full books or embedded in the reader. Administrators alone can delete uploaded PDF objects.
+
+
+## Community fixes and message reactions
+
+Apply `202612050009_community_repairs_reactions.sql` after migration 008. It explicitly removes the legacy `conversations_pair_unique` constraint/index and recreates uniqueness only for direct conversations, allowing multiple group conversations. It adds an owner-only board insert policy and an after-insert trigger that adds the creator to `board_members`. It also creates per-message emoji reactions with membership-based read/insert policies and owner-only reaction deletion. Administrators can revoke a profile verification mark through the checked `public.admin_set_profile_verified` RPC; the profile verification guard remains in force for direct client updates.
