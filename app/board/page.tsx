@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import DoubleLogo from "../../components/brand/DoubleLogo";
 
 type Item = { id: string; kind: "stroke" | "note" | "text" | "rect" | "ellipse" | "line" | "connector" | "image"; x: number; y: number; w: number; h: number; text?: string; color: string; points?: {x:number;y:number}[]; fromId?: string; toId?: string; imagePath?: string; imageUrl?: string; imageData?: string };
 type Board = { id: string; name: string; owner_id: string };
@@ -92,7 +93,7 @@ export default function BoardPage() {
 
   useEffect(()=>{ if(mode==="online" && userId) void loadBoards(); },[mode,userId,loadBoards]);
   useEffect(()=>{ setLoading(true); setSelected(null); void refresh(); },[refresh]);
-  useEffect(()=>{ const timer=window.setInterval(()=>{ if(mode==="online" && !dragRef.current && !draft) void refresh(); },5000); return ()=>window.clearInterval(timer); },[refresh,mode,draft]);
+  useEffect(()=>{ const timer=window.setInterval(()=>{ if(mode==="online" && !dragRef.current && !resizeRef.current && !draft && !editingId) void refresh(); },5000); return ()=>window.clearInterval(timer); },[refresh,mode,draft,editingId]);
 
   useEffect(()=>{
     let active=true;
@@ -145,7 +146,7 @@ export default function BoardPage() {
     }
     if(tool==="note" || tool==="text" || tool==="rect" || tool==="ellipse") {
       const item:Item={id:crypto.randomUUID(),kind:tool==="note"?"note":tool==="text"?"text":tool,x:p.x,y:p.y,w:tool==="text"?300:260,h:tool==="text"?80:170,text:tool==="note"?"Новая заметка":tool==="text"?"Введите текст":"",color};
-      const next=[...items,item];setItems(next);setSelected(item.id);void persist(next);
+      const next=[...items,item];itemsRef.current=next;setItems(next);setSelected(item.id);void persist(next);
       if(item.kind==="text" || item.kind==="note") { setEditingId(item.id); setEditingText(item.text||""); }
       setTool("select");
     }
@@ -209,10 +210,9 @@ export default function BoardPage() {
   }
 
   function editText(item:Item) {
-    const value=window.prompt("Текст элемента",item.text||"");
-    if(value===null)return;
-    const next=items.map(v=>v.id===item.id?{...v,text:value}:v);
-    setItems(next);void persist(next);
+    setSelected(item.id);
+    setEditingId(item.id);
+    setEditingText(item.text||"");
   }
 
   async function removeSelected() {
@@ -245,7 +245,7 @@ export default function BoardPage() {
   const isOwner=boards.find(board=>board.id===boardId)?.owner_id===userId;
 
   return <main className="tool-page board-page">
-    <header className="tool-topbar"><a className="tool-brand" href="/tools">THE DOUBLE</a><nav><a href="/tools">Все разделы</a><a href="/chats">Сообщения</a></nav></header>
+    <header className="tool-topbar"><a className="tool-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{color:"var(--chrome)",height:34}}/></a><nav><a href="/tools">Все разделы</a><a href="/chats">Сообщения</a></nav></header>
     <section className="tool-content board-content">
       <div className="tool-eyebrow">THE DOUBLE / COLLABORATION</div><h1>Доска идей</h1>
       <p className="tool-intro">Работайте самостоятельно без сети или создайте онлайн-доску и пригласите участника.</p>
@@ -278,9 +278,9 @@ export default function BoardPage() {
           {items.filter(item=>item.kind==="connector").map(item=>{const from=items.find(v=>v.id===item.fromId);const to=items.find(v=>v.id===item.toId);if(!from||!to)return null;const cx=(v:Item)=>v.x+v.w/2;const cy=(v:Item)=>v.y+v.h/2;return <line key={item.id} data-item={item.id} x1={cx(from)} y1={cy(from)} x2={cx(to)} y2={cy(to)} stroke={item.color||"#c8a96e"} strokeWidth="4" markerEnd="url(#board-arrow)" onDoubleClick={()=>{setSelected(item.id);}}/>;})}
           {items.filter(item=>item.kind!=="connector").map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"board-selected":""} onDoubleClick={()=>{if(item.kind==="note"||item.kind==="text")editText(item);}}>
             {item.kind==="stroke" && <polyline points={(item.points||[]).map(p=>`${item.x+p.x},${item.y+p.y}`).join(" ")} fill="none" stroke={item.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" data-item={item.id}/>}
-            {item.kind==="image" && <g data-item={item.id}><rect x={item.x} y={item.y} width={item.w} height={item.h} fill="#252b29" stroke={selected===item.id?"#c8a96e":"#59625e"} strokeWidth="3"/>{item.imageUrl && <foreignObject x={item.x+3} y={item.y+3} width={item.w-6} height={item.h-6}><img src={item.imageUrl} alt="Изображение на доске" className="board-canvas-image" draggable={false}/></foreignObject>}</g>}
-            {item.kind==="note" && <g data-item={item.id}><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="5" fill={item.color}/><foreignObject x={item.x+14} y={item.y+12} width={item.w-28} height={item.h-24}>{editingId===item.id?<textarea className="board-inline-editor" autoFocus value={editingText} onChange={e=>setEditingText(e.target.value)} onBlur={saveEditedText} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveEditedText();}}}/>:<div className="board-note-text">{item.text}</div>}</foreignObject></g>}
-            {item.kind==="text" && <g data-item={item.id}><rect x={item.x-5} y={item.y-5} width={item.w} height={item.h} rx="4" fill="transparent" stroke={selected===item.id?"#c8a96e":"transparent"} strokeWidth="2"/><foreignObject x={item.x} y={item.y} width={item.w} height={item.h}>{editingId===item.id?<textarea className="board-inline-editor board-inline-editor-text" autoFocus value={editingText} placeholder="Введите текст…" onChange={e=>setEditingText(e.target.value)} onBlur={saveEditedText} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveEditedText();}}}/>:<div className="board-text-display">{item.text||"Дважды нажмите, чтобы изменить"}</div>}</foreignObject></g>}
+            {item.kind==="image" && <g data-item={item.id}><rect x={item.x} y={item.y} width={item.w} height={item.h} fill="#252b29" stroke={selected===item.id?"#c8a96e":"#59625e"} strokeWidth="3"/>{item.imageUrl && <image href={item.imageUrl} x={item.x+3} y={item.y+3} width={Math.max(1,item.w-6)} height={Math.max(1,item.h-6)} preserveAspectRatio="xMidYMid meet" pointerEvents="none"/>}</g>}
+            {item.kind==="note" && <g data-item={item.id}><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="5" fill={item.color}/><foreignObject x={item.x+14} y={item.y+12} width={item.w-28} height={item.h-24}>{editingId===item.id?<textarea className="board-inline-editor" autoFocus value={editingText} onChange={e=>setEditingText(e.target.value)} onBlur={saveEditedText} onDoubleClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveEditedText();}}}/>:<div className="board-note-text" onDoubleClick={event=>{event.stopPropagation();editText(item);}}>{item.text}</div>}</foreignObject></g>}
+            {item.kind==="text" && <g data-item={item.id}><rect x={item.x-5} y={item.y-5} width={item.w} height={item.h} rx="4" fill="transparent" stroke={selected===item.id?"#c8a96e":"transparent"} strokeWidth="2"/><foreignObject x={item.x} y={item.y} width={item.w} height={item.h}>{editingId===item.id?<textarea className="board-inline-editor board-inline-editor-text" autoFocus value={editingText} placeholder="Введите текст…" onChange={e=>setEditingText(e.target.value)} onBlur={saveEditedText} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveEditedText();}}}/>:<div className="board-text-display" onDoubleClick={event=>{event.stopPropagation();editText(item);}}>{item.text||"Дважды нажмите, чтобы изменить"}</div>}</foreignObject></g>}
             {item.kind==="rect" && <rect data-item={item.id} x={item.x} y={item.y} width={item.w} height={item.h} fill="none" stroke={item.color} strokeWidth="5"/>}
             {item.kind==="ellipse" && <ellipse data-item={item.id} cx={item.x+item.w/2} cy={item.y+item.h/2} rx={item.w/2} ry={item.h/2} fill="none" stroke={item.color} strokeWidth="5"/>}
             {selected===item.id && ["note","text","rect","ellipse","image"].includes(item.kind) && <rect data-resize-id={item.id} x={item.x+item.w-10} y={item.y+item.h-10} width="20" height="20" rx="3" fill="#c8a96e" stroke="#171b1a" strokeWidth="2" style={{cursor:"nwse-resize"}}/>}
