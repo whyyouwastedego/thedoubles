@@ -183,7 +183,22 @@ export default function ChatsPage() {
           {groupMode && <div className="chat-group-create">
             <input className="chat-search" value={groupTitle} onChange={e => setGroupTitle(e.target.value)} placeholder="Название группы (необязательно)"/>
             <p>Выбери участников (минимум 2): {selectedMembers.length}</p>
-            <div className="chat-group-picks">{profiles.map(p => <label key={p.user_id}><input type="checkbox" checked={selectedMembers.includes(p.user_id)} onChange={e => setSelectedMembers(list => e.target.checked ? [...list,p.user_id] : list.filter(id => id !== p.user_id))}/><span>{p.display_name} {p.is_verified && <span className="verified-badge">✓</span>}</span></label>)}</div>
+            <div className="chat-group-picks">
+              {profiles.map((person) => (
+                <label key={person.user_id}>
+                  <input
+                    type="checkbox"
+                    checked={selectedMembers.includes(person.user_id)}
+                    onChange={(event) => setSelectedMembers((current) =>
+                      event.target.checked
+                        ? [...current, person.user_id]
+                        : current.filter((id) => id !== person.user_id)
+                    )}
+                  />
+                  <span>{person.display_name}{person.is_verified ? <span className="verified-badge" aria-label="Подтверждённый профиль" /> : null}</span>
+                </label>
+              ))}
+            </div>
             <button type="button" className="tool-primary" disabled={busy || selectedMembers.length < 2} onClick={createGroup}>Создать группу</button>
           </div>
           <input className="chat-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Найти участника…"/>
