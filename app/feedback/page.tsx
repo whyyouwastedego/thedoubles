@@ -1,0 +1,12 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "../../lib/supabase";
+import DoubleLogo from "../../components/brand/DoubleLogo";
+
+export default function FeedbackPage(){
+ const [userId,setUserId]=useState(""),[category,setCategory]=useState("suggestion"),[subject,setSubject]=useState(""),[message,setMessage]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
+ useEffect(()=>{supabase?.auth.getUser().then(({data})=>{if(data.user)setUserId(data.user.id);else setNotice("Войдите в аккаунт, чтобы отправить обращение.");});},[]);
+ async function submit(e:React.FormEvent){e.preventDefault();if(!supabase||!userId||busy)return;setBusy(true);const {error}=await supabase.from("user_feedback").insert({user_id:userId,category,subject:subject.trim(),message:message.trim()});if(error)setNotice("Не удалось отправить: "+error.message);else{setSubject("");setMessage("");setNotice("Обращение отправлено. Спасибо!");}setBusy(false);}
+ return <main className="tool-page"><header className="tool-topbar"><a className="tool-brand" href="/tools"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/feed">Лента</a><a href="/chats">Сообщения</a><a href="/tools">Все разделы</a></nav></header><section className="tool-content account-content"><div className="tool-eyebrow">THE DOUBLE / FEEDBACK</div><h1>Обратная связь</h1><p className="tool-intro">Отправьте жалобу, предложение или идею по развитию платформы.</p><form className="tool-panel" onSubmit={submit}><label className="tool-field"><span>Тип обращения</span><select value={category} onChange={e=>setCategory(e.target.value)}><option value="complaint">Жалоба</option><option value="suggestion">Предложение</option><option value="idea">Идея</option><option value="other">Другое</option></select></label><label className="tool-field"><span>Тема</span><input value={subject} onChange={e=>setSubject(e.target.value)} minLength={3} maxLength={160} required placeholder="Кратко опишите тему"/></label><label className="tool-field"><span>Сообщение</span><textarea rows={7} value={message} onChange={e=>setMessage(e.target.value)} minLength={3} maxLength={4000} required placeholder="Подробности…"/></label><button className="tool-primary tool-wide" disabled={!userId||busy}>{busy?"Отправляем…":"Отправить обращение"}</button></form><p className="tool-status" aria-live="polite">{notice}</p></section></main>;
+}
