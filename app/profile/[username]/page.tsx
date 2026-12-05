@@ -5,48 +5,77 @@ import { useParams } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
 import DoubleLogo from "../../../components/brand/DoubleLogo";
 
-type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null };
-type Post = { id: string; user_id: string; content: string; created_at: string };
+type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null };
+type PollOption = { id:string; label:string; position:number };
+type PollVote = { option_id:string; user_id:string };
+type Poll = { id:string; question:string; poll_options:PollOption[]; poll_votes:PollVote[] };
+type Post = { id:string; user_id:string; content:string; image_url:string|null; created_at:string; post_polls:Poll[]|null };
+
+const socials = [
+  ["telegram_url","Telegram"],["github_url","GitHub"],["discord_url","Discord"],["max_url","MAX"]
+] as const;
 
 export default function PublicProfilePage() {
-  const params = useParams<{ username: string }>();
-  const username = decodeURIComponent(params.username || "");
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [notice, setNotice] = useState("Загружаем профиль…");
+  const params = useParams<{ username:string }>();
+  const username = params.username || "";
+  const [profile,setProfile] = useState<Profile|null>(null);
+  const [posts,setPosts] = useState<Post[]>([]);
+  const [isOwner,setIsOwner] = useState(false);
+  const [notice,setNotice] = useState("Загружаем профиль…");
 
   useEffect(() => {
     let active = true;
     async function load() {
       if (!supabase) { setNotice("Supabase не подключён."); return; }
-      const { data, error } = await supabase.from("profiles").select("user_id,username,display_name,avatar_url").eq("username", username).maybeSingle();
+      const [{data:auth},{data,error}] = await Promise.all([
+        supabase.auth.getUser(),
+        supabase.from("profiles").select("user_id,username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url").eq("username",username).maybeSingle()
+      ]);
       if (!active) return;
       if (error || !data) { setNotice(error?.message || "Пользователь не найден."); return; }
-      setProfile(data as Profile);
-      const { data: rows, error: postError } = await supabase.from("posts").select("id,user_id,content,created_at").eq("user_id", data.user_id).order("created_at", {ascending:false}).limit(100);
+      setProfile(data as Profile); setIsOwner(auth.user?.id === data.user_id);
+      const {data:rows,error:postError} = await supabase.from("posts")
+        .select("id,user_id,content,image_url,created_at,post_polls(id,question,poll_options(id,label,position),poll_votes(option_id,user_id))")
+        .eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(100);
       if (!active) return;
       if (postError) setNotice("Не удалось загрузить публикации: " + postError.message);
-      else { setPosts((rows || []) as Post[]); setNotice(""); }
+      else { setPosts((rows||[]) as unknown as Post[]); setNotice(""); }
     }
     load();
     return () => { active = false; };
-  }, [username]);
+  },[username]);
 
   return <main className="tool-page">
     <header className="tool-topbar"><a className="tool-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/feed">Лента</a><a href="/tools">Все разделы</a><a href="/account">Мой аккаунт</a></nav></header>
     <section className="tool-content feed-content">
       <div className="tool-eyebrow">THE DOUBLE / PROFILE</div>
-      {profile ? <>
-        <div className="tool-panel public-profile-head">
-          <div className="public-profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="Аватар"/> : (profile.display_name || "?").slice(0,1).toUpperCase()}</div>
-          <div><h1>{profile.display_name}</h1><p>@{profile.username}</p><small>{posts.length} публикаций</small></div>
+      {profile && <>
+        <div className="public-profile-card">
+          {profile.banner_url && <div className="public-profile-banner" style={{backgroundImage:"url("+JSON.stringify(profile.banner_url)+")"}}/>}
+          <div className="public-profile-main">
+            <div className="public-profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="Аватар"/> : (profile.display_name||"?").slice(0,1).toUpperCase()}</div>
+            <div className="public-profile-identity"><h1>{profile.display_name}</h1><p>@{profile.username}</p></div>
+            {isOwner && <a className="tool-secondary profile-edit-link" href="/account/settings">Настроить профиль</a>}
+          </div>
+          {profile.description && <p className="public-profile-bio">{profile.description}</p>}
+          <div className="profile-socials">{socials.map(([field,label]) => profile[field] ? <a key={field} href={profile[field]!} target="_blank" rel="noopener noreferrer">{label} ↗</a> : null)}</div>
+          <div className="public-profile-count">{posts.length} публикаций</div>
         </div>
         <h2 className="feed-section-title">Публикации</h2>
-        <div className="feed-list">{posts.map(post => <article className="feed-post" key={post.id}>
-          <div className="feed-post-date">{new Date(post.created_at).toLocaleString("ru-RU", {dateStyle:"medium",timeStyle:"short"})}</div>
-          <p className="feed-post-content">{post.content}</p>
-        </article>)}{posts.length === 0 && !notice && <p className="tool-empty">У пользователя пока нет публикаций.</p>}</div>
-      </> : <h1>Профиль</h1>}
+        <div className="feed-list">{posts.map(post => {
+          const poll=post.post_polls?.[0], votes=poll?.poll_votes||[], total=votes.length;
+          return <article className="feed-post" key={post.id}>
+            <div className="feed-post-date">{new Date(post.created_at).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"})}</div>
+            <p className="feed-post-content">{post.content}</p>
+            {post.image_url && <a className="feed-post-image-link" href={post.image_url} target="_blank" rel="noopener noreferrer"><img className="feed-post-image" src={post.image_url} alt="Изображение публикации" loading="lazy"/></a>}
+            {poll && <section className="feed-poll"><h3>{poll.question}</h3>{poll.poll_options.slice().sort((a,b)=>a.position-b.position).map(option=>{
+              const count=votes.filter(v=>v.option_id===option.id).length;
+              return <div className="profile-poll-result" key={option.id}><span>{option.label}</span><strong>{total ? Math.round(count/total*100) : 0}% · {count}</strong></div>;
+            })}<div className="poll-total">{total} голосов</div></section>}
+          </article>;
+        })}{posts.length===0 && !notice && <p className="tool-empty">У пользователя пока нет публикаций.</p>}</div>
+      </>}
+      {!profile && <h1>Профиль</h1>}
       <p className="tool-status" aria-live="polite">{notice}</p>
     </section>
   </main>;
