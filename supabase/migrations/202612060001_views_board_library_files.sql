@@ -58,13 +58,12 @@ grant execute on function public.record_post_views(uuid[]) to authenticated;
 
 -- Keep the existing PDF reader; add a generic attachment slot for EPUB, text,
 -- office documents and presentations. Non-PDF files are downloadable attachments.
-alter table public.literature add column if not exists file_path text;
-alter table public.literature add column if not exists file_name text;
-alter table public.literature add column if not exists file_type text;
-alter table public.literature add column if not exists file_size bigint;
+alter table public.literature add column if not exists attachment_path text;
+alter table public.literature add column if not exists attachment_name text;
+alter table public.literature add column if not exists attachment_type text;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('literature-files', 'literature-files', true, 104857600, array[
+values ('literature-pdfs', 'literature-pdfs', true, 104857600, array[
   'application/epub+zip','text/plain','text/markdown','application/rtf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/msword','application/vnd.oasis.opendocument.text',
@@ -75,17 +74,17 @@ values ('literature-files', 'literature-files', true, 104857600, array[
 on conflict (id) do update set public = excluded.public,
   file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
-drop policy if exists "Public can read literature files" on storage.objects;
-create policy "Public can read literature files" on storage.objects
-  for select to public using (bucket_id = 'literature-files');
-drop policy if exists "Catalog editors upload literature files" on storage.objects;
-create policy "Catalog editors upload literature files" on storage.objects
+drop policy if exists "Public can read literature PDFs" on storage.objects;
+create policy "Public can read literature PDFs" on storage.objects
+  for select to public using (bucket_id = 'literature-pdfs');
+drop policy if exists "Catalog editors upload literature PDFs" on storage.objects;
+create policy "Catalog editors upload literature PDFs" on storage.objects
   for insert to authenticated with check (
-    bucket_id = 'literature-files' and public.is_librarian()
+    bucket_id = 'literature-pdfs' and public.is_librarian()
     and (storage.foldername(name))[1] = auth.uid()::text
   );
-drop policy if exists "Admins delete literature files" on storage.objects;
-create policy "Admins delete literature files" on storage.objects
-  for delete to authenticated using (bucket_id = 'literature-files' and public.is_admin());
+drop policy if exists "Admins delete literature PDFs" on storage.objects;
+create policy "Admins delete literature PDFs" on storage.objects
+  for delete to authenticated using (bucket_id = 'literature-pdfs' and public.is_admin());
 
 commit;
