@@ -1582,7 +1582,7 @@ html, body { margin: 0; min-height: 100%; }
 @media(max-width:600px){.feed-post-image-link{aspect-ratio:4/3;max-height:380px}.post-actions{gap:8px 12px}.post-comment-form{flex-direction:column}.post-share-chat select{width:100%;flex-basis:100%}}
 
 /* Profile verification and pinned posts */
-.verified-badge{display:inline-block;width:auto;height:auto;margin-left:5px;padding:0;border:0;border-radius:0;background:transparent;color:#fff;font-size:1em;font-weight:800;line-height:1;vertical-align:baseline}
+.verified-badge{display:inline-block;width:14px;height:12px;margin-left:5px;padding:0;border:0;border-radius:0;background:currentColor;color:#fff;font-size:0;line-height:0;vertical-align:middle;clip-path:polygon(0 45%,14% 30%,39% 57%,86% 0,100% 14%,42% 100%)}
 :root[data-theme="light"] .verified-badge{color:#111}
 .profile-verification-box{margin-top:18px;padding:16px;border:1px solid var(--line-hair);background:var(--bg-field)}
 .profile-verification-box h3{font-size:14px;margin:0 0 8px}
