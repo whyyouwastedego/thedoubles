@@ -26,7 +26,6 @@ const TOOL_LIST: {id:Tool;icon:string;label:string;hint:string}[] = [
   {id:"ellipse",icon:"◯",label:"Эллипс",hint:"O"},
   {id:"diamond",icon:"◇",label:"Ромб",hint:"D"},
   {id:"checklist",icon:"☷",label:"Список",hint:"C"},
-  {id:"connector",icon:"↗",label:"Соединитель",hint:"L"},
   {id:"pen",icon:"／",label:"Рисование",hint:"P"},
   {id:"frame",icon:"▣",label:"Рамка",hint:"F"},
   {id:"erase",icon:"⌫",label:"Ластик",hint:"E"}
