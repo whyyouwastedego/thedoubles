@@ -6,7 +6,8 @@ import DoubleLogo from "../../components/brand/DoubleLogo";
 
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean };
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string; is_group?: boolean; group_name?: string | null; created_by?: string | null };
-type Reaction = { id:string; message_id:string; conversation_id:string; user_id:string; emoji:string };\ntype Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null; reactions?:Reaction[] };
+type Reaction = { id:string; message_id:string; conversation_id:string; user_id:string; emoji:string };
+type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null; reactions?:Reaction[] };
 
 export default function ChatsPage() {
   const [userId, setUserId] = useState("");
