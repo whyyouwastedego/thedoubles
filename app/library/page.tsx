@@ -120,7 +120,7 @@ export default function LibraryPage() {
         {book.content && <details><summary>Читать материал</summary><div className="tool-book-content">{book.content}</div></details>}
         {book.pdf_path && <details className="book-pdf-reader"><summary>Читать PDF на сайте</summary><iframe src={supabase?.storage.from("literature-pdfs").getPublicUrl(book.pdf_path).data.publicUrl+"#toolbar=1&navpanes=0"} title={"Чтение: "+book.title} loading="lazy"/></details>}
         {book.source_url && <a className="tool-book-link" href={book.source_url} target="_blank" rel="noreferrer">Открыть источник ↗</a>}{signedIn&&<div className="book-share-row"><select value={shareTarget[book.id]||""} onChange={e=>setShareTarget(items=>({...items,[book.id]:e.target.value}))}><option value="">Отправить книгу участнику…</option>{people.map(person=><option key={person.user_id} value={person.user_id}>{person.display_name} (@{person.username})</option>)}</select><button className="tool-secondary" type="button" disabled={!shareTarget[book.id]} onClick={()=>shareBook(book)}>Поделиться</button></div>}
-        {isAdmin && <div className="tool-actions"><button onClick={() => editBook(book)}>Изменить</button><button onClick={() => removeBook(book.id)}>Удалить</button></div>}
+        {canManage && <div className="tool-actions"><button onClick={() => editBook(book)}>Изменить</button>{isAdmin && <button onClick={() => removeBook(book.id)}>Удалить</button>}</div>}
       </article>)}</div>}
       <p className="tool-status" aria-live="polite">{notice}</p>
     </section>
