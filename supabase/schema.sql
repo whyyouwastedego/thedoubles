@@ -306,3 +306,119 @@ for update to authenticated using (true) with check (true);
 drop policy if exists "Members can delete shared board items" on public.board_items;
 create policy "Members can delete shared board items" on public.board_items
 for delete to authenticated using (true);
+
+
+-- Personal offline / invited collaborative boards.
+create table if not exists public.boards (
+ id uuid primary key default gen_random_uuid(),
+ name text not null check (char_length(name) between 1 and 100),
+ owner_id uuid not null references auth.users(id) on delete cascade,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+);
+create table if not exists public.board_members (
+ board_id uuid not null references public.boards(id) on delete cascade,
+ user_id uuid not null references auth.users(id) on delete cascade,
+ role text not null default 'member' check (role in ('owner','member')),
+ created_at timestamptz not null default now(),
+ primary key (board_id,user_id)
+);
+create index if not exists board_members_user_idx on public.board_members(user_id);
+
+-- Automatically register the creator as the first board member.
+create or replace function public.add_board_owner_membership()
+returns trigger language plpgsql security definer set search_path = ''
+as $function$
+begin
+ insert into public.board_members(board_id,user_id,role)
+ values (new.id,new.owner_id,'owner')
+ on conflict (board_id,user_id) do nothing;
+ return new;
+end;
+$function$;
+drop trigger if exists add_board_owner_membership_after_insert on public.boards;
+create trigger add_board_owner_membership_after_insert
+after insert on public.boards
+for each row execute procedure public.add_board_owner_membership();
+
+alter table public.boards enable row level security;
+alter table public.board_members enable row level security;
+
+drop policy if exists "Board members can view their boards" on public.boards;
+create policy "Board members can view their boards" on public.boards
+for select to authenticated using (
+ exists (select 1 from public.board_members m where m.board_id=id and m.user_id=(select auth.uid()))
+);
+drop policy if exists "Users can create boards they own" on public.boards;
+create policy "Users can create boards they own" on public.boards
+for insert to authenticated with check (owner_id=(select auth.uid()));
+drop policy if exists "Owners can rename their boards" on public.boards;
+create policy "Owners can rename their boards" on public.boards
+for update to authenticated using (owner_id=(select auth.uid())) with check (owner_id=(select auth.uid()));
+drop policy if exists "Owners can delete their boards" on public.boards;
+create policy "Owners can delete their boards" on public.boards
+for delete to authenticated using (owner_id=(select auth.uid()));
+
+drop policy if exists "Board members can view membership" on public.board_members;
+create policy "Board members can view membership" on public.board_members
+for select to authenticated using (
+ user_id=(select auth.uid()) or exists (
+  select 1 from public.boards b where b.id=board_id and b.owner_id=(select auth.uid())
+ )
+);
+drop policy if exists "Owners can invite board members" on public.board_members;
+create policy "Owners can invite board members" on public.board_members
+for insert to authenticated with check (
+ exists (select 1 from public.boards b where b.id=board_id and b.owner_id=(select auth.uid()))
+);
+drop policy if exists "Owners can remove board members" on public.board_members;
+create policy "Owners can remove board members" on public.board_members
+for delete to authenticated using (
+ exists (select 1 from public.boards b where b.id=board_id and b.owner_id=(select auth.uid()))
+);
+
+-- SECURITY DEFINER helpers avoid recursive RLS checks between boards and memberships.
+create or replace function public.is_board_member(p_board_id text)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+ select exists (
+  select 1 from public.board_members m
+  where m.board_id::text=p_board_id and m.user_id=(select auth.uid())
+ );
+$$;
+create or replace function public.is_board_owner(p_board_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+ select exists (
+  select 1 from public.boards b
+  where b.id=p_board_id and b.owner_id=(select auth.uid())
+ );
+$$;
+
+drop policy if exists "Board members can view their boards" on public.boards;
+create policy "Board members can view their boards" on public.boards
+for select to authenticated using (public.is_board_member(id::text));
+drop policy if exists "Board members can view membership" on public.board_members;
+create policy "Board members can view membership" on public.board_members
+for select to authenticated using (public.is_board_member(board_id::text));
+drop policy if exists "Owners can invite board members" on public.board_members;
+create policy "Owners can invite board members" on public.board_members
+for insert to authenticated with check (public.is_board_owner(board_id));
+drop policy if exists "Owners can remove board members" on public.board_members;
+create policy "Owners can remove board members" on public.board_members
+for delete to authenticated using (public.is_board_owner(board_id));
+
+-- Restrict canvas access to members of the selected board.
+drop policy if exists "Members can view shared board" on public.board_items;
+create policy "Members can view shared board" on public.board_items
+for select to authenticated using (public.is_board_member(board_id));
+drop policy if exists "Members can create shared board items" on public.board_items;
+create policy "Members can create shared board items" on public.board_items
+for insert to authenticated with check (public.is_board_member(board_id));
+drop policy if exists "Members can update shared board items" on public.board_items;
+create policy "Members can update shared board items" on public.board_items
+for update to authenticated using (public.is_board_member(board_id))
+with check (public.is_board_member(board_id));
+drop policy if exists "Members can delete shared board items" on public.board_items;
+create policy "Members can delete shared board items" on public.board_items
+for delete to authenticated using (public.is_board_member(board_id));

@@ -1447,3 +1447,17 @@ html, body { margin: 0; min-height: 100%; }
 .board-loading { min-height:480px; display:grid; place-content:center; color:var(--ink-muted); }
 .board-item-list { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
 .board-item-list button { padding:7px 10px; border:1px solid var(--line-hair); background:var(--bg-pane); color:var(--ink-secondary); cursor:pointer; font-size:11px; }
+
+
+.board-mode-switch{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 12px}
+.board-mode-switch button,.board-create-row button,.board-invite-row button{border:1px solid #59615e;background:#222927;color:#f2f2ed;border-radius:8px;padding:10px 15px;cursor:pointer}
+.board-mode-switch button.active{background:#d9e7dc;color:#17201b;border-color:#d9e7dc}
+.board-mode-description{color:#aab3ae;font-size:14px;margin:10px 0 18px}
+.board-online-panel{border:1px solid #39423e;border-radius:12px;padding:16px;margin:12px 0 20px;background:#1a201e;display:grid;gap:12px}
+.board-create-row,.board-invite-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.board-create-row input,.board-create-row select,.board-invite-row input{min-width:220px;flex:1;background:#111614;color:#f2f2ed;border:1px solid #4a5550;border-radius:8px;padding:11px 12px}
+.board-create-row select{max-width:100%}
+.board-create-row button:disabled,.board-invite-row button:disabled{opacity:.5;cursor:not-allowed}
+.board-invite-row{padding-top:10px;border-top:1px solid #39423e}
+.board-member-count{font-size:13px;color:#aab3ae;margin-left:auto}
+@media(max-width:640px){.board-online-panel{padding:12px}.board-create-row input,.board-create-row select,.board-invite-row input{min-width:100%}.board-member-count{margin-left:0;width:100%}}
