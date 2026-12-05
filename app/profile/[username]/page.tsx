@@ -21,9 +21,6 @@ export default function PublicProfilePage() {
   const [posts,setPosts] = useState<Post[]>([]);
   const [isOwner,setIsOwner] = useState(false);
   const [pinnedPost,setPinnedPost] = useState<string|null>(null);
-  const [verification,setVerification] = useState<any>(null);
-  const [verifyReason,setVerifyReason] = useState("");
-  const [verifyEvidence,setVerifyEvidence] = useState("");
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState("Загружаем профиль…");
 
@@ -67,12 +64,7 @@ export default function PublicProfilePage() {
           {profile.description && <p className="public-profile-bio">{profile.description}</p>}
           <div className="profile-socials">{socials.map(([field,label]) => profile[field] ? <a key={field} href={profile[field]!} target="_blank" rel="noopener noreferrer">{label} ↗</a> : null)}</div>
           <div className="public-profile-count">{posts.length} публикаций</div>
-{isOwner && <section className="profile-verification-box"><h3>Верификация профиля</h3>
-{profile.is_verified ? <p>✓ Ваш профиль подтверждён</p> : verification?.status==="pending" ? <p>Заявка на рассмотрении администраторами.</p> : <form onSubmit={async e=>{e.preventDefault();if(!supabase||busy)return;setBusy(true);const {error}=await supabase.from("verification_requests").insert({user_id:profile.user_id,reason:verifyReason.trim(),evidence_url:verifyEvidence.trim()||null});if(error)setNotice(error.code==="23505"?"Заявка уже на рассмотрении.":error.message);else{setVerification({status:"pending"});setNotice("Заявка отправлена администраторам.");}setBusy(false);}}>
-<p>Расскажите, почему ваш профиль следует подтвердить. Укажите публичные подтверждения.</p>
-<textarea value={verifyReason} onChange={e=>setVerifyReason(e.target.value)} minLength={30} maxLength={2000} required placeholder="Причина заявки (минимум 30 символов)"/>
-<input type="url" value={verifyEvidence} onChange={e=>setVerifyEvidence(e.target.value)} placeholder="Ссылка на подтверждение (необязательно)"/>
-<button className="tool-secondary" disabled={busy||verifyReason.trim().length<30}>Отправить заявку</button></form>}</section>}
+
         </div>
         <h2 className="feed-section-title">Публикации</h2>
         <div className="feed-list">{posts.slice().sort((a,b)=>(a.id===pinnedPost?-1:0)-(b.id===pinnedPost?-1:0)||new Date(b.created_at).getTime()-new Date(a.created_at).getTime()).map(post => {
