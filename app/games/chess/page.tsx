@@ -66,7 +66,6 @@ export default function ChessPage() {
   const [fen, setFen] = useState(game.current.fen());
   const [selected, setSelected] = useState<Square | null>(null);
   const [targets, setTargets] = useState<Square[]>([]);
-  const [promotion, setPromotion] = useState<{from:Square;to:Square;choices:string[]}|null>(null);
   const [notice, setNotice] = useState("Выбери соперника и начни партию.");
   const [history, setHistory] = useState<string[]>([]);
   const [mode, setMode] = useState<GameMode>("computer");
@@ -309,7 +308,6 @@ export default function ChessPage() {
     setHistory([]);
     setSelected(null);
     setTargets([]);
-    setPromotion(null);
     setNotice(mode === "computer" ? "Новая партия против Stockfish." : "Новая локальная партия. Белые начинают.");
   }
 
@@ -382,10 +380,6 @@ export default function ChessPage() {
           <aside className="chess-panel">
             <div className="chess-turn"><span className={"turn-indicator " + (current.turn() === "w" ? "white-turn" : "black-turn")}/><strong>{onlineGame?.status === "waiting" ? "Ждём соперника" : status}</strong></div>
             <p className="chess-notice">{notice}</p>
-            {promotion && <div className="chess-promotion-picker">
-              <strong>Выбери фигуру для превращения</strong>
-              <div>{promotion.choices.map(choice => <button key={choice} type="button" onClick={() => { const target = promotion; setPromotion(null); void playMove(target.from, target.to, choice); }}>{({q:"♕ Ферзь",r:"♖ Ладья",b:"♗ Слон",n:"♘ Конь"} as Record<string,string>)[choice]}</button>)}</div>
-            </div>}
             {promotionChoice && <div className="chess-promotion-picker">
               <strong>Выбери фигуру для превращения</strong>
               <div>
