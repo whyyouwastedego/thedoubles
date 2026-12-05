@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase";
 import DoubleLogo from "./brand/DoubleLogo";
 
 const PUBLIC_PATHS = ["/", "/decrypt", "/account"];
-const isPublicPath = (pathname: string) => isPublicPath(pathname) || pathname.startsWith("/profile/");
+const isPublicPath = (pathname: string) => PUBLIC_PATHS.includes(pathname) || pathname.startsWith("/profile/");
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
