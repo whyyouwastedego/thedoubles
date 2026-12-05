@@ -88,7 +88,7 @@ export default function BoardPage() {
 
   useEffect(()=>{itemsRef.current=items;},[items]);
 
-  const persist = useCallback(async (next:Item[])=>{
+  const persist = useCallback(async (next:Item[],removedIds:string[]=[] )=>{
     if(mode==="offline"){
       try{
         window.localStorage.setItem(LOCAL_KEY,JSON.stringify(next.map(item=>{const {imageUrl,...rest}=item;return rest;})));
@@ -98,6 +98,10 @@ export default function BoardPage() {
     }
     if(!supabase||!boardId)return;
     setSaving(true);
+    if(removedIds.length){
+      const {error:deleteError}=await supabase.from("board_items").delete().eq("board_id",boardId).in("id",removedIds);
+      if(deleteError)setNotice("Не удалось удалить объект: "+deleteError.message);
+    }
     const rows=next.map(item=>{const {imageUrl,imageData,...stored}=item;return {id:item.id,board_id:boardId,data:stored,updated_at:new Date().toISOString()};});
     const {error}=rows.length?await supabase.from("board_items").upsert(rows,{onConflict:"id"}):{error:null};
     if(error)setNotice("Ошибка сохранения: "+error.message);
@@ -106,16 +110,19 @@ export default function BoardPage() {
   },[mode,boardId]);
 
   const commit = useCallback(async(next:Item[])=>{
-    historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(item=>({...item}))];
+    const previous=itemsRef.current;
+    const removed=previous.filter(item=>!next.some(candidate=>candidate.id===item.id)).map(item=>item.id);
+    historyRef.current=[...historyRef.current.slice(-39),previous.map(item=>({...item}))];
     futureRef.current=[];
     itemsRef.current=next;setItems(next);
-    await persist(next);
+    await persist(next,removed);
   },[persist]);
 
   const refresh = useCallback(async()=>{
     if(mode==="offline"){
       try{
-        const raw=window.localStorage.getItem(LOCAL_KEY);
+        const raw=window.localStorage.getItem(LOCAL_KEY)||window.localStorage.getItem("the-double-local-board-v1");
+        if(raw&&!window.localStorage.getItem(LOCAL_KEY))window.localStorage.setItem(LOCAL_KEY,raw);
         const stored=raw?JSON.parse(raw) as Item[]:[];
         const restored=stored.map(item=>item.kind==="image"?{...item,imageUrl:item.imageData}:item);
         itemsRef.current=restored;setItems(restored);
@@ -378,13 +385,15 @@ export default function BoardPage() {
 
   async function undo(){
     const previous=historyRef.current.pop();if(!previous)return;
+    const removed=itemsRef.current.filter(item=>!previous.some(candidate=>candidate.id===item.id)).map(item=>item.id);
     futureRef.current=[...futureRef.current,itemsRef.current.map(item=>({...item}))];
-    itemsRef.current=previous;setItems(previous);setSelected(null);await persist(previous);setNotice("Действие отменено");
+    itemsRef.current=previous;setItems(previous);setSelected(null);await persist(previous,removed);setNotice("Действие отменено");
   }
   async function redo(){
     const next=futureRef.current.pop();if(!next)return;
+    const removed=itemsRef.current.filter(item=>!next.some(candidate=>candidate.id===item.id)).map(item=>item.id);
     historyRef.current=[...historyRef.current,itemsRef.current.map(item=>({...item}))];
-    itemsRef.current=next;setItems(next);await persist(next);setNotice("Действие повторено");
+    itemsRef.current=next;setItems(next);await persist(next,removed);setNotice("Действие повторено");
   }
   async function duplicateSelected(){
     if(!selectedItem)return;
