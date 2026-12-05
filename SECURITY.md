@@ -8,6 +8,7 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 2. `202612050003_profile_social_admin_security.sql`
 3. `202612050004_social_interactions_moderation.sql`
 4. `202612050005_profile_pins_verification.sql`
+5. `202612050006_board_chat_librarians.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
@@ -48,3 +49,15 @@ Post images are rendered in a fixed responsive media frame with `object-fit: cov
 Apply `202612050005_profile_pins_verification.sql` after migration 004. It adds a single pinned-post slot per user, with a trigger ensuring the selected post belongs to that user. Public users can read pins; only the owner can change their pin.
 
 Verification requests are private to the applicant and administrators. Users can submit a request with a reason and optional HTTPS evidence link; a partial unique index allows only one pending request per user. Only administrators can call `public.admin_review_verification`, which updates the request and profile's verified flag in one database transaction. The function checks `public.is_admin()` server-side. Never set `profiles.is_verified` directly from client code.
+
+## Catalog editors and board collaboration
+
+After applying `202612050006_board_chat_librarians.sql`, a trusted project owner can assign the catalog editor role in Supabase SQL Editor:
+
+```sql
+insert into public.user_roles (user_id, role)
+values ('AUTH_USER_UUID_HERE', 'librarian')
+on conflict (user_id) do update set role = excluded.role;
+```
+
+Catalog editors can add and update literature records; only administrators can delete them. New entries store `created_by` so the library can show the contributor profile and verification mark. Board chat and invitations are restricted to board members and board owners; accepting an invitation is performed through the server-side `public.accept_board_invitation` function, which verifies the authenticated recipient.
