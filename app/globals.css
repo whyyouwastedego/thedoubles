@@ -1917,3 +1917,11 @@ html, body { margin: 0; min-height: 100%; }
   .chat-group-actions { width:100%; margin:4px 0 0; }
   .chat-window-head { flex-wrap:wrap; }
 }
+
+
+/* Chess promotion controls */
+.chess-promotion-picker{display:grid;gap:9px;padding:12px;border:1px solid var(--line-hair);border-radius:9px;background:var(--bg-field)}
+.chess-promotion-picker strong{font-size:12px;color:var(--ink-primary)}
+.chess-promotion-picker>div{display:flex;gap:6px;flex-wrap:wrap}
+.chess-promotion-picker button{border:1px solid var(--line-strong);border-radius:6px;background:var(--bg-raised);color:var(--ink-primary);padding:8px 10px;font-size:11px;cursor:pointer}
+.chess-promotion-picker button:hover{border-color:var(--brass)}
