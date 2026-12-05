@@ -15,6 +15,7 @@ export default function ChatsPage() {
   const [people, setPeople] = useState<Record<string, Profile>>({});
   const [active, setActive] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [messageProfiles, setMessageProfiles] = useState<Record<string, Profile>>({});
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("Загрузка чатов…");
@@ -58,6 +59,8 @@ export default function ChatsPage() {
       .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
     if (error) { setNotice(error.message); return; }
     const rows = (data || []) as Message[];
+    const senderIds=[...new Set(rows.map(message=>message.sender_id))];
+    if(senderIds.length){const {data:senders}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",senderIds);const map:Record<string,Profile>={};(senders||[]).forEach(person=>map[person.user_id]=person as Profile);setMessageProfiles(map);}
     const withUrls = await Promise.all(rows.map(async message => {
       const signedUrl = message.attachment_path
         ? (await supabase!.storage.from("chat-attachments").createSignedUrl(message.attachment_path, 3600)).data?.signedUrl || null
@@ -212,12 +215,12 @@ export default function ChatsPage() {
           {active ? <>
             <div className="chat-window-head"><div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div></div>
             {!active.is_group && myBoards.length>0&&<div className="chat-board-invite"><select value={boardInviteId} onChange={e=>setBoardInviteId(e.target.value)}><option value="">Пригласить в свою доску…</option>{myBoards.map(board=><option key={board.id} value={board.id}>{board.name}</option>)}</select><button className="tool-secondary" type="button" disabled={!boardInviteId} onClick={sendBoardInvite}>Отправить приглашение</button></div>}
-            <div className="chat-messages">{messages.map(m => <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"} key={m.id}>
+            <div className="chat-messages">{messages.map(m => <div className={m.sender_id === userId ? "chat-message-row mine" : "chat-message-row"} key={m.id}><span className="chat-message-avatar">{messageProfiles[m.sender_id]?.avatar_url?<img src={messageProfiles[m.sender_id].avatar_url||undefined} alt=""/>:(messageProfiles[m.sender_id]?.display_name||"У").slice(0,1).toUpperCase()}</span><div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"}>
               {m.body && <p>{(m.body.startsWith("[[BOARD_INVITE:")?m.body.slice(m.body.indexOf("]]" )+2).trim():m.body)}</p>}{m.body?.startsWith("[[BOARD_INVITE:")&&m.sender_id!==userId&&<button className="tool-secondary" type="button" onClick={()=>acceptBoardInvite(m)}>Принять приглашение в доску</button>}
               {m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
               {m.attachment_name && <small className="chat-attachment-name">{m.attachment_name}</small>}
               <time>{new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</time>
-            </div>)}{messages.length === 0 && <p className="chat-empty">Это начало вашей переписки.</p>}</div>
+            </div></div>)}{messages.length === 0 && <p className="chat-empty">Это начало вашей переписки.</p>}</div>
             <form className="chat-compose chat-compose-stack" onSubmit={sendMessage}>
               {photo && <div className="chat-photo-preview"><img src={URL.createObjectURL(photo)} alt="Предпросмотр"/><span>{photo.name}</span><button type="button" onClick={() => setPhoto(null)}>Убрать</button></div>}
               <div className="chat-compose-row">
