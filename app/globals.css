@@ -1903,3 +1903,17 @@ html, body { margin: 0; min-height: 100%; }
  .miro-canvas-tip{font-size:8px;max-width:78%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 @media(max-width:430px){.miro-mode-switch button{padding:7px 8px;font-size:10px}.miro-brand{padding-right:7px}.miro-doc-title{min-width:68px}.miro-board-picker input:first-child{display:none}}
+
+
+/* Vector toolbar icons and group chat ownership actions */
+.miro-tool-icon { display:flex; align-items:center; justify-content:center; width:24px; height:24px; }
+.miro-tool-icon svg { display:block; width:20px; height:20px; }
+.chat-group-actions { display:flex; align-items:center; gap:7px; margin-left:auto; }
+.chat-group-actions button { min-height:30px; padding:0 10px; border-radius:6px; font-size:11px; white-space:nowrap; }
+.chat-group-actions .chat-group-delete { border:1px solid #744044; background:#3b2226; color:#ffc2c2; cursor:pointer; }
+.chat-group-actions .chat-group-delete:hover { background:#55282e; }
+.chat-group-actions button:disabled { opacity:.55; cursor:not-allowed; }
+@media(max-width:600px) {
+  .chat-group-actions { width:100%; margin:4px 0 0; }
+  .chat-window-head { flex-wrap:wrap; }
+}
