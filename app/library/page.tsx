@@ -27,7 +27,7 @@ export default function LibraryPage() {
   const [sourceUrl, setSourceUrl] = useState("");
   const [published, setPublished] = useState(true);
   const [pdfFile,setPdfFile]=useState<File|null>(null);
-  const [pdfPath,setPdfPath]=useState<string|null>(null);
+  const [pdfPath,setPdfPath]=useState<string|null>(null);\n  const [editorOpen,setEditorOpen]=useState(false);
 
   async function load() {
     if (!supabase) { setLoading(false); return; }
@@ -100,7 +100,7 @@ export default function LibraryPage() {
       <h1>Библиотека</h1>
       <p className="tool-intro">Литература, статьи и учебные материалы о технологиях, культуре, науке, истории и творчестве.</p>
       {!supabase && <div className="tool-warning"><strong>База данных не подключена</strong><p>Настройте Supabase и переменные окружения, чтобы включить библиотеку.</p></div>}
-      {canManage && <form className="tool-panel tool-editor" onSubmit={saveBook}>
+      {canManage && <div className="library-add-row"><button className="feed-add-button" type="button" onClick={()=>{resetForm();setEditorOpen(value=>!value);}} aria-label="Загрузить книгу">{editorOpen?"×":"＋"}</button></div>}\n      {canManage && editorOpen && <form className="tool-panel tool-editor" onSubmit={saveBook}>
         <h2>{editing ? "Редактировать материал" : "Добавить материал"}</h2>
         <label className="tool-field"><span>Название</span><input required value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="tool-form-grid"><label className="tool-field"><span>Автор</span><input value={author} onChange={(e) => setAuthor(e.target.value)} /></label><label className="tool-field"><span>Раздел / жанр</span><input value={genre} onChange={(e) => setGenre(e.target.value)} /></label></div>
@@ -121,7 +121,7 @@ export default function LibraryPage() {
         {book.description && <p>{book.description}</p>}
         {book.content && <details><summary>Читать материал</summary><div className="tool-book-content">{book.content}</div></details>}
         {book.pdf_path && <details className="book-pdf-reader"><summary>Читать PDF на сайте</summary><iframe src={supabase?.storage.from("literature-pdfs").getPublicUrl(book.pdf_path).data.publicUrl+"#toolbar=1&navpanes=0"} title={"Чтение: "+book.title} loading="lazy"/></details>}
-        {book.source_url && <a className="tool-book-link" href={book.source_url} target="_blank" rel="noreferrer">Открыть источник ↗</a>}{signedIn&&<div className="book-share-row"><select value={shareTarget[book.id]||""} onChange={e=>setShareTarget(items=>({...items,[book.id]:e.target.value}))}><option value="">Отправить книгу участнику…</option>{people.map(person=><option key={person.user_id} value={person.user_id}>{person.display_name} (@{person.username})</option>)}</select><button className="tool-secondary" type="button" disabled={!shareTarget[book.id]} onClick={()=>shareBook(book)}>Поделиться</button></div>}
+        {book.source_url && <a className="tool-book-link" href={book.source_url} target="_blank" rel="noreferrer">Открыть источник ↗</a>}{signedIn&&<details className="post-share-menu book-share-menu"><summary aria-label="Поделиться книгой" title="Поделиться">↗</summary><div><select value={shareTarget[book.id]||""} onChange={e=>setShareTarget(items=>({...items,[book.id]:e.target.value}))}><option value="">Кому отправить…</option>{people.map(person=><option key={person.user_id} value={person.user_id}>{person.display_name} (@{person.username})</option>)}</select><button className="tool-secondary" type="button" disabled={!shareTarget[book.id]} onClick={()=>shareBook(book)}>Отправить</button></div></details>}
         {canManage && <div className="tool-actions"><button onClick={() => editBook(book)}>Изменить</button>{isAdmin && <button onClick={() => removeBook(book.id)}>Удалить</button>}</div>}
       </article>)}</div>}
       <p className="tool-status" aria-live="polite">{notice}</p>
