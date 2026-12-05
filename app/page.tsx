@@ -1,23 +1,36 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "../lib/supabase";
+
 export default function Home() {
+  const router = useRouter();
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) router.replace("/tools");
+    });
+  }, [router]);
   return (
     <main className="landing-page">
       <header className="landing-nav">
         <a className="landing-brand" href="/">THE DOUBLE</a>
-        <nav><a href="/decrypt">Дешифратор</a><a href="/account">Войти</a></nav>
+        <nav><a href="/decrypt">Дешифратор</a><a href="/account?next=tools">Войти</a></nav>
       </header>
       <section className="landing-hero">
-        <p className="landing-kicker">КРИПТОГРАФИЯ · ИНСТРУМЕНТЫ · ЗНАНИЯ</p>
-        <h1>Скрытый смысл.<br/><span>Ясный результат.</span></h1>
-        <p className="landing-lead">Пространство для работы с шифрами, криптографическими инструментами и знаниями. Начните с расшифровки — зарегистрируйтесь, чтобы открыть полный набор возможностей.</p>
-        <div className="landing-actions"><a className="landing-cta" href="/decrypt">Открыть дешифратор</a><a className="landing-secondary" href="/account?mode=signup">Создать аккаунт ↗</a></div>
-        <div className="landing-note">БАЗОВАЯ РАСШИФРОВКА ДОСТУПНА БЕЗ РЕГИСТРАЦИИ</div>
+        <p className="landing-kicker">СООБЩЕСТВО · ИДЕИ · ИНСТРУМЕНТЫ</p>
+        <h1>Место для идей.<br/><span>Людей и открытий.</span></h1>
+        <p className="landing-lead">TheDouble — пространство для общения, совместной работы и творчества. Обменивайтесь мыслями, собирайте идеи на общей доске, находите полезные инструменты и знакомьтесь с участниками.</p>
+        <div className="landing-actions"><a className="landing-cta" href="/account?mode=signup">Присоединиться ↗</a><a className="landing-secondary" href="/decrypt">Попробовать дешифратор</a></div>
+        <div className="landing-note">ОТКРЫТЫЙ ДОСТУП К БАЗОВОЙ РАСШИФРОВКЕ БЕЗ РЕГИСТРАЦИИ</div>
       </section>
       <section className="landing-features">
-        <article><span>01 / PUBLIC</span><h2>Дешифратор</h2><p>Базовая расшифровка текста доступна каждому — без аккаунта и установки.</p><a href="/decrypt">Перейти к инструменту →</a></article>
-        <article><span>02 / MEMBERS</span><h2>Инструменты</h2><p>После регистрации открываются генераторы, шифрование файлов, каталог и библиотека.</p><a href="/account?mode=signup">Получить доступ →</a></article>
-        <article><span>03 / PROFILE</span><h2>Личный профиль</h2><p>Имя пользователя и аватар помогут оформить ваш профиль в пространстве TheDouble.</p><a href="/account">Мой аккаунт →</a></article>
+        <article><span>01 / COMMUNITY</span><h2>Общение</h2><p>Личные диалоги, обмен изображениями и знакомство с участниками.</p><a href="/account?mode=signup">Стать участником →</a></article>
+        <article><span>02 / COLLABORATION</span><h2>Общая доска</h2><p>Собирайте идеи, заметки, схемы и наброски в одном пространстве.</p><a href="/account?mode=signup">Открыть возможности →</a></article>
+        <article><span>03 / TOOLBOX</span><h2>Инструменты</h2><p>Полезные веб-инструменты для текста, файлов, паролей и повседневных задач.</p><a href="/decrypt">Посмотреть инструмент →</a></article>
       </section>
-      <footer className="landing-footer"><span>THE DOUBLE</span><span>КРИПТОГРАФИЯ ДЛЯ ЛЮБОПЫТНЫХ</span></footer>
+      <footer className="landing-footer"><span>THE DOUBLE</span><span>СООБЩЕСТВО ДЛЯ ЛЮБОПЫТНЫХ</span></footer>
     </main>
   );
 }
