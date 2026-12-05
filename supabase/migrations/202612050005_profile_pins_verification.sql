@@ -7,14 +7,14 @@ alter table public.profiles add column if not exists is_verified boolean not nul
 -- Prevent profile owners from setting or clearing the verified flag themselves.
 create or replace function public.guard_profile_verified_flag()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
  if new.is_verified is distinct from old.is_verified and not public.is_admin() then
    raise exception 'Only administrators can change verification status';
  end if;
  return new;
 end;
-$;
+$$;
 drop trigger if exists profiles_verified_flag_guard on public.profiles;
 create trigger profiles_verified_flag_guard before update of is_verified on public.profiles
 for each row execute function public.guard_profile_verified_flag();
