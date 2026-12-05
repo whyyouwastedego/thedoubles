@@ -113,9 +113,8 @@ begin
 
   if not found then raise exception 'Game not found'; end if;
   if target.status <> 'active' then raise exception 'This game is not active'; end if;
-  if target.fen <> p_expected_fen then
-    raise exception 'The position has changed; refresh the game';
-  end if;
+  if target.fen <> p_expected_fen then raise exception 'The position has changed; refresh the game'; end if;
+
   if (target.turn = 'w' and target.white_id <> player)
      or (target.turn = 'b' and (target.black_id is null or target.black_id <> player)) then
     raise exception 'It is not your turn';
@@ -124,25 +123,31 @@ begin
   if p_next_turn is null or p_next_turn not in ('w','b') or p_next_turn = target.turn then
     raise exception 'Invalid next turn';
   end if;
-  if p_next_fen is null
-     or length(p_next_fen) > 160
+
+  if p_next_fen is null or length(p_next_fen) > 160
      or array_length(string_to_array(trim(p_next_fen), ' '), 1) is distinct from 6 then
     raise exception 'Invalid chess position';
   end if;
+
   if split_part(trim(p_next_fen), ' ', 2) is distinct from p_next_turn
      or split_part(target.fen, ' ', 2) is distinct from target.turn then
     raise exception 'Chess position turn does not match the game turn';
   end if;
+
   if coalesce(p_move, '') !~ '^[a-h][1-8][a-h][1-8][qrbn]?$' then
     raise exception 'Invalid move notation';
   end if;
 
-  -- Confirm the move starts from a square occupied by the authenticated player's color.
+  -- Confirm that the move starts from a square occupied by the authenticated player's side.
   fen_rank_number := 9 - substring(p_move, 2, 1)::integer;
   file_number := ascii(substring(p_move, 1, 1)) - ascii('a') + 1;
   fen_rank := split_part(split_part(target.fen, ' ', 1), '/', fen_rank_number);
 
-  for i in 1..length(coalesce(fen_rank, '')) loop
+  if fen_rank is null or fen_rank = '' then
+    raise exception 'Invalid source square';
+  end if;
+
+  for i in 1..length(fen_rank) loop
     fen_char := substring(fen_rank, i, 1);
     if fen_char ~ '^[1-8]$' then
       rank_cursor := rank_cursor + fen_char::integer;
@@ -161,8 +166,6 @@ begin
     raise exception 'You can only move your own piece';
   end if;
 
-  -- Full move legality is checked with chess.js in the client. This RPC serializes
-  -- the turn, verifies the origin piece and rejects stale submissions atomically.
   update public.chess_games
     set fen = p_next_fen,
         turn = p_next_turn,
@@ -254,16 +257,14 @@ grant execute on function public.delete_group_conversation(uuid) to authenticate
 
 -- Enable Supabase Realtime for chess and shared-board collaboration tables if present.
 do $publication$
-declare
-  target_table text;
+declare target_table text;
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     foreach target_table in array array['chess_games', 'board_items', 'board_chat_messages']
     loop
       if to_regclass('public.' || target_table) is not null
          and not exists (
-           select 1
-           from pg_publication_tables
+           select 1 from pg_publication_tables
            where pubname = 'supabase_realtime'
              and schemaname = 'public'
              and tablename = target_table
