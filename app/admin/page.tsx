@@ -21,10 +21,11 @@ export default function AdminPage(){
   const [r,f,v,profiles]=await Promise.all([
    supabase.from("post_reports").select("id,post_id,reporter_id,reason,status,created_at").order("created_at",{ascending:false}).limit(300),
    supabase.from("user_feedback").select("id,user_id,category,subject,message,status,created_at").order("created_at",{ascending:false}).limit(300),
-   supabase.from("verification_requests").select("id,user_id,reason,evidence_url,status,created_at").eq("status","pending").order("created_at",{ascending:false}).limit(300)
+   supabase.from("verification_requests").select("id,user_id,reason,evidence_url,status,created_at").eq("status","pending").order("created_at",{ascending:false}).limit(300),
+   supabase.from("profiles").select("user_id,username,display_name,is_verified").order("display_name").limit(1000)
   ]);
-  if(r.error||f.error||v.error)setNotice("Ошибка загрузки: "+(r.error?.message||f.error?.message||v.error?.message));
-  else{setReports((r.data||[]) as Item[]);setFeedback((f.data||[]) as Item[]);setVerification(v.data||[]);setNotice("");}
+  if(r.error||f.error||v.error||profiles.error)setNotice("Ошибка загрузки: "+(r.error?.message||f.error?.message||v.error?.message||profiles.error?.message));
+  else{setReports((r.data||[]) as Item[]);setFeedback((f.data||[]) as Item[]);setVerification(v.data||[]);setAdminProfiles((profiles.data||[]) as AdminProfile[]);setNotice("");}
   setReady(true);
  },[]);
  useEffect(()=>{load();},[load]);
