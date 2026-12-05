@@ -76,6 +76,7 @@ export default function ChessPage() {
   const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [promotionChoice, setPromotionChoice] = useState<{from:Square;to:Square}|null>(null);
   const current = useMemo(() => new Chess(fen), [fen]);
   const board = useMemo(() => current.board(), [current]);
   const isOnlinePlayerTurn = !!onlineGame && (
@@ -89,6 +90,7 @@ export default function ChessPage() {
     setHistory(game.current.history());
     setSelected(null);
     setTargets([]);
+    setPromotionChoice(null);
     if (message) { setNotice(message); return; }
     if (game.current.isCheckmate()) setNotice("Мат. Победили " + (game.current.turn() === "w" ? "чёрные" : "белые") + ".");
     else if (game.current.isDraw()) setNotice("Ничья.");
@@ -224,7 +226,7 @@ export default function ChessPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
-  const playMove = async (from: Square, to: Square) => {
+  const playMove = async (from: Square, to: Square, promotion: "q"|"r"|"b"|"n" = "q") => {
     if (current.isGameOver()) return;
     if (mode === "computer" && current.turn() === "b") return;
     if (mode === "online" && (!onlineGame || onlineGame.status !== "active" || !isOnlinePlayerTurn)) {
@@ -233,7 +235,7 @@ export default function ChessPage() {
     }
     const previousFen = game.current.fen();
     let played;
-    try { played = game.current.move({ from, to, promotion: "q" }); }
+    try { played = game.current.move({ from, to, promotion }); }
     catch { return; }
     if (!played) return;
     const nextFen = game.current.fen();
@@ -272,6 +274,11 @@ export default function ChessPage() {
   function clickSquare(square: Square) {
     if (busy || engineThinking || current.isGameOver()) return;
     if (selected && targets.includes(square)) {
+      const promotionMoves = game.current.moves({ square: selected, verbose: true }).filter(move => move.to === square && "promotion" in move && !!move.promotion);
+      if (promotionMoves.length) {
+        setPromotionChoice({ from: selected, to: square });
+        return;
+      }
       void playMove(selected, square);
       return;
     }
@@ -368,6 +375,13 @@ export default function ChessPage() {
           <aside className="chess-panel">
             <div className="chess-turn"><span className={"turn-indicator " + (current.turn() === "w" ? "white-turn" : "black-turn")}/><strong>{onlineGame?.status === "waiting" ? "Ждём соперника" : status}</strong></div>
             <p className="chess-notice">{notice}</p>
+            {promotionChoice && <div className="chess-promotion-picker">
+              <strong>Выбери фигуру для превращения</strong>
+              <div>
+                {(["q","r","b","n"] as const).map(piece => <button key={piece} type="button" onClick={() => { const choice = promotionChoice; setPromotionChoice(null); void playMove(choice.from, choice.to, piece); }}>{({q:"♛ Ферзь",r:"♜ Ладья",b:"♝ Слон",n:"♞ Конь"})[piece]}</button>)}
+                <button type="button" onClick={() => setPromotionChoice(null)}>Отмена</button>
+              </div>
+            </div>}
             <small className="chess-player-caption">{sideName}</small>
             {mode === "computer" && engineThinking && <p className="chess-thinking">Stockfish думает…</p>}
             {current.isGameOver() && <p className="chess-result">{current.isCheckmate() ? "Партия завершена матом" : "Партия завершена вничью"}</p>}
