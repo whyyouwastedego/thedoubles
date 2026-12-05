@@ -23,8 +23,8 @@ export default function AdminPage(){
    supabase.from("verification_requests").select("id,user_id,reason,evidence_url,status,created_at").eq("status","pending").order("created_at",{ascending:false}).limit(300),
    supabase.from("profiles").select("user_id,username,display_name,is_verified").eq("is_verified",true).order("display_name").limit(500)
   ]);
-  if(r.error||f.error||v.error)setNotice("Ошибка загрузки: "+(r.error?.message||f.error?.message||v.error?.message));
-  else{setReports((r.data||[]) as Item[]);setFeedback((f.data||[]) as Item[]);setVerification(v.data||[]);setNotice("");}
+  if(r.error||f.error||v.error||vp.error)setNotice("Ошибка загрузки: "+(r.error?.message||f.error?.message||v.error?.message||vp.error?.message));
+  else{setReports((r.data||[]) as Item[]);setFeedback((f.data||[]) as Item[]);setVerification(v.data||[]);setVerifiedProfiles(vp.data||[]);setNotice("");}
   setReady(true);
  },[]);
  useEffect(()=>{load();},[load]);
