@@ -1,0 +1,7 @@
+.logo {
+  display: block;
+  flex-shrink: 0;
+  height: 32px;
+  width: auto;
+  color: var(--double-logo-color, var(--chrome, #c8c8c0));
+}
