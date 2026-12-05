@@ -636,7 +636,6 @@
     setMode(currentMode === 'encode' ? 'decode' : 'encode');
   }
   document.getElementById('swapBtn').addEventListener('click', doSwap);
-  document.getElementById('swapDiscBtn').addEventListener('click', doSwap);
 
   document.getElementById('clearBtn').addEventListener('click', () => {
     inputText.value = '';
@@ -647,25 +646,7 @@
   document.getElementById('copyBtn').addEventListener('click', () => {
     if (!outputText.value) return;
     copyText(outputText.value).then(() => showToast('Результат скопирован')).catch(() => showToast('Не удалось скопировать результат'));
-  });
-
-  
-  document.querySelectorAll('.keycap').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.keycap').forEach(k => k.classList.remove('lit'));
-      btn.classList.add('lit');
-      const ch = btn.dataset.key;
-      const start = inputText.selectionStart || inputText.value.length;
-      const end = inputText.selectionEnd || inputText.value.length;
-      inputText.value = inputText.value.slice(0, start) + ch + inputText.value.slice(end);
-      inputText.focus();
-      inputText.setSelectionRange(start + 1, start + 1);
-      runCipher();
-    });
-  });
-
-  
-  const EXAMPLES = [
+  });const EXAMPLES = [
     { id: 'caesar', text: 'Секретный пакет доставлен на вокзал в полночь.' },
     { id: 'vigenere', text: 'THE DOUBLE CIPHER CONSOLE', key: 'MATRIX' },
     { id: 'morse', text: 'SOS 2025 SIGNAL' },
