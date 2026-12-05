@@ -6,8 +6,7 @@ import DoubleLogo from "../../components/brand/DoubleLogo";
 
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean };
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string; is_group?: boolean; group_name?: string | null; created_by?: string | null };
-type Reaction = { id:string; message_id:string; conversation_id:string; user_id:string; emoji:string };
-type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null; reactions?:Reaction[] };
+type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null };
 
 export default function ChatsPage() {
   const [userId, setUserId] = useState("");
@@ -59,14 +58,21 @@ export default function ChatsPage() {
       .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
     if (error) { setNotice(error.message); return; }
     const rows = (data || []) as Message[];
-    const ids = rows.map(message=>message.id);
-    const {data:reactionRows} = ids.length ? await supabase.from("message_reactions").select("id,message_id,conversation_id,user_id,emoji").in("message_id",ids) : {data:[]};
-    const reactions = (reactionRows||[]) as Reaction[];
+    const senderIds = [...new Set(rows.map(message => message.sender_id))];
+    if (senderIds.length) {
+      const { data: senderProfiles } = await supabase.from("profiles")
+        .select("user_id,username,display_name,avatar_url,is_verified").in("user_id", senderIds);
+      if (senderProfiles?.length) setPeople(current => {
+        const next = { ...current };
+        senderProfiles.forEach(person => { next[person.user_id] = person as Profile; });
+        return next;
+      });
+    }
     const withUrls = await Promise.all(rows.map(async message => {
       const signedUrl = message.attachment_path
         ? (await supabase!.storage.from("chat-attachments").createSignedUrl(message.attachment_path, 3600)).data?.signedUrl || null
         : null;
-      return { ...message, attachment_url:signedUrl, reactions:reactions.filter(reaction=>reaction.message_id===message.id) };
+      return { ...message, attachment_url:signedUrl };
     }));
     setMessages(withUrls);
   }, []);
@@ -126,16 +132,6 @@ export default function ChatsPage() {
       setNotice("Групповой чат создан.");
     }
     setBusy(false);
-  }
-
-  async function toggleReaction(message:Message, emoji:string) {
-    if(!supabase||!userId)return;
-    const existing=(message.reactions||[]).find(reaction=>reaction.user_id===userId&&reaction.emoji===emoji);
-    const result=existing
-      ? await supabase.from("message_reactions").delete().eq("id",existing.id)
-      : await supabase.from("message_reactions").insert({message_id:message.id,conversation_id:message.conversation_id,user_id:userId,emoji});
-    if(result.error)setNotice("Не удалось поставить реакцию: "+result.error.message);
-    else await loadMessages(message.conversation_id);
   }
 
   async function sendMessage(event: React.FormEvent) {
@@ -226,12 +222,14 @@ export default function ChatsPage() {
           {active ? <>
             <div className="chat-window-head"><div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div></div>
             {!active.is_group && myBoards.length>0&&<div className="chat-board-invite"><select value={boardInviteId} onChange={e=>setBoardInviteId(e.target.value)}><option value="">Пригласить в свою доску…</option>{myBoards.map(board=><option key={board.id} value={board.id}>{board.name}</option>)}</select><button className="tool-secondary" type="button" disabled={!boardInviteId} onClick={sendBoardInvite}>Отправить приглашение</button></div>}
-            <div className="chat-messages">{messages.map(m => <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"} key={m.id}>
+            <div className="chat-messages">{messages.map(m => <div className={"chat-message-row"+(m.sender_id === userId ? " mine" : "")} key={m.id}>
+              <span className="chat-message-avatar">{people[m.sender_id]?.avatar_url ? <img src={people[m.sender_id].avatar_url!} alt=""/> : (people[m.sender_id]?.display_name || "?").slice(0,1).toUpperCase()}</span>
+              <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"}>
               {m.body && <p>{(m.body.startsWith("[[BOARD_INVITE:")?m.body.slice(m.body.indexOf("]]" )+2).trim():m.body)}</p>}{m.body?.startsWith("[[BOARD_INVITE:")&&m.sender_id!==userId&&<button className="tool-secondary" type="button" onClick={()=>acceptBoardInvite(m)}>Принять приглашение в доску</button>}
               {m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
               {m.attachment_name && <small className="chat-attachment-name">{m.attachment_name}</small>}
               <time>{new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</time>
-              <div className="chat-message-reactions">{["❤️","👍","😂","🔥","😮","🎉"].map(emoji=>{const matching=(m.reactions||[]).filter(reaction=>reaction.emoji===emoji);return <button type="button" key={emoji} className={matching.some(reaction=>reaction.user_id===userId)?"active":""} onClick={()=>toggleReaction(m,emoji)} aria-label={"Реакция "+emoji}>{emoji}{matching.length>0&&<small>{matching.length}</small>}</button>;})}</div>
+              </div>
             </div>)}{messages.length === 0 && <p className="chat-empty">Это начало вашей переписки.</p>}</div>
             <form className="chat-compose chat-compose-stack" onSubmit={sendMessage}>
               {photo && <div className="chat-photo-preview"><img src={URL.createObjectURL(photo)} alt="Предпросмотр"/><span>{photo.name}</span><button type="button" onClick={() => setPhoto(null)}>Убрать</button></div>}
