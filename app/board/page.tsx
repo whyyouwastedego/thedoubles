@@ -24,6 +24,8 @@ export default function BoardPage() {
   const [editingText,setEditingText] = useState("");
   const [connectionStart,setConnectionStart] = useState<string|null>(null);
   const [zoom,setZoom] = useState(1);
+  const [canvasOffset,setCanvasOffset] = useState({x:0,y:0});
+  const panRef = useRef<{x:number;y:number;offsetX:number;offsetY:number}|null>(null);
   const [saving,setSaving] = useState(false);
   const [userId,setUserId] = useState<string|null>(null);
   const [boards,setBoards] = useState<Board[]>([]);
@@ -127,6 +129,9 @@ export default function BoardPage() {
   }
 
   function pointerDown(event: React.PointerEvent<SVGSVGElement>) {
+    if(event.button===1 || (event.button===0 && event.altKey)) {
+      event.preventDefault();panRef.current={x:event.clientX,y:event.clientY,offsetX:canvasOffset.x,offsetY:canvasOffset.y};event.currentTarget.setPointerCapture(event.pointerId);return;
+    }
     const p=point(event);
     const resizeTarget=(event.target as SVGElement).closest("[data-resize-id]") as SVGElement|null;
     const resizeId=resizeTarget?.getAttribute("data-resize-id");
@@ -167,6 +172,7 @@ export default function BoardPage() {
   }
 
   function pointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    if(panRef.current){const p=panRef.current;const rect=event.currentTarget.getBoundingClientRect();const width=2400/zoom,height=1500/zoom;setCanvasOffset({x:p.offsetX-(event.clientX-p.x)*width/rect.width,y:p.offsetY-(event.clientY-p.y)*height/rect.height});return;}
     const p=point(event);
     if(draft) setDraft({...draft,points:[...(draft.points||[]),{x:p.x-draft.x,y:p.y-draft.y}]});
     if(dragRef.current) {
@@ -182,6 +188,7 @@ export default function BoardPage() {
   }
 
   async function pointerUp() {
+    if(panRef.current){panRef.current=null;return;}
     if(draft){const next=[...itemsRef.current,draft];itemsRef.current=next;setItems(next);setDraft(null);await persist(next);}
     if(dragRef.current || resizeRef.current){dragRef.current=null;resizeRef.current=null;if(changedRef.current){changedRef.current=false;await persist(itemsRef.current);}}
   }
@@ -288,9 +295,9 @@ export default function BoardPage() {
         <span className="board-save">{saving?"Сохранение…":notice}</span>
       </div>
       <div className="board-stage" style={{"--board-zoom":zoom} as React.CSSProperties}>
-        {loading?<div className="board-loading">Загружаем доску…</div>:<svg ref={svgRef} viewBox={`0 0 ${2400/zoom} ${1500/zoom}`} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
+        {loading?<div className="board-loading">Загружаем доску…</div>:<svg ref={svgRef} viewBox={`${canvasOffset.x} ${canvasOffset.y} ${2400/zoom} ${1500/zoom}`} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onWheel={event=>{event.preventDefault();setZoom(value=>Math.max(.35,Math.min(2,value+(event.deltaY<0?.08:-.08))));}}>
           <defs><pattern id="board-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#626a68" opacity=".35"/></pattern></defs>
-          <rect width="2400" height="1500" fill="#171b1a"/><rect width="2400" height="1500" fill="url(#board-grid)"/>
+          <rect x="-12000" y="-12000" width="24000" height="24000" fill="#171b1a"/><rect x="-12000" y="-12000" width="24000" height="24000" fill="url(#board-grid)"/>
           <defs><marker id="board-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c8a96e"/></marker></defs>
           {items.filter(item=>item.kind==="connector").map(item=>{const from=items.find(v=>v.id===item.fromId);const to=items.find(v=>v.id===item.toId);if(!from||!to)return null;const cx=(v:Item)=>v.x+v.w/2;const cy=(v:Item)=>v.y+v.h/2;return <line key={item.id} data-item={item.id} x1={cx(from)} y1={cy(from)} x2={cx(to)} y2={cy(to)} stroke={item.color||"#c8a96e"} strokeWidth="4" markerEnd="url(#board-arrow)" onDoubleClick={()=>{setSelected(item.id);}}/>;})}
           {items.filter(item=>item.kind!=="connector").map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"board-selected":""} onDoubleClick={()=>{if(item.kind==="note"||item.kind==="text")editText(item);}}>
@@ -305,7 +312,7 @@ export default function BoardPage() {
           {draft && <polyline points={(draft.points||[]).map(p=>`${draft.x+p.x},${draft.y+p.y}`).join(" ")} fill="none" stroke={draft.color} strokeWidth="5" strokeLinecap="round"/>}
         </svg>}
       </div>
-      <p className="tool-status">«Текст» и «Стикер»: вводите текст сразу после создания или нажмите дважды для редактирования. «Соединить»: нажмите на первый, затем на второй стикер или текстовый блок. «＋ Фото» добавляет изображение. Потяните за угол выделенного объекта, чтобы изменить его размер. Ctrl+Enter сохраняет текст. {notice}</p>
+      <p className="tool-status">«Текст» и «Стикер»: вводите текст сразу после создания или нажмите дважды для редактирования. «Соединить»: нажмите на первый, затем на второй стикер или текстовый блок. «＋ Фото» добавляет изображение. Потяните за угол выделенного объекта, чтобы изменить его размер. Ctrl+Enter сохраняет текст. Alt + перетаскивание или средняя кнопка мыши перемещает бесконечное полотно; колесо меняет масштаб. {notice}</p>
       <div className="board-item-list">{items.filter(i=>i.kind==="note"||i.kind==="text").map(i=><button key={i.id} onClick={()=>editText(i)}>Изменить: {(i.text||"Без текста").slice(0,42)}</button>)}</div>
     </section>
   </main>;
