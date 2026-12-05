@@ -12,7 +12,7 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 6. `202612050007_group_conversations.sql`
 7. `202612050008_literature_pdf_reader.sql`
 8. `202612050009_community_fixes_reactions.sql` (if not already applied)
-9. `202612060001_views_board_library_games.sql`
+9. `202612060001_views_board_library_files.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
@@ -84,4 +84,4 @@ Apply `202612050009_community_fixes_reactions.sql` after migration 008. It remov
 
 ## Post views, book formats and games
 
-Apply `202612060001_views_board_library_games.sql` after migration 009. It makes shared-board owner membership insertion idempotent to avoid duplicate `board_members` primary-key errors, adds one-per-user post view tracking and the `record_post_views` RPC, broadens the existing `literature-pdfs` bucket MIME allowlist, and adds attachment metadata columns for non-PDF books. The library can offer common ebook and document files for download; the in-browser reader remains PDF-only. Message reactions are removed from the product and their table is dropped by this migration. `/games` currently provides a local two-player chess prototype; it is not an online chess service.
+Apply `202612060001_views_board_library_games.sql` after migration 009. It makes shared-board owner membership insertion idempotent to avoid duplicate `board_members` primary-key errors, adds one-per-user post view tracking and the `record_post_views` RPC, broadens the existing `literature-pdfs` bucket MIME allowlist, and adds attachment metadata columns for non-PDF books. The library can offer common ebook, document, spreadsheet and presentation files for download; the in-browser reader remains PDF-only. Message reactions are removed from the product and their table is dropped by this migration. `/games` currently provides a local two-player chess prototype; it is not an online chess service.
