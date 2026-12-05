@@ -1,6 +1,9 @@
 -- Idempotent shared-board creation, unique post views and multi-format library attachments.
 begin;
 
+-- Reactions are no longer part of chat; remove the obsolete table and policies.
+drop table if exists public.message_reactions cascade;
+
 -- The RPC owns board creation and membership creation atomically. Avoid a duplicate
 -- board_members primary-key insert if an owner membership already exists.
 create or replace function public.create_shared_board(board_name text default 'Новая доска')
