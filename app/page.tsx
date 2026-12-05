@@ -1,37 +1,3 @@
 "use client";
-
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { supabase } from "../lib/supabase";
-import DoubleLogo from "../components/brand/DoubleLogo";
-
-export default function Home() {
-  const router = useRouter();
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) router.replace("/tools");
-    });
-  }, [router]);
-  return (
-    <main className="landing-page">
-      <header className="landing-nav">
-        <a className="landing-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{height:38,color:"var(--chrome)"}}/></a>
-        <nav><a href="/decrypt">Дешифратор</a><a href="/account?next=tools">Войти</a></nav>
-      </header>
-      <section className="landing-hero">
-        <p className="landing-kicker">СООБЩЕСТВО · ИДЕИ · ИНСТРУМЕНТЫ</p>
-        <h1>Место для идей.<br/><span>Людей и открытий.</span></h1>
-        <p className="landing-lead">TheDouble — пространство для общения, совместной работы и творчества. Обменивайтесь мыслями, собирайте идеи на общей доске, находите полезные инструменты и знакомьтесь с участниками.</p>
-        <div className="landing-actions"><a className="landing-cta" href="/account?mode=signup">Присоединиться ↗</a><a className="landing-secondary" href="/decrypt">Попробовать дешифратор</a></div>
-        <div className="landing-note">ОТКРЫТЫЙ ДОСТУП К БАЗОВОЙ РАСШИФРОВКЕ БЕЗ РЕГИСТРАЦИИ</div>
-      </section>
-      <section className="landing-features">
-        <article><span>01 / COMMUNITY</span><h2>Общение</h2><p>Личные диалоги, обмен изображениями и знакомство с участниками.</p><a href="/account?mode=signup">Стать участником →</a></article>
-        <article><span>02 / COLLABORATION</span><h2>Общая доска</h2><p>Собирайте идеи, заметки, схемы и наброски в одном пространстве.</p><a href="/account?mode=signup">Открыть возможности →</a></article>
-        <article><span>03 / TOOLBOX</span><h2>Инструменты</h2><p>Полезные веб-инструменты для текста, файлов, паролей и повседневных задач.</p><a href="/decrypt">Посмотреть инструмент →</a></article>
-      </section>
-      <footer className="landing-footer"><span>THE DOUBLE</span><span>СООБЩЕСТВО ДЛЯ ЛЮБОПЫТНЫХ</span></footer>
-    </main>
-  );
-}
+import{useEffect}from"react";import{useRouter}from"next/navigation";import{supabase}from"../lib/supabase";import DoubleLogo from"../components/brand/DoubleLogo";
+export default function Home(){const router=useRouter();useEffect(()=>{if(!supabase)return;supabase.auth.getSession().then(({data})=>{if(data.session)router.replace("/feed")})},[router]);return <main className="landing-page landing-refresh"><header className="landing-nav"><a className="landing-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{height:38,color:"var(--chrome)"}}/></a><nav><a href="/decrypt">Инструменты</a><a href="/account">Войти</a><a className="landing-nav-cta" href="/account?mode=signup">Создать аккаунт ↗</a></nav></header><section className="landing-hero"><p className="landing-kicker">THE DOUBLE / COMMUNITY PLATFORM</p><h1>Твои люди.<br/><span>Твои идеи. Одно место.</span></h1><p className="landing-lead">Общайся, делись находками, собирай команду и создавай вместе. Лента, личные и групповые чаты, общая доска и полезные инструменты — в одном пространстве.</p><div className="landing-actions"><a className="landing-cta" href="/account?mode=signup">Войти в сообщество ↗</a><a className="landing-secondary" href="/feed">Посмотреть ленту</a></div><div className="landing-proof"><span>01 — ОБЩЕНИЕ</span><span>02 — СОВМЕСТНАЯ РАБОТА</span><span>03 — ИНСТРУМЕНТЫ</span></div></section><section className="landing-feature-grid"><article><span>01 / FEED</span><h2>Живая лента</h2><p>Публикации, фотографии, опросы и обсуждения участников.</p></article><article><span>02 / MESSAGING</span><h2>Чаты без границ</h2><p>Личные диалоги и групповые пространства для команды и друзей.</p></article><article><span>03 / WORKSPACE</span><h2>Создавай вместе</h2><p>Общая доска, библиотека и инструменты всегда под рукой.</p></article></section><footer className="landing-footer"><span>THE DOUBLE</span><span>СООБЩЕСТВО ДЛЯ ЛЮБОПЫТНЫХ</span></footer></main>}
