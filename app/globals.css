@@ -1950,3 +1950,18 @@ html, body { margin: 0; min-height: 100%; }
 .miro-canvas [data-connect-id]{opacity:.94;filter:drop-shadow(0 1px 2px #174b8a55)}
 .miro-canvas [data-connect-id]:hover{r:9;fill:#2775e8}
 .miro-canvas-tip{pointer-events:none}
+
+
+/* SVG chessmen sizing and refined board presentation */
+.chess-square .chess-piece{width:78%;height:86%;font-size:initial;filter:drop-shadow(0 2px 2px #1115);pointer-events:none}
+.chess-square .white-piece{color:unset;text-shadow:none}
+.chess-square .black-piece{color:unset;text-shadow:none}
+.chess-board{border-radius:12px;overflow:hidden;gap:0}
+.chess-square{display:flex;align-items:center;justify-content:center}
+.chess-player-strip{border-radius:10px;box-shadow:0 2px 10px #10182808}
+.chess-panel{padding:20px;gap:14px}
+.chess-history{border-radius:10px}
+.chess-controls button,.chess-panel button{border-radius:8px}
+.chess-heading{margin-bottom:18px}
+.chess-content{padding-bottom:28px}
+@media(min-width:761px){.chess-layout{grid-template-columns:minmax(0,1.25fr) minmax(270px,.75fr);gap:22px}.chess-board-wrap{max-width:720px}}
