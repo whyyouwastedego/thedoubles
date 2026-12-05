@@ -2224,3 +2224,59 @@ html, body { margin: 0; min-height: 100%; }
   .app-sidebar > .theme-toggle svg { display: block; width: 20px; height: 20px; }
   .app-sidebar .sidebar-icon svg { width: 19px; height: 19px; }
 }
+
+
+/* Mobile dashboard: keep theme control inside the navigation and use crisp vector icons */
+@media (max-width: 820px) {
+  .app-sidebar .theme-toggle {
+    position: static !important;
+    inset: auto !important;
+    flex: 0 0 42px;
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    min-height: 42px;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border-radius: 9px;
+    box-shadow: none;
+    background: var(--bg-active);
+    z-index: 1;
+  }
+  .app-sidebar .theme-toggle > span {
+    display: grid;
+    width: 22px;
+    height: 22px;
+    place-items: center;
+    font-size: 0;
+    line-height: 0;
+  }
+  .app-sidebar .theme-toggle svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+  }
+  .app-sidebar .sidebar-icon {
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    align-items: center;
+    justify-content: center;
+    color: var(--brass);
+    font-size: 0;
+    line-height: 0;
+  }
+  .app-sidebar .sidebar-icon svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    flex: 0 0 20px;
+    stroke: currentColor;
+    fill: none;
+    overflow: visible;
+  }
+}
