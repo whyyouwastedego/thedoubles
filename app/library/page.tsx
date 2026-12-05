@@ -14,7 +14,9 @@ export default function LibraryPage() {
   const [userId,setUserId]=useState<string|null>(null);
   const [contributors,setContributors]=useState<Record<string,Contributor>>({});
   const [people,setPeople]=useState<{user_id:string;username:string;display_name:string}[]>([]);
-  const [shareTarget,setShareTarget]=useState<Record<string,string>>({});\n  const [shareOpen,setShareOpen]=useState<string|null>(null);\n  const [showEditor,setShowEditor]=useState(false);
+  const [shareTarget,setShareTarget]=useState<Record<string,string>>({});
+  const [shareOpen,setShareOpen]=useState<string|null>(null);
+  const [showEditor,setShowEditor]=useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
@@ -112,7 +114,7 @@ export default function LibraryPage() {
         {pdfFile && <p className="tool-status">Выбран файл: {pdfFile.name}</p>}
         <label className="tool-check"><input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />Опубликовать материал</label>
         <div className="tool-actions"><button className="tool-primary">{editing ? "Сохранить изменения" : "Добавить в библиотеку"}</button>{editing && <button type="button" onClick={resetForm}>Отмена</button>}</div>
-      </form>}
+      </form>}</div>}
       <div className="tool-library-head"><h2>Материалы</h2><span>{books.length} шт.</span></div>
       {loading ? <p className="tool-status">Загрузка…</p> : books.length === 0 ? <p className="tool-empty">Пока материалов нет.</p> : <div className="tool-book-list">{books.map((book) => <article className="tool-book" id={"book-"+book.id} key={book.id}>
         <div className="tool-book-meta">{book.genre || "МАТЕРИАЛ"}{!book.published && <span> · ЧЕРНОВИК</span>}</div>
