@@ -63,9 +63,9 @@ create table if not exists public.board_invitations (
   inviter_id uuid not null references auth.users(id) on delete cascade,
   invitee_id uuid not null references auth.users(id) on delete cascade,
   status text not null default 'pending' check (status in ('pending','accepted','revoked')),
-  created_at timestamptz not null default now(),
-  unique(board_id,invitee_id)
+  created_at timestamptz not null default now()
 );
+create unique index if not exists board_invitations_one_pending_idx on public.board_invitations(board_id,invitee_id) where status='pending';
 alter table public.board_invitations enable row level security;
 drop policy if exists "Board participants can read their invitations" on public.board_invitations;
 create policy "Board participants can read their invitations" on public.board_invitations
