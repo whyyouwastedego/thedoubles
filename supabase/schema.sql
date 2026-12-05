@@ -360,26 +360,48 @@ for delete to authenticated using (
  exists (select 1 from public.boards b where b.id=board_id and b.owner_id=(select auth.uid()))
 );
 
+-- SECURITY DEFINER helpers avoid recursive RLS checks between boards and memberships.
+create or replace function public.is_board_member(p_board_id text)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+ select exists (
+  select 1 from public.board_members m
+  where m.board_id::text=p_board_id and m.user_id=(select auth.uid())
+ );
+$$;
+create or replace function public.is_board_owner(p_board_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+ select exists (
+  select 1 from public.boards b
+  where b.id=p_board_id and b.owner_id=(select auth.uid())
+ );
+$$;
+
+drop policy if exists "Board members can view their boards" on public.boards;
+create policy "Board members can view their boards" on public.boards
+for select to authenticated using (public.is_board_member(id::text));
+drop policy if exists "Board members can view membership" on public.board_members;
+create policy "Board members can view membership" on public.board_members
+for select to authenticated using (user_id=(select auth.uid()) or public.is_board_owner(board_id));
+drop policy if exists "Owners can invite board members" on public.board_members;
+create policy "Owners can invite board members" on public.board_members
+for insert to authenticated with check (public.is_board_owner(board_id));
+drop policy if exists "Owners can remove board members" on public.board_members;
+create policy "Owners can remove board members" on public.board_members
+for delete to authenticated using (public.is_board_owner(board_id));
+
 -- Restrict canvas access to members of the selected board.
 drop policy if exists "Members can view shared board" on public.board_items;
 create policy "Members can view shared board" on public.board_items
-for select to authenticated using (
- exists (select 1 from public.board_members m where m.board_id::text=board_id and m.user_id=(select auth.uid()))
-);
+for select to authenticated using (public.is_board_member(board_id));
 drop policy if exists "Members can create shared board items" on public.board_items;
 create policy "Members can create shared board items" on public.board_items
-for insert to authenticated with check (
- exists (select 1 from public.board_members m where m.board_id::text=board_id and m.user_id=(select auth.uid()))
-);
+for insert to authenticated with check (public.is_board_member(board_id));
 drop policy if exists "Members can update shared board items" on public.board_items;
 create policy "Members can update shared board items" on public.board_items
-for update to authenticated using (
- exists (select 1 from public.board_members m where m.board_id::text=board_id and m.user_id=(select auth.uid()))
-) with check (
- exists (select 1 from public.board_members m where m.board_id::text=board_id and m.user_id=(select auth.uid()))
-);
+for update to authenticated using (public.is_board_member(board_id))
+with check (public.is_board_member(board_id));
 drop policy if exists "Members can delete shared board items" on public.board_items;
 create policy "Members can delete shared board items" on public.board_items
-for delete to authenticated using (
- exists (select 1 from public.board_members m where m.board_id::text=board_id and m.user_id=(select auth.uid()))
-);
+for delete to authenticated using (public.is_board_member(board_id));
