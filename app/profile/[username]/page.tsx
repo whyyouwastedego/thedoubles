@@ -31,6 +31,7 @@ export default function PublicProfilePage() {
   const [comments,setComments] = useState<Comment[]>([]);
   const [commentDrafts,setCommentDrafts] = useState<Record<string,string>>({});
   const [people,setPeople] = useState<Record<string,Person>>({});
+  const [views,setViews] = useState<Record<string,number>>({});
   const [notice,setNotice] = useState("Загружаем профиль…");
 
   useEffect(() => {
@@ -55,6 +56,11 @@ export default function PublicProfilePage() {
         const postRows=(rows||[]) as unknown as Post[];
         setPosts(postRows);
         setUserId(auth.user?.id||"");
+        if(postRows.length){
+          if(auth.user?.id) await supabase.from("post_views").upsert(postRows.map(post=>({post_id:post.id,user_id:auth.user!.id})),{onConflict:"post_id,user_id",ignoreDuplicates:true});
+          const {data:viewRows}=await supabase.from("post_views").select("post_id").in("post_id",postRows.map(post=>post.id));
+          const counts:Record<string,number>={};(viewRows||[]).forEach(view=>{counts[view.post_id]=(counts[view.post_id]||0)+1;});setViews(counts);
+        }
         const [{data:likeRows},{data:adminFlag}] = await Promise.all([
           supabase.from("post_likes").select("post_id,user_id"),
           supabase.rpc("is_admin")
@@ -133,7 +139,7 @@ export default function PublicProfilePage() {
             <div className="post-actions">
               <button type="button" className={likes.some(item=>item.post_id===post.id&&item.user_id===userId)?"liked":""} onClick={()=>toggleLike(post.id)}>♥ {likes.some(item=>item.post_id===post.id&&item.user_id===userId)?"Нравится":"Лайк"} · {likes.filter(item=>item.post_id===post.id).length}</button>
               <a href={"#profile-comments-"+post.id}>Комментарии · {comments.filter(item=>item.post_id===post.id).length}</a>
-              <button type="button" onClick={()=>repost(post)}>↗ Репост</button>
+              <button type="button" onClick={()=>repost(post)}>↗ Репост</button><span className="post-view-count">◉ Просмотры · {views[post.id]||0}</span>
             </div>
             <section className="post-comments" id={"profile-comments-"+post.id}>
               <h3>Комментарии</h3>
