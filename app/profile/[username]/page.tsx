@@ -76,10 +76,10 @@ export default function PublicProfilePage() {
 <button className="tool-secondary" disabled={busy||verifyReason.trim().length<30}>Отправить заявку</button></form>}</section>}
         </div>
         <h2 className="feed-section-title">Публикации</h2>
-        <div className="feed-list">{posts.map(post => {
+        <div className="feed-list">{posts.slice().sort((a,b)=>(a.id===pinnedPost?-1:0)-(b.id===pinnedPost?-1:0)||new Date(b.created_at).getTime()-new Date(a.created_at).getTime()).map(post => {
           const poll=Array.isArray(post.post_polls) ? post.post_polls[0] : post.post_polls;
-          return <article className="feed-post" key={post.id}>
-            <div className="feed-post-date">{new Date(post.created_at).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"})}</div>
+          return <article className={"feed-post"+(pinnedPost===post.id?" pinned-profile-post":"")} key={post.id}>
+            <div className="profile-post-toolbar">{pinnedPost===post.id&&<span className="pinned-label">📌 Закреплено</span>}<div className="feed-post-date">{new Date(post.created_at).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"})}</div>{isOwner&&<div className="profile-post-actions"><button className="tool-secondary" onClick={async()=>{if(!supabase||busy)return;setBusy(true);const result=pinnedPost===post.id?await supabase.from("pinned_posts").delete().eq("user_id",profile!.user_id):await supabase.from("pinned_posts").upsert({user_id:profile!.user_id,post_id:post.id});if(result.error)setNotice(result.error.message);else setPinnedPost(pinnedPost===post.id?null:post.id);setBusy(false);}}>{pinnedPost===post.id?"Открепить":"Закрепить"}</button><button className="post-delete" onClick={async()=>{if(!supabase||!window.confirm("Удалить публикацию?"))return;setBusy(true);const {error}=await supabase.from("posts").delete().eq("id",post.id);if(error)setNotice(error.message);else{setPosts(items=>items.filter(item=>item.id!==post.id));if(pinnedPost===post.id)setPinnedPost(null);}setBusy(false);}}>Удалить</button></div>}</div>
             <p className="feed-post-content">{post.content}</p>
             {post.image_url && <a className="feed-post-image-link" href={post.image_url} target="_blank" rel="noopener noreferrer"><img className="feed-post-image" src={post.image_url} alt="Изображение публикации" loading="lazy"/></a>}
             {poll && <section className="feed-poll"><h3>{poll.question}</h3>{poll.poll_options.slice().sort((a,b)=>a.position-b.position).map(option=><div className="profile-poll-result" key={option.id}><span>{option.label}</span></div>)}</section>}
