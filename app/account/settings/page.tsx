@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
 import DoubleLogo from "../../../components/brand/DoubleLogo";
 
-type Profile = { username: string; display_name: string; avatar_url: string | null; banner_url: string | null; description: string; telegram_url: string; github_url: string; discord_url: string; max_url: string };
-const emptyProfile: Profile = { username:"", display_name:"", avatar_url:null, banner_url:null, description:"", telegram_url:"", github_url:"", discord_url:"", max_url:"" };
+type Profile = { is_verified: boolean; username: string; display_name: string; avatar_url: string | null; banner_url: string | null; description: string; telegram_url: string; github_url: string; discord_url: string; max_url: string };
+const emptyProfile: Profile = { is_verified:false, username:"", display_name:"", avatar_url:null, banner_url:null, description:"", telegram_url:"", github_url:"", discord_url:"", max_url:"" };
 const socialRules: [keyof Profile, RegExp, string][] = [
   ["telegram_url", /^https:\/\/(t\.me|telegram\.me)\/[a-zA-Z0-9_]{3,}$/i, "Telegram: ссылка вида https://t.me/username"],
   ["github_url", /^https:\/\/github\.com\/[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,38})\/?$/i, "GitHub: ссылка вида https://github.com/username"],
@@ -20,16 +20,21 @@ export default function AccountSettingsPage() {
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [notice, setNotice] = useState("Загружаем настройки…");
   const [saving, setSaving] = useState(false);
+  const [verification,setVerification] = useState<{status:string;admin_note?:string|null}|null>(null);
+  const [verifyReason,setVerifyReason] = useState("");
+  const [verifyEvidence,setVerifyEvidence] = useState("");
 
   useEffect(() => {
     if (!supabase) { setNotice("Supabase не подключён."); return; }
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.replace("/account"); return; }
       setUserId(data.user.id);
-      const { data: row, error } = await supabase.from("profiles").select("username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url").eq("user_id", data.user.id).maybeSingle();
+      const { data: row, error } = await supabase.from("profiles").select("username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url,is_verified").eq("user_id", data.user.id).maybeSingle();
       if (error) setNotice("Не удалось загрузить профиль: " + error.message);
       else if (row) setProfile({ ...emptyProfile, ...row, description: row.description || "", telegram_url: row.telegram_url || "", github_url: row.github_url || "", discord_url: row.discord_url || "", max_url: row.max_url || "" });
       else setNotice("Заполните профиль.");
+      const {data:request}=await supabase!.from("verification_requests").select("status,admin_note").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+      setVerification(request||null);
     });
   }, [router]);
 
@@ -63,7 +68,7 @@ export default function AccountSettingsPage() {
     const payload = { user_id:userId, username:profile.username.trim(), display_name:profile.display_name.trim(), avatar_url:profile.avatar_url, banner_url:profile.banner_url, description:profile.description.trim() || null, telegram_url:profile.telegram_url.trim() || null, github_url:profile.github_url.trim() || null, discord_url:profile.discord_url.trim() || null, max_url:profile.max_url.trim() || null };
     const { error } = await supabase.from("profiles").upsert(payload, { onConflict:"user_id" });
     if (error) setNotice("Не удалось сохранить: " + error.message);
-    else router.push("/account");
+    else router.push("/profile/"+encodeURIComponent(profile.username));
     setSaving(false);
   }
 
@@ -87,6 +92,16 @@ export default function AccountSettingsPage() {
         <label className="tool-field"><span>Имя пользователя (3–24 символа)</span><input required minLength={3} maxLength={24} pattern="[a-zA-Z0-9_]+" value={profile.username} onChange={e => setProfile(p => ({...p,username:e.target.value}))}/></label>
         <label className="tool-field"><span>Отображаемое имя</span><input required maxLength={48} value={profile.display_name} onChange={e => setProfile(p => ({...p,display_name:e.target.value}))}/></label>
         <label className="tool-field"><span>О себе (до 500 символов)</span><textarea rows={4} maxLength={500} value={profile.description} onChange={e => setProfile(p => ({...p,description:e.target.value}))} placeholder="Расскажите о себе…"/></label>
+        <h2 className="profile-settings-subtitle">Верификация профиля</h2>
+        <section className="profile-verification-box">
+          {profile.is_verified ? <p>✓ Ваш профиль подтверждён.</p> : verification?.status==="pending" ? <p>Заявка на рассмотрении администраторами.</p> : <>
+            {verification?.status==="rejected" && <p>Предыдущая заявка отклонена. {verification.admin_note||""}</p>}
+            <p>Подайте заявку на подтверждение профиля. Укажите публичные подтверждения.</p>
+            <label className="tool-field"><span>Причина (30–2000 символов)</span><textarea rows={4} minLength={30} maxLength={2000} required value={verifyReason} onChange={e=>setVerifyReason(e.target.value)} placeholder="Почему профиль следует подтвердить?"/></label>
+            <label className="tool-field"><span>Ссылка на подтверждение (необязательно)</span><input type="url" value={verifyEvidence} onChange={e=>setVerifyEvidence(e.target.value)} placeholder="https://"/></label>
+            <button type="button" className="tool-secondary" disabled={saving||verifyReason.trim().length<30} onClick={async()=>{if(!supabase||!userId)return;setSaving(true);const {error}=await supabase.from("verification_requests").insert({user_id:userId,reason:verifyReason.trim(),evidence_url:verifyEvidence.trim()||null});if(error)setNotice(error.code==="23505"?"Заявка уже на рассмотрении.":error.message);else{setVerification({status:"pending"});setNotice("Заявка отправлена администраторам.");}setSaving(false);}}>Отправить заявку</button>
+          </>}
+        </section>
         <h2 className="profile-settings-subtitle">Социальные сети</h2>
         <label className="tool-field"><span>Telegram — ссылка на профиль</span><input type="url" placeholder="https://t.me/username" value={profile.telegram_url} onChange={e => setProfile(p => ({...p,telegram_url:e.target.value}))}/></label>
         <label className="tool-field"><span>GitHub</span><input type="url" placeholder="https://github.com/username" value={profile.github_url} onChange={e => setProfile(p => ({...p,github_url:e.target.value}))}/></label>

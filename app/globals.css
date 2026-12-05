@@ -1669,3 +1669,19 @@ html, body { margin: 0; min-height: 100%; }
  .landing-refresh .landing-hero{padding-top:76px}
  .landing-feature-grid{grid-template-columns:1fr}
 }
+
+/* One navigation system: authenticated workspace pages use the sidebar only. */
+.app-main .tool-topbar{display:none!important}
+.verified-badge{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;position:relative;top:-.06em;flex:0 0 auto}
+.feed-post-author,.feed-post-author a,.post-comment-author,.book-contributor>span:last-child{display:inline-flex;align-items:center;gap:3px}
+.chat-group-picks label{min-height:30px}
+
+.book-pdf-reader{margin-top:14px;border:1px solid var(--line-hair);background:var(--bg-field)}
+.book-pdf-reader summary{padding:11px 13px;color:var(--ink-primary);cursor:pointer;font-size:12px}
+.book-pdf-reader iframe{display:block;width:100%;height:min(78vh,900px);min-height:520px;border:0;background:#fff}
+
+/* Legacy decryptor and all tool headers defer to the workspace sidebar. */
+.app-main .tool-topbar,.app-main .topbar{display:none!important}
+.app-main .app-shell{padding:0;min-height:calc(100vh - 66px)}
+.app-main .feed-author>a{display:inline-flex;align-items:center;gap:4px;line-height:1.25;vertical-align:middle}
+.app-main .feed-author>a .verified-badge{align-self:center;top:0}
