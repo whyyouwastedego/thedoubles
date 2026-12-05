@@ -236,7 +236,7 @@ export default function BoardPage() {
     const resizeId=resizeEl?.getAttribute("data-resize-id");
     if(tool==="select"&&resizeId){
       const item=itemsRef.current.find(value=>value.id===resizeId);
-      if(item){setSelected(resizeId);resizeRef.current={id:resizeId,startX:point.x,startY:point.y,w:item.w,h:item.h};event.currentTarget.setPointerCapture(event.pointerId);}
+      if(item){historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(value=>({...value}))];futureRef.current=[];setSelected(resizeId);resizeRef.current={id:resizeId,startX:point.x,startY:point.y,w:item.w,h:item.h};event.currentTarget.setPointerCapture(event.pointerId);}
       return;
     }
     const itemEl=target.closest("[data-item]") as SVGElement|null;
@@ -262,6 +262,7 @@ export default function BoardPage() {
       const item=itemsRef.current.find(value=>value.id===itemId);
       if(item){
         if(event.shiftKey){setSelected(itemId);return;}
+        historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(value=>({...value}))];futureRef.current=[];
         setSelected(itemId);
         dragRef.current={id:itemId,startX:point.x,startY:point.y,originX:item.x,originY:item.y};
         changedRef.current=false;event.currentTarget.setPointerCapture(event.pointerId);
@@ -278,7 +279,7 @@ export default function BoardPage() {
       const width=kind==="text"?360:kind==="frame"?640:260;
       const height=kind==="text"?110:kind==="frame"?420:kind==="note"?210:180;
       const item:Item={id:crypto.randomUUID(),kind,x:point.x,y:point.y,w:width,h:height,color,text:kind==="note"?"Добавь идею…":kind==="text"?"Нажми дважды, чтобы написать":kind==="frame"?"Новая область":""};
-      const next=[...itemsRef.current,item];itemsRef.current=next;setItems(next);setSelected(item.id);void commit(next);
+      const next=[...itemsRef.current,item];setSelected(item.id);void commit(next);
       if(kind==="text"||kind==="note"||kind==="frame"){setEditingId(item.id);setEditingText(item.text||"");}
       setTool("select");
     }
@@ -313,7 +314,7 @@ export default function BoardPage() {
     }
     if(dragRef.current||resizeRef.current){
       dragRef.current=null;resizeRef.current=null;
-      if(changedRef.current){changedRef.current=false;historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(item=>({...item}))];futureRef.current=[];await persist(itemsRef.current);}
+      if(changedRef.current){changedRef.current=false;await persist(itemsRef.current);}
     }
   }
 
