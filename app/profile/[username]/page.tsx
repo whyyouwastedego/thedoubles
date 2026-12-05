@@ -9,7 +9,7 @@ type Profile = { user_id:string; username:string; display_name:string; avatar_ur
 type PollOption = { id:string; label:string; position:number };
 type PollVote = { option_id:string; user_id:string };
 type Poll = { id:string; question:string; poll_options:PollOption[]; poll_votes:PollVote[] };
-type Post = { id:string; user_id:string; content:string; image_url:string|null; created_at:string; post_polls:Poll[]|null };
+type Post = { id:string; user_id:string; content:string; image_url:string|null; created_at:string; post_polls:Poll[]|Poll|null };
 
 const socials = [
   ["telegram_url","Telegram"],["github_url","GitHub"],["discord_url","Discord"],["max_url","MAX"]
@@ -63,7 +63,7 @@ export default function PublicProfilePage() {
         </div>
         <h2 className="feed-section-title">Публикации</h2>
         <div className="feed-list">{posts.map(post => {
-          const poll=post.post_polls?.[0], votes=poll?.poll_votes||[], total=votes.length;
+          const poll=Array.isArray(post.post_polls) ? post.post_polls[0] : post.post_polls, votes=poll?.poll_votes||[], total=votes.length;
           return <article className="feed-post" key={post.id}>
             <div className="feed-post-date">{new Date(post.created_at).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"})}</div>
             <p className="feed-post-content">{post.content}</p>
