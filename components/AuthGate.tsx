@@ -14,6 +14,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     if (PUBLIC_PATHS.includes(pathname)) { setReady(true); return; }
+    setReady(false);
     if (!supabase) { router.replace("/account"); return; }
 
     supabase.auth.getSession().then(({ data }) => {
