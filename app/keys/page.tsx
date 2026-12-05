@@ -72,9 +72,9 @@ export default function KeysPage() {
       </header>
 
       <section className="keys-content">
-        <div className="keys-eyebrow">ИНСТРУМЕНТЫ / КРИПТОГРАФИЯ</div>
+        <div className="keys-eyebrow">ИНСТРУМЕНТЫ / ГЕНЕРАТОРЫ</div>
         <h1>Генератор ключей</h1>
-        <p className="keys-intro">Создавайте криптографически стойкие случайные ключи прямо в браузере. Ключ не отправляется на сервер.</p>
+        <p className="keys-intro">Создавайте стойкие случайные ключи прямо в браузере для своих проектов и аккаунтов. Ключ не отправляется на сервер.</p>
 
         <div className="keys-panel">
           <div className="keys-options">
