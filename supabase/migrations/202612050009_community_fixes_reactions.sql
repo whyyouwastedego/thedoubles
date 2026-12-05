@@ -34,10 +34,10 @@ create policy "Users create own boards" on public.boards
 
 -- The creator must become a member so the normal member-scoped board queries work.
 alter table public.board_members enable row level security;
-create or replace function public.is_board_owner(target_board_id uuid)
+create or replace function public.is_board_owner(p_board_id uuid)
 returns boolean language sql stable security definer set search_path = ''
 as $function$
-  select exists (select 1 from public.boards b where b.id = target_board_id and b.owner_id = auth.uid());
+  select exists (select 1 from public.boards b where b.id = p_board_id and b.owner_id = auth.uid());
 $function$;
 revoke all on function public.is_board_owner(uuid) from public, anon;
 grant execute on function public.is_board_owner(uuid) to authenticated;
