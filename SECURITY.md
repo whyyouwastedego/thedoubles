@@ -73,3 +73,7 @@ Apply `202612050007_group_conversations.sql` after migration 006. It adds group 
 ## Full PDF books and on-site reader
 
 Apply `202612050008_literature_pdf_reader.sql` after migration 007. It adds `literature.pdf_path` and a public-read PDF bucket with a 50 MB limit. Only catalog editors can upload PDFs, and uploads must be stored under their own Auth UUID folder. The library embeds only PDFs uploaded into this bucket; external source links are never treated as full books or embedded in the reader. Administrators alone can delete uploaded PDF objects.
+
+
+### Migration 009 — group chats, boards and message reactions
+Apply `202612050009_boards_group_reactions_fix.sql` after migration 008. It explicitly removes the legacy `conversations_pair_unique` constraint/index and restores the partial unique index for direct chats only. It adds owner-scoped board creation/read/member policies and the `message_reactions` table with one emoji reaction per user per message. The client must create the board owner's `board_members` row after inserting a board. Supported reactions: 👍 ❤️ 😂 😮 😢 🔥.
