@@ -7,7 +7,7 @@ export default function GamesPage() {
     <main className="tool-page games-hub-page">
       <header className="tool-topbar">
         <a className="tool-brand" href="/feed"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a>
-        <nav><a href="/feed">Лента</a><a href="/board">Доска</a><a href="/chats">Сообщения</a></nav>
+        <nav><a href="/feed">Лента</a><a href="/chats">Сообщения</a></nav>
       </header>
 
       <section className="tool-content games-content">
