@@ -71,3 +71,101 @@ on public.literature (published, created_at desc);
 -- insert into public.user_roles (user_id, role)
 -- select id, 'admin' from auth.users where email = 'YOUR_EMAIL' 
 -- on conflict (user_id) do update set role = 'admin';
+
+
+-- User profiles and automatic role/profile provisioning
+create table if not exists public.profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  username text not null unique,
+  display_name text not null,
+  avatar_url text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint profiles_username_format check (username ~ '^[A-Za-z0-9_]{3,24}$')
+);
+
+alter table public.profiles enable row level security;
+
+drop policy if exists "Authenticated users can view profiles" on public.profiles;
+create policy "Authenticated users can view profiles"
+on public.profiles for select to authenticated using (true);
+
+drop policy if exists "Users can insert their own profile" on public.profiles;
+create policy "Users can insert their own profile"
+on public.profiles for insert to authenticated with check (user_id = (select auth.uid()));
+
+drop policy if exists "Users can update their own profile" on public.profiles;
+create policy "Users can update their own profile"
+on public.profiles for update to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  base_name text;
+begin
+  base_name := coalesce(nullif(split_part(new.email, '@', 1), ''), 'member');
+  insert into public.user_roles (user_id, role)
+  values (new.id, 'user')
+  on conflict (user_id) do nothing;
+
+  insert into public.profiles (user_id, username, display_name)
+  values (
+    new.id,
+    'user_' || replace(substring(new.id::text from 1 for 8), '-', ''),
+    left(base_name, 48)
+  )
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute procedure public.handle_new_user();
+
+-- Backfill existing accounts that were created before this trigger.
+insert into public.user_roles (user_id, role)
+select id, 'user' from auth.users
+on conflict (user_id) do nothing;
+
+insert into public.profiles (user_id, username, display_name)
+select
+  id,
+  'user_' || replace(substring(id::text from 1 for 8), '-', ''),
+  left(coalesce(nullif(split_part(email, '@', 1), ''), 'member'), 48)
+from auth.users
+on conflict (user_id) do nothing;
+
+-- Public avatar bucket; write access is restricted to each user's own folder.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 3145728, array['image/jpeg','image/png','image/webp','image/gif'])
+on conflict (id) do update set public = true, file_size_limit = 3145728,
+  allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif'];
+
+drop policy if exists "Avatar images are publicly readable" on storage.objects;
+create policy "Avatar images are publicly readable"
+on storage.objects for select using (bucket_id = 'avatars');
+
+drop policy if exists "Users upload their own avatar" on storage.objects;
+create policy "Users upload their own avatar"
+on storage.objects for insert to authenticated
+with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists "Users update their own avatar" on storage.objects;
+create policy "Users update their own avatar"
+on storage.objects for update to authenticated
+using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text)
+with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists "Users delete their own avatar" on storage.objects;
+create policy "Users delete their own avatar"
+on storage.objects for delete to authenticated
+using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
