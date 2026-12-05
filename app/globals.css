@@ -1609,3 +1609,6 @@ html, body { margin: 0; min-height: 100%; }
 .book-contributor{display:flex;align-items:center;gap:8px;color:var(--ink-muted);font-size:11px;margin:4px 0 8px}.book-contributor a{color:var(--ink-secondary);text-decoration:none}.book-contributor-avatar{width:25px;height:25px;overflow:hidden;display:grid;place-items:center;background:var(--bg-active);border:1px solid var(--line-hair)}.book-contributor-avatar img{width:100%;height:100%;object-fit:cover}
 .chat-board-invite{display:flex;gap:8px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--line-hair)}.chat-board-invite select{min-width:0;flex:1;background:var(--bg-field);border:1px solid var(--line-hair);color:var(--ink-primary);padding:8px;font:inherit}
 @media(max-width:760px){.board-collab-grid{grid-template-columns:1fr}.board-chat-messages{height:140px}}
+
+.book-share-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.book-share-row select{flex:1;min-width:180px;background:var(--bg-field);border:1px solid var(--line-hair);color:var(--ink-primary);padding:8px;font:inherit}
+@media(max-width:600px){.book-share-row select,.book-share-row button{width:100%}}
