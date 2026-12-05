@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import DoubleLogo from "../../components/brand/DoubleLogo";
 
-type AdminProfile={user_id:string;username:string;display_name:string;is_verified:boolean};\ntype Item = { id:string; post_id?:string; reporter_id?:string; user_id?:string; reason?:string; category?:string; subject?:string; message?:string; status:string; created_at:string };
+type AdminProfile={user_id:string;username:string;display_name:string;is_verified:boolean};
+type Item = { id:string; post_id?:string; reporter_id?:string; user_id?:string; reason?:string; category?:string; subject?:string; message?:string; status:string; created_at:string };
 const statusLabels:Record<string,string>={open:"Новая",reviewing:"На рассмотрении",resolved:"Решена",dismissed:"Отклонена"};
 
 export default function AdminPage(){
@@ -32,7 +33,8 @@ export default function AdminPage(){
   const {error}=await supabase.from(table).update({status}).eq("id",item.id);
   if(error)setNotice("Не удалось обновить: "+error.message);else await load();
  }
- const rows=tab==="reports"?reports:feedback;\n async function setVerified(profile:AdminProfile,verified:boolean){if(!supabase)return;const {error}=await supabase.rpc("admin_set_user_verified",{target_user_id:profile.user_id,verified});if(error)setNotice("Не удалось изменить галочку: "+error.message);else await load();}
+ const rows=tab==="reports"?reports:feedback;
+ async function setVerified(profile:AdminProfile,verified:boolean){if(!supabase)return;const {error}=await supabase.rpc("admin_set_user_verified",{target_user_id:profile.user_id,verified});if(error)setNotice("Не удалось изменить галочку: "+error.message);else await load();}
  return <main className="tool-page"><header className="tool-topbar"><a className="tool-brand" href="/tools"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/feed">Лента</a><a href="/feedback">Обратная связь</a><a href="/tools">Все разделы</a></nav></header>
  <section className="tool-content feed-content"><div className="tool-eyebrow">THE DOUBLE / MODERATION</div><h1>Панель администратора</h1>
  {!ready&&<p className="tool-status">{notice}</p>}
