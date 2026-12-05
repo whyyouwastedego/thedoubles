@@ -48,7 +48,7 @@ function BoardToolIcon({id}:{id:Tool}) {
     case "erase": return <svg {...common}><path d="m8 4 12 12-5 5H8L3 16l5-12Z"/><path d="m8 4 9 9M12 21h8"/></svg>;
   }
 }
-export default function BoardPage() {
+function BoardWorkspace() {
   const [boardAccess,setBoardAccess] = useState<"checking"|"allowed"|"denied">("checking");
   const [mode,setMode] = useState<"offline"|"online">("offline");
   const [items,setItems] = useState<Item[]>([]);
@@ -610,4 +610,44 @@ export default function BoardPage() {
       <footer className="miro-statusbar"><span>THE DOUBLE BOARD</span><span>{items.length} объектов</span><span>{mode==="online"?"Совместная доска":"Локальная доска"}</span><span>{saving?"Сохранение…":notice}</span></footer>
     </main>
   );
+}
+
+
+export default function BoardPage() {
+  const [access, setAccess] = useState<"checking" | "allowed" | "blocked">("checking");
+
+  useEffect(() => {
+    let active = true;
+    const checkAccess = async () => {
+      if (!supabase) {
+        if (active) setAccess("blocked");
+        return;
+      }
+      const { data, error } = await supabase.rpc("is_admin");
+      if (active) setAccess(!error && data === true ? "allowed" : "blocked");
+    };
+    void checkAccess();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (access === "checking") {
+    return <main className="tool-page"><section className="tool-content board-access-state"><p>Проверяем доступ…</p></section></main>;
+  }
+
+  if (access === "blocked") {
+    return (
+      <main className="tool-page">
+        <section className="tool-content board-access-state">
+          <div className="tool-eyebrow">THE DOUBLE / WORKSPACE</div>
+          <h1>Общая доска временно скрыта</h1>
+          <p className="tool-intro">Мы дорабатываем доску и вернём её, когда она будет работать стабильно.</p>
+          <a className="tool-secondary" href="/feed">Вернуться в ленту</a>
+        </section>
+      </main>
+    );
+  }
+
+  return <BoardWorkspace />;
 }
