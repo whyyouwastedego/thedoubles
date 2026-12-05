@@ -23,22 +23,27 @@ export default function AccountPage() {
   }
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("mode") === "signup") setMode("signup");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "signup") setMode("signup");
     if (!supabase) return;
-    supabase.auth.getUser().then(({ data }) => {
-      const user = data.user;
-      setEmail(user?.email || "");
-      setUserId(user?.id || "");
-      if (user) loadProfile(user.id);
+    supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user;
+      if (user && params.get("next") === "tools") { router.replace("/tools"); return; }
+      if (user) {
+        setEmail(user.email || "");
+        setUserId(user.id);
+        loadProfile(user.id);
+      }
     });
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       const user = session?.user;
+      if (user && params.get("next") === "tools") { router.replace("/tools"); return; }
       setEmail(user?.email || "");
       setUserId(user?.id || "");
       if (user) setTimeout(() => loadProfile(user.id), 0);
     });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [router]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -65,10 +70,8 @@ export default function AccountPage() {
     if (!supabase || !userId) return;
     setSaving(true);
     const { error } = await supabase.from("profiles").upsert({
-      user_id: userId,
-      username: profile.username.trim(),
-      display_name: profile.display_name.trim(),
-      avatar_url: profile.avatar_url,
+      user_id: userId, username: profile.username.trim(),
+      display_name: profile.display_name.trim(), avatar_url: profile.avatar_url,
     }, { onConflict: "user_id" });
     if (error) setNotice(error.message);
     else router.push("/tools");
@@ -77,7 +80,7 @@ export default function AccountPage() {
 
   async function uploadAvatar(file?: File) {
     if (!supabase || !userId || !file) return;
-    if (!file.type.startsWith("image/")) { setNotice("Выберите изображение."); return; }
+    if (!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)) { setNotice("Поддерживаются JPG, PNG, WebP и GIF."); return; }
     if (file.size > 3 * 1024 * 1024) { setNotice("Размер аватара не должен превышать 3 МБ."); return; }
     setSaving(true);
     const path = userId + "/" + Date.now() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -98,10 +101,7 @@ export default function AccountPage() {
       <h1>{userId ? "Настройка профиля" : "Вход и регистрация"}</h1>
       {!supabase && <div className="tool-warning"><strong>Supabase не подключён</strong><p>Проверьте переменные окружения Supabase в Vercel.</p></div>}
       {userId ? <div className="tool-panel profile-panel">
-        <div className="profile-heading">
-          <div className="profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="Аватар пользователя"/> : <span>{(profile.display_name || email).slice(0,1).toUpperCase()}</span>}</div>
-          <div><h2>{profile.display_name || "Новый пользователь"}</h2><p>{email}</p></div>
-        </div>
+        <div className="profile-heading"><div className="profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="Аватар пользователя"/> : <span>{(profile.display_name || email).slice(0,1).toUpperCase()}</span>}</div><div><h2>{profile.display_name || "Новый участник"}</h2><p>{email}</p></div></div>
         <form onSubmit={saveProfile}>
           <label className="tool-field"><span>Имя пользователя (уникальное)</span><input required minLength={3} maxLength={24} pattern="[a-zA-Z0-9_]+" value={profile.username} onChange={e => setProfile(p => ({...p, username:e.target.value}))}/></label>
           <label className="tool-field"><span>Отображаемое имя</span><input required maxLength={48} value={profile.display_name} onChange={e => setProfile(p => ({...p, display_name:e.target.value}))}/></label>
@@ -110,7 +110,7 @@ export default function AccountPage() {
         </form>
       </div> : <form className="tool-panel" onSubmit={submit}>
         <div className="tool-tabs"><button type="button" className={mode === "signin" ? "selected" : ""} onClick={() => {setMode("signin");setNotice("");}}>Вход</button><button type="button" className={mode === "signup" ? "selected" : ""} onClick={() => {setMode("signup");setNotice("");}}>Регистрация</button></div>
-        {mode === "signup" && <p className="tool-intro">После регистрации и подтверждения email откроется полный доступ к инструментам TheDouble.</p>}
+        {mode === "signup" && <p className="tool-intro">Создайте аккаунт, чтобы общаться, делиться идеями и пользоваться всеми возможностями TheDouble.</p>}
         <label className="tool-field"><span>Email</span><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)}/></label>
         <label className="tool-field"><span>Пароль</span><input type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} minLength={8} required value={password} onChange={e => setPassword(e.target.value)}/></label>
         <button className="tool-primary tool-wide" disabled={!supabase || saving}>{saving ? "Подождите…" : mode === "signin" ? "Войти" : "Создать аккаунт"}</button>
