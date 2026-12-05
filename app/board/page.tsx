@@ -238,10 +238,10 @@ export default function BoardPage() {
   async function createBoard(){
     if(!supabase || !userId){setNotice("Для онлайн-доски войдите в аккаунт");return;}
     setBusy(true);
-    const {data,error}=await supabase.from("boards").insert({name:boardName.trim()||"Новая доска",owner_id:userId}).select("id,name,owner_id").single();
-    if(error || !data){setNotice("Не удалось создать доску: "+(error?.message||"ошибка"));setBusy(false);return;}
-    const {error:memberError}=await supabase.from("board_members").insert({board_id:data.id,user_id:userId,role:"owner"});
-    if(memberError){await supabase.from("boards").delete().eq("id",data.id);setNotice("Доска создана, но не удалось добавить владельца: "+memberError.message);setBusy(false);return;}
+    const {data:newBoardId,error}=await supabase.rpc("create_shared_board",{board_name:boardName.trim()||"Новая доска"});
+    if(error || !newBoardId){setNotice("Не удалось создать доску: "+(error?.message||"ошибка"));setBusy(false);return;}
+    const {data,error:loadError}=await supabase.from("boards").select("id,name,owner_id").eq("id",newBoardId).single();
+    if(loadError || !data){setNotice("Доска создана, но не удалось загрузить её: "+(loadError?.message||"ошибка"));setBusy(false);return;}
     setBoards(prev=>[data as Board,...prev]);setBoardId(data.id);setItems([]);setMembers([userId]);setNotice("Онлайн-доска создана");setBusy(false);
   }
 
