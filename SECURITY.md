@@ -80,3 +80,8 @@ Apply `202612050008_literature_pdf_reader.sql` after migration 007. It adds `lit
 ## Community fixes and admin badge controls
 
 Apply `202612050009_community_fixes_reactions.sql` after migration 008. It removes the legacy direct-chat pair constraint that otherwise blocks group conversation inserts, while retaining a unique partial index for one-to-one chats. It adds owner-scoped board creation and a security-definer check for adding the creator as the first board member. The admin-only `admin_set_user_verified` RPC is used to grant or revoke profile verification. Message reactions have been removed from the chat interface. Do not edit `profiles.is_verified` directly from client code.
+
+
+## Post views, book formats and games
+
+Apply `202612060001_views_board_library_games.sql` after migration 009. It makes shared-board owner membership insertion idempotent to avoid duplicate `board_members` primary-key errors, adds one-per-user post view tracking and the `record_post_views` RPC, broadens the existing `literature-pdfs` bucket MIME allowlist, and adds attachment metadata columns for non-PDF books. The library can offer common ebook and document files for download; the in-browser reader remains PDF-only. Message reactions are removed from the product and their table is dropped by this migration. `/games` currently provides a local two-player chess prototype; it is not an online chess service.
