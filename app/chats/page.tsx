@@ -153,7 +153,7 @@ export default function ChatsPage() {
         </aside>
         <section className="chat-window">
           {active ? <>
-            <div className="chat-window-head"><strong>{(() => { const otherId = active.user_one === userId ? active.user_two : active.user_one; return people[otherId]?.display_name || "Диалог"; })()}</strong><span>Личный чат</span></div>
+            <div className="chat-window-head"><div><a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} ↗</a><span>Личный чат</span></div></div>
             <div className="chat-messages">{messages.map(m => <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"} key={m.id}>
               {m.body && <p>{m.body}</p>}
               {m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
