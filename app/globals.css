@@ -1704,3 +1704,21 @@ html, body { margin: 0; min-height: 100%; }
 .chat-message-reactions button.active{border-color:var(--brass);background:rgba(200,169,110,.14);color:var(--ink-primary)}
 .chat-message-reactions small{margin-left:4px;font-size:10px;color:var(--ink-muted)}
 @media(max-width:600px){.feed-title-row{align-items:flex-start}.feed-add-button{width:38px;height:38px;flex-basis:38px}.post-share-menu[open]>div{right:-8px;min-width:min(240px,calc(100vw - 48px))}}
+
+/* Message avatars and profile engagement */
+.chat-message-row{display:flex;align-items:flex-end;gap:9px;margin:8px 0}
+.chat-message-row.mine{flex-direction:row-reverse}
+.chat-message-avatar{width:30px;height:30px;flex:0 0 30px;border-radius:50%;overflow:hidden;background:var(--bg-field);display:grid;place-items:center;font-size:12px;color:var(--ink-secondary);border:1px solid var(--line-hair)}
+.chat-message-avatar img{width:100%;height:100%;object-fit:cover}
+.chat-message-row .chat-bubble{margin:0;max-width:min(78%,620px)}
+.post-engagement{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line-hair);font-size:13px}
+.post-engagement button{border:0;background:transparent;color:var(--ink-secondary);cursor:pointer;font:inherit}
+.post-engagement button.active{color:#e15b72}
+.post-comments{display:grid;gap:9px}
+.post-comment{display:flex;align-items:flex-start;gap:9px;font-size:13px}
+.post-comment-avatar{width:26px;height:26px;border-radius:50%;overflow:hidden;flex:0 0 26px;background:var(--bg-field);display:grid;place-items:center}
+.post-comment-avatar img{width:100%;height:100%;object-fit:cover}
+.post-comment>div{flex:1;min-width:0}
+.post-comment p{margin:3px 0}
+.post-comments form{display:flex;gap:8px}
+.post-comments form input{flex:1;min-width:0}
