@@ -43,7 +43,7 @@ declare
 begin
   if creator is null then raise exception 'Authentication required'; end if;
   insert into public.chess_games(white_id, invite_code)
-  values (creator, upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)))
+  values (creator, upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 16)))
   returning id into new_id;
   return new_id;
 end;
