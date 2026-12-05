@@ -8,7 +8,7 @@ alter table public.conversations
   add column if not exists group_name text,
   add column if not exists created_by uuid references auth.users(id) on delete set null;
 
-do $
+do $role_constraint$
 declare c record;
 begin
   -- The old pair-only unique constraint cannot represent multiple group chats.
@@ -24,7 +24,7 @@ begin
   loop
     execute format('alter table public.conversations drop constraint %I', c.conname);
   end loop;
-end $;
+end $role_constraint$;
 
 create unique index if not exists conversations_direct_pair_unique_idx
 on public.conversations (least(user_one, user_two), greatest(user_one, user_two))
@@ -127,7 +127,7 @@ begin
 
   insert into public.conversation_members (conversation_id, user_id)
   select new_conversation_id, member_id
-  from unnest(member_ids) as member_id;
+  from unnest(member_ids) as members(member_id);
 
   return new_conversation_id;
 end;
