@@ -28,8 +28,16 @@ export default function ChatsPage() {
 
   const loadConversations = useCallback(async (id: string) => {
     if (!supabase) return;
-    const { data, error } = await supabase.from("conversations").select("id,user_one,user_two,updated_at")
-      .or(`user_one.eq.${id},user_two.eq.${id}`).order("updated_at", { ascending: false });
+    const { data: memberships } = await supabase.from("conversation_members").select("conversation_id").eq("user_id", id);
+    const memberIds = (memberships || []).map(x => x.conversation_id);
+    const { data, error } = await supabase.from("conversations").select("id,user_one,user_two,updated_at,is_group,group_name,created_by")
+      .or("user_one.eq." + id + ",user_two.eq." + id).order("updated_at", { ascending: false });
+    const directRows = data || [];
+    const { data: groupRows } = memberIds.length
+      ? await supabase.from("conversations").select("id,user_one,user_two,updated_at,is_group,group_name,created_by").in("id", memberIds).eq("is_group", true).order("updated_at", { ascending: false })
+      : { data: [] };
+    const merged = [...directRows, ...(groupRows || [])].filter((row, index, all) => all.findIndex(x => x.id === row.id) === index)
+      .sort((a,b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
     if (error) { setNotice(error.message); return; }
     const rows = merged as Conversation[];
     setConversations(rows);
