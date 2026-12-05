@@ -3,8 +3,8 @@ import "./globals.css";
 import AuthGate from "../components/AuthGate";
 
 export const metadata: Metadata = {
-  title: "The Double — криптография и инструменты",
-  description: "Криптографические инструменты, дешифратор, профили пользователей и библиотека знаний.",
+  title: "The Double — сообщество и пространство идей",
+  description: "Общение, совместная работа, идеи и полезные инструменты в одном пространстве.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
