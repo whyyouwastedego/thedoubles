@@ -31,7 +31,7 @@ export default function ChatsPage() {
     const { data: memberships } = await supabase.from("conversation_members").select("conversation_id").eq("user_id", id);
     const memberIds = (memberships || []).map(x => x.conversation_id);
     const { data, error } = await supabase.from("conversations").select("id,user_one,user_two,updated_at,is_group,group_name,created_by")
-      .or("user_one.eq." + id + ",user_two.eq." + id).order("updated_at", { ascending: false });
+      .or("user_one.eq." + id + ",user_two.eq." + id).eq("is_group", false).order("updated_at", { ascending: false });
     const directRows = data || [];
     const { data: groupRows } = memberIds.length
       ? await supabase.from("conversations").select("id,user_one,user_two,updated_at,is_group,group_name,created_by").in("id", memberIds).eq("is_group", true).order("updated_at", { ascending: false })
