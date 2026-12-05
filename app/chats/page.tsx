@@ -128,7 +128,9 @@ export default function ChatsPage() {
     setBusy(false);
   }
 
-  async function toggleReaction(messageId:string,emoji:string){if(!supabase||!userId)return;const current=reactions.find(item=>item.message_id===messageId&&item.user_id===userId);const result=current?.emoji===emoji?await supabase.from("message_reactions").delete().eq("message_id",messageId).eq("user_id",userId):await supabase.from("message_reactions").upsert({message_id:messageId,user_id:userId,emoji},{onConflict:"message_id,user_id"});if(result.error)setNotice("Не удалось поставить реакцию: "+result.error.message);else if(active)await loadMessages(active.id);}\n\n  async function sendMessage(event: React.FormEvent) {
+  async function toggleReaction(messageId:string,emoji:string){if(!supabase||!userId)return;const current=reactions.find(item=>item.message_id===messageId&&item.user_id===userId);const result=current?.emoji===emoji?await supabase.from("message_reactions").delete().eq("message_id",messageId).eq("user_id",userId):await supabase.from("message_reactions").upsert({message_id:messageId,user_id:userId,emoji},{onConflict:"message_id,user_id"});if(result.error)setNotice("Не удалось поставить реакцию: "+result.error.message);else if(active)await loadMessages(active.id);}
+
+  async function sendMessage(event: React.FormEvent) {
     event.preventDefault();
     const body = draft.trim();
     if (!supabase || !active || (!body && !photo) || !userId) return;
