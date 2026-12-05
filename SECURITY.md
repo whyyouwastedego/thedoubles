@@ -73,3 +73,8 @@ Apply `202612050007_group_conversations.sql` after migration 006. It adds group 
 ## Full PDF books and on-site reader
 
 Apply `202612050008_literature_pdf_reader.sql` after migration 007. It adds `literature.pdf_path` and a public-read PDF bucket with a 50 MB limit. Only catalog editors can upload PDFs, and uploads must be stored under their own Auth UUID folder. The library embeds only PDFs uploaded into this bucket; external source links are never treated as full books or embedded in the reader. Administrators alone can delete uploaded PDF objects.
+
+
+## Community fixes, message reactions and admin badge controls
+
+Apply `202612050009_community_fixes_reactions.sql` after migration 008. It removes the legacy direct-chat pair constraint that otherwise blocks group conversation inserts, while retaining a unique partial index for one-to-one chats. It adds owner-scoped board creation and a security-definer check for adding the creator as the first board member. It also creates member-only message reactions and the admin-only `admin_set_user_verified` RPC used to grant or revoke profile verification. Do not edit `profiles.is_verified` directly from client code.

@@ -25,15 +25,16 @@ export default function AccountSettingsPage() {
   const [verifyEvidence,setVerifyEvidence] = useState("");
 
   useEffect(() => {
-    if (!supabase) { setNotice("Supabase не подключён."); return; }
-    supabase.auth.getUser().then(async ({ data }) => {
+    const client = supabase;
+    if (!client) { setNotice("Supabase не подключён."); return; }
+    client.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.replace("/account"); return; }
       setUserId(data.user.id);
-      const { data: row, error } = await supabase.from("profiles").select("username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url,is_verified").eq("user_id", data.user.id).maybeSingle();
+      const { data: row, error } = await client.from("profiles").select("username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url,is_verified").eq("user_id", data.user.id).maybeSingle();
       if (error) setNotice("Не удалось загрузить профиль: " + error.message);
       else if (row) setProfile({ ...emptyProfile, ...row, description: row.description || "", telegram_url: row.telegram_url || "", github_url: row.github_url || "", discord_url: row.discord_url || "", max_url: row.max_url || "" });
       else setNotice("Заполните профиль.");
-      const {data:request}=await supabase!.from("verification_requests").select("status,admin_note").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+      const {data:request}=await client.from("verification_requests").select("status,admin_note").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
       setVerification(request||null);
     });
   }, [router]);
