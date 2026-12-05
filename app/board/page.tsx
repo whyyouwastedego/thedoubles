@@ -139,7 +139,7 @@ export default function BoardPage() {
       return;
     }
     if(tool==="erase" && id){ const next=items.filter(v=>v.id!==id);setItems(next);void persist(next).then(async()=>{if(mode==="online"&&supabase&&boardId) await supabase.from("board_items").delete().eq("id",id).eq("board_id",boardId);});return; }
-    if(tool==="draw" || tool==="line") {
+    if(tool==="draw") {
       const item:Item={id:crypto.randomUUID(),kind:"stroke",x:p.x,y:p.y,w:0,h:0,color,points:[{x:0,y:0}]};
       setDraft(item);event.currentTarget.setPointerCapture(event.pointerId);return;
     }
