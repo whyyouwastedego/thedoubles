@@ -147,8 +147,6 @@ export default function BoardPage() {
     setBusy(true);
     const {data,error}=await supabase.from("boards").insert({name:boardName.trim()||"Новая доска",owner_id:userId}).select("id,name,owner_id").single();
     if(error || !data){setNotice("Не удалось создать доску: "+(error?.message||"ошибка"));setBusy(false);return;}
-    const {error:memberError}=await supabase.from("board_members").insert({board_id:data.id,user_id:userId,role:"owner"});
-    if(memberError){setNotice("Доска создана, но не удалось добавить владельца: "+memberError.message);setBusy(false);return;}
     setBoards(prev=>[data as Board,...prev]);setBoardId(data.id);setItems([]);setNotice("Онлайн-доска создана");setBusy(false);
   }
 
@@ -158,7 +156,7 @@ export default function BoardPage() {
     const {data:profile,error:findError}=await supabase.from("profiles").select("user_id,username").ilike("username",inviteName.trim()).maybeSingle();
     if(findError || !profile){setNotice("Пользователь с таким именем не найден");setBusy(false);return;}
     if(profile.user_id===userId){setNotice("Вы уже владелец этой доски");setBusy(false);return;}
-    const {error}=await supabase.from("board_members").upsert({board_id:boardId,user_id:profile.user_id,role:"member"},{onConflict:"board_id,user_id"});
+    const {error}=await supabase.from("board_members").insert({board_id:boardId,user_id:profile.user_id,role:"member"});
     setNotice(error?"Не удалось пригласить: "+error.message:"Пользователь добавлен на доску");
     setInviteName("");setBusy(false);
     const {data}=await supabase.from("board_members").select("user_id").eq("board_id",boardId);
