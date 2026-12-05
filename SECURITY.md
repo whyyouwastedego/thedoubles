@@ -11,6 +11,8 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 5. `202612050006_board_chat_librarians.sql`
 6. `202612050007_group_conversations.sql`
 7. `202612050008_literature_pdf_reader.sql`
+8. `202612050009_community_fixes_reactions.sql`
+9. `202612050010_community_views_library_boards.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
@@ -78,3 +80,8 @@ Apply `202612050008_literature_pdf_reader.sql` after migration 007. It adds `lit
 ## Community fixes, message reactions and admin badge controls
 
 Apply `202612050009_community_fixes_reactions.sql` after migration 008. It removes the legacy direct-chat pair constraint that otherwise blocks group conversation inserts, while retaining a unique partial index for one-to-one chats. It adds owner-scoped board creation and a security-definer check for adding the creator as the first board member. It also creates member-only message reactions and the admin-only `admin_set_user_verified` RPC used to grant or revoke profile verification. Do not edit `profiles.is_verified` directly from client code.
+
+
+## Post views, board creation and additional literature formats
+
+Apply `202612050010_community_views_library_boards.sql` after migration 009. It records one view per authenticated user and post (not anonymous page hits), makes board-owner membership insertion idempotent in `create_shared_board`, and adds the `literature-files` public-read bucket for general book/document attachments. Catalog editors upload only into their own UUID folder; administrators alone can delete stored files. Existing PDF reader storage remains supported.
