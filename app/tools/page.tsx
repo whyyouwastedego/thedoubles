@@ -8,6 +8,7 @@ const tools = [
   { number: "05", title: "Библиотека", description: "Материалы, заметки и идеи", href: "/library", tag: "ЗНАНИЯ" },
   { number: "06", title: "Сообщения", description: "Личные чаты и обмен изображениями", href: "/chats", tag: "СООБЩЕСТВО" },
   { number: "07", title: "Общая доска", description: "Рисуйте, планируйте и собирайте идеи вместе", href: "/board", tag: "СОВМЕСТНАЯ РАБОТА" },
+  { number: "08", title: "Обратная связь", description: "Жалобы, предложения и идеи", href: "/feedback", tag: "СООБЩЕСТВО" },
 ];
 
 export default function ToolsPage() {
