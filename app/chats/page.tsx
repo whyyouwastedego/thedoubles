@@ -16,7 +16,8 @@ export default function ChatsPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [people, setPeople] = useState<Record<string, Profile>>({});
   const [active, setActive] = useState<Conversation | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);\n  const [reactions,setReactions]=useState<Reaction[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [reactions,setReactions]=useState<Reaction[]>([]);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("Загрузка чатов…");
@@ -66,6 +67,8 @@ export default function ChatsPage() {
       return { ...message, attachment_url: signed?.signedUrl || null };
     }));
     setMessages(withUrls);
+    const ids=rows.map(message=>message.id);
+    if(ids.length){const {data:reactionRows}=await supabase.from("message_reactions").select("message_id,user_id,emoji").in("message_id",ids);setReactions((reactionRows||[]) as Reaction[]);}else setReactions([]);
   }, []);
 
   useEffect(() => {
