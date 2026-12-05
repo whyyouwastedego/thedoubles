@@ -14,7 +14,6 @@ export default function GamesPage(){
   const [targets,setTargets]=useState<Square[]>([]);
   const [history,setHistory]=useState<string[]>([]);
   const [flipped,setFlipped]=useState(false);
-  const [,refresh]=useState(0);
   const board=useMemo(()=>{const rows=game.current.board();return flipped?rows.slice().reverse().map(row=>row.slice().reverse()):rows;},[fen,flipped]);
   const status=game.current.isCheckmate()?"Мат — "+(game.current.turn()==="w"?"чёрные":"белые")+" победили":game.current.isDraw()?"Ничья":game.current.isCheck()?"Шах — ход "+(game.current.turn()==="w"?"белых":"чёрных"):"Ход "+(game.current.turn()==="w"?"белых":"чёрных");
   function clickSquare(square:Square){
