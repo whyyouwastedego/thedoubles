@@ -248,3 +248,61 @@ drop trigger if exists touch_conversation_after_message on public.messages;
 create trigger touch_conversation_after_message
 after insert on public.messages
 for each row execute procedure public.touch_conversation_on_message();
+
+
+-- Private image attachments in direct messages.
+alter table public.messages alter column body drop not null;
+alter table public.messages add column if not exists attachment_path text;
+alter table public.messages add column if not exists attachment_name text;
+alter table public.messages add column if not exists attachment_type text;
+alter table public.messages drop constraint if exists messages_body_or_attachment_check;
+alter table public.messages add constraint messages_body_or_attachment_check
+check ((body is not null and char_length(body) between 1 and 5000) or attachment_path is not null);
+
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('chat-attachments','chat-attachments',false,8388608,array['image/jpeg','image/png','image/webp','image/gif'])
+on conflict (id) do update set public=false,file_size_limit=8388608,
+allowed_mime_types=array['image/jpeg','image/png','image/webp','image/gif'];
+
+drop policy if exists "Chat participants can read attachments" on storage.objects;
+create policy "Chat participants can read attachments" on storage.objects
+for select to authenticated using (
+ bucket_id='chat-attachments' and exists (
+  select 1 from public.conversations c
+  where c.id::text=(storage.foldername(name))[1]
+    and ((select auth.uid())=c.user_one or (select auth.uid())=c.user_two)
+ )
+);
+drop policy if exists "Chat participants can upload attachments" on storage.objects;
+create policy "Chat participants can upload attachments" on storage.objects
+for insert to authenticated with check (
+ bucket_id='chat-attachments' and (storage.foldername(name))[2]=(select auth.uid())::text
+ and exists (
+  select 1 from public.conversations c
+  where c.id::text=(storage.foldername(name))[1]
+    and ((select auth.uid())=c.user_one or (select auth.uid())=c.user_two)
+ )
+);
+
+-- Shared canvas items.
+create table if not exists public.board_items (
+ id uuid primary key,
+ board_id text not null default 'main',
+ data jsonb not null,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+);
+create index if not exists board_items_board_created_idx on public.board_items(board_id,created_at);
+alter table public.board_items enable row level security;
+drop policy if exists "Members can view shared board" on public.board_items;
+create policy "Members can view shared board" on public.board_items
+for select to authenticated using (true);
+drop policy if exists "Members can create shared board items" on public.board_items;
+create policy "Members can create shared board items" on public.board_items
+for insert to authenticated with check (true);
+drop policy if exists "Members can update shared board items" on public.board_items;
+create policy "Members can update shared board items" on public.board_items
+for update to authenticated using (true) with check (true);
+drop policy if exists "Members can delete shared board items" on public.board_items;
+create policy "Members can delete shared board items" on public.board_items
+for delete to authenticated using (true);

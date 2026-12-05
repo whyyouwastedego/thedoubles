@@ -5,7 +5,7 @@ import { supabase } from "../../lib/supabase";
 
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null };
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string };
-type Message = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string };
+type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null };
 
 export default function ChatsPage() {
   const [userId, setUserId] = useState("");
@@ -18,6 +18,7 @@ export default function ChatsPage() {
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("Загрузка чатов…");
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
 
   const loadConversations = useCallback(async (id: string) => {
     if (!supabase) return;
@@ -38,10 +39,17 @@ export default function ChatsPage() {
 
   const loadMessages = useCallback(async (conversationId: string) => {
     if (!supabase) return;
-    const { data, error } = await supabase.from("messages").select("id,conversation_id,sender_id,body,created_at")
+    const { data, error } = await supabase.from("messages")
+      .select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_type")
       .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
-    if (error) setNotice(error.message);
-    else setMessages((data || []) as Message[]);
+    if (error) { setNotice(error.message); return; }
+    const rows = (data || []) as Message[];
+    const withUrls = await Promise.all(rows.map(async message => {
+      if (!message.attachment_path) return message;
+      const { data: signed } = await supabase!.storage.from("chat-attachments").createSignedUrl(message.attachment_path, 3600);
+      return { ...message, attachment_url: signed?.signedUrl || null };
+    }));
+    setMessages(withUrls);
   }, []);
 
   useEffect(() => {
@@ -79,22 +87,38 @@ export default function ChatsPage() {
         conversation = retry as Conversation | null;
       } else conversation = data as Conversation;
     }
-    if (conversation) {
-      setActive(conversation);
-      await loadConversations(userId);
-    }
+    if (conversation) { setActive(conversation); setMessages([]); await loadConversations(userId); }
     setBusy(false);
   }
 
   async function sendMessage(event: React.FormEvent) {
     event.preventDefault();
     const body = draft.trim();
-    if (!supabase || !active || !body || !userId) return;
+    if (!supabase || !active || (!body && !photo) || !userId) return;
+    if (photo && (!photo.type.startsWith("image/") || photo.size > 8 * 1024 * 1024)) {
+      setNotice("Можно отправить изображение до 8 МБ."); return;
+    }
     setBusy(true);
-    const { error } = await supabase.from("messages").insert({ conversation_id: active.id, sender_id: userId, body });
+    let attachment_path: string | null = null;
+    let attachment_name: string | null = null;
+    let attachment_type: string | null = null;
+    if (photo) {
+      const safeName = photo.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      attachment_path = `${active.id}/${userId}/${crypto.randomUUID()}-${safeName}`;
+      const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(attachment_path, photo, { contentType: photo.type, upsert: false });
+      if (uploadError) { setNotice(uploadError.message); setBusy(false); return; }
+      attachment_name = photo.name;
+      attachment_type = photo.type;
+    }
+    const { error } = await supabase.from("messages").insert({
+      conversation_id: active.id, sender_id: userId, body: body || null,
+      attachment_path, attachment_name, attachment_type
+    });
     if (error) setNotice(error.message);
     else {
-      setDraft("");
+      setDraft(""); setPhoto(null);
+      const picker = document.getElementById("chat-photo") as HTMLInputElement | null;
+      if (picker) picker.value = "";
       await loadMessages(active.id);
       await loadConversations(userId);
     }
@@ -104,23 +128,23 @@ export default function ChatsPage() {
   const filtered = profiles.filter(p => (p.display_name + " " + p.username).toLowerCase().includes(search.toLowerCase()));
 
   return <main className="tool-page">
-    <header className="tool-topbar"><a className="tool-brand" href="/tools">THE DOUBLE</a><nav><a href="/tools">Все инструменты</a><a href="/account">Профиль</a></nav></header>
+    <header className="tool-topbar"><a className="tool-brand" href="/tools">THE DOUBLE</a><nav><a href="/tools">Все разделы</a><a href="/account">Профиль</a></nav></header>
     <section className="tool-content chats-content">
-      <div className="tool-eyebrow">THE DOUBLE / MESSAGES</div><h1>Личные сообщения</h1>
-      <p className="tool-intro">Начните разговор с участником TheDouble. Сообщения доступны только участникам диалога.</p>
+      <div className="tool-eyebrow">THE DOUBLE / COMMUNITY</div><h1>Личные сообщения</h1>
+      <p className="tool-intro">Общайтесь с участниками и делитесь изображениями. Вложения доступны только участникам диалога.</p>
       <div className="chat-layout">
         <aside className="chat-sidebar">
           <h2>Диалоги</h2>
           {conversations.map(c => {
             const otherId = c.user_one === userId ? c.user_two : c.user_one;
             const person = people[otherId];
-            return <button className={active?.id === c.id ? "chat-person active" : "chat-person"} key={c.id} onClick={() => { setActive(c); }}>
+            return <button className={active?.id === c.id ? "chat-person active" : "chat-person"} key={c.id} onClick={() => setActive(c)}>
               <span className="chat-avatar">{person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}</span>
-              <span><strong>{person?.display_name || "Пользователь"}</strong><small>@{person?.username || "user"}</small></span>
+              <span><strong>{person?.display_name || "Участник"}</strong><small>@{person?.username || "user"}</small></span>
             </button>;
           })}
           <h2 className="chat-new-title">Новый диалог</h2>
-          <input className="chat-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Найти пользователя…"/>
+          <input className="chat-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Найти участника…"/>
           <div className="chat-people">{filtered.map(p => <button className="chat-person" key={p.user_id} onClick={() => openChat(p.user_id)} disabled={busy}>
             <span className="chat-avatar">{p.avatar_url ? <img src={p.avatar_url} alt=""/> : p.display_name.slice(0,1).toUpperCase()}</span>
             <span><strong>{p.display_name}</strong><small>@{p.username}</small></span>
@@ -129,9 +153,22 @@ export default function ChatsPage() {
         <section className="chat-window">
           {active ? <>
             <div className="chat-window-head"><strong>{(() => { const otherId = active.user_one === userId ? active.user_two : active.user_one; return people[otherId]?.display_name || "Диалог"; })()}</strong><span>Личный чат</span></div>
-            <div className="chat-messages">{messages.map(m => <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"} key={m.id}><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</time></div>)}{messages.length === 0 && <p className="chat-empty">Это начало вашей переписки.</p>}</div>
-            <form className="chat-compose" onSubmit={sendMessage}><input value={draft} onChange={e => setDraft(e.target.value)} maxLength={5000} placeholder="Напишите сообщение…" /><button className="tool-primary" disabled={busy || !draft.trim()}>Отправить</button></form>
-          </> : <div className="chat-placeholder"><span>✉</span><h2>Выберите диалог</h2><p>Или найдите пользователя слева, чтобы начать переписку.</p></div>}
+            <div className="chat-messages">{messages.map(m => <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"} key={m.id}>
+              {m.body && <p>{m.body}</p>}
+              {m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
+              {m.attachment_name && <small className="chat-attachment-name">{m.attachment_name}</small>}
+              <time>{new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</time>
+            </div>)}{messages.length === 0 && <p className="chat-empty">Это начало вашей переписки.</p>}</div>
+            <form className="chat-compose chat-compose-stack" onSubmit={sendMessage}>
+              {photo && <div className="chat-photo-preview"><img src={URL.createObjectURL(photo)} alt="Предпросмотр"/><span>{photo.name}</span><button type="button" onClick={() => setPhoto(null)}>Убрать</button></div>}
+              <div className="chat-compose-row">
+                <label className="chat-attach-button" htmlFor="chat-photo" title="Прикрепить изображение">＋ Фото</label>
+                <input id="chat-photo" className="chat-file-input" type="file" accept="image/*" onChange={e => setPhoto(e.target.files?.[0] || null)}/>
+                <input value={draft} onChange={e => setDraft(e.target.value)} maxLength={5000} placeholder="Напишите сообщение…"/>
+                <button className="tool-primary" disabled={busy || (!draft.trim() && !photo)}>Отправить</button>
+              </div>
+            </form>
+          </> : <div className="chat-placeholder"><span>✉</span><h2>Выберите диалог</h2><p>Или найдите участника слева, чтобы начать переписку.</p></div>}
         </section>
       </div>
       <p className="tool-status" aria-live="polite">{notice}</p>

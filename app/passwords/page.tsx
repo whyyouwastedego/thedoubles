@@ -51,7 +51,7 @@ export default function PasswordPage() {
     <section className="tool-content">
       <div className="tool-eyebrow">ИНСТРУМЕНТЫ / ДОСТУП</div>
       <h1>Генератор паролей</h1>
-      <p className="tool-intro">Создавайте случайные пароли с помощью криптографического генератора браузера. Пароли не отправляются на сервер.</p>
+      <p className="tool-intro">Создавайте случайные пароли с помощью встроенного генератора случайных чисел браузера. Пароли не отправляются на сервер.</p>
       <div className="tool-panel">
         <label className="tool-label">Длина <strong>{length} символов</strong><input type="range" min="8" max="128" value={length} onChange={(e) => { const n=Number(e.target.value); setLength(n); if(enabled.length) setPassword(createPassword(n,enabled)); }} /></label>
         <div className="tool-checks">{(Object.keys(sets) as (keyof typeof sets)[]).map((key) => <label key={key}><input type="checkbox" checked={enabled.includes(key)} onChange={() => toggle(key)} />{labels[key]}</label>)}</div>
