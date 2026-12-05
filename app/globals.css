@@ -1739,3 +1739,28 @@ html, body { margin: 0; min-height: 100%; }
 .chess-panel p,.chess-panel small{color:var(--ink-secondary);line-height:1.5}
 .chess-history{max-height:260px;overflow:auto;padding-left:22px;display:grid;grid-template-columns:1fr 1fr;gap:6px;font-family:var(--font-mono);font-size:12px}
 @media(max-width:760px){.chess-layout{grid-template-columns:1fr}.chess-panel{order:2}}
+
+/* Games lobby and chess interaction states */
+.game-card{display:grid;grid-template-columns:100px minmax(0,1fr) auto;align-items:center;gap:18px;padding:20px;border:1px solid var(--line-hair);background:var(--bg-pane);color:var(--ink);text-decoration:none;max-width:720px}
+.game-card-art{display:grid;place-items:center;min-height:82px;background:var(--bg-field);font-size:28px;letter-spacing:2px}
+.game-card strong,.game-card small{display:block}.game-card small{margin-top:6px;color:var(--ink-secondary);line-height:1.4}
+.chess-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.chess-content{max-width:1180px}
+.chess-square{position:relative;overflow:hidden}
+.chess-square .chess-piece{filter:drop-shadow(0 1px 1px #0006);z-index:1}
+.chess-square .white-piece{color:#fff;text-shadow:0 1px 2px #222,0 0 3px #222}
+.chess-square .black-piece{color:#171717;text-shadow:0 1px 1px #fff8}
+.chess-square .chess-dot{width:24%;height:24%;border-radius:50%;background:#18201866;position:absolute}
+.chess-square .chess-capture{position:absolute;inset:5%;border:4px solid #18201877;border-radius:50%;pointer-events:none}
+.chess-rank,.chess-file{position:absolute;font-size:10px;font-weight:700;line-height:1;opacity:.8;z-index:2}
+.chess-rank{top:4px;left:5px}.chess-file{bottom:4px;right:5px}
+.chess-turn{display:flex;align-items:center;gap:10px}
+.turn-indicator{width:18px;height:18px;border-radius:50%;border:1px solid var(--line-strong)}
+.white-turn{background:#fff}.black-turn{background:#222}
+.chess-notice{min-height:42px}
+.chess-controls{display:flex;gap:8px;flex-wrap:wrap}
+.chess-history{padding:10px;background:var(--bg-field);border:1px solid var(--line-hair);border-radius:8px}
+.chess-history>div{display:flex;gap:10px;padding:3px 0}
+.chess-history>div span{margin-left:auto}
+.chess-footnote{margin-top:auto}
+@media(max-width:600px){.game-card{grid-template-columns:64px minmax(0,1fr) auto;padding:12px;gap:12px}.game-card-art{min-height:64px;font-size:20px}.chess-heading{align-items:flex-start}.chess-square{font-size:clamp(22px,9vw,42px)}.chess-rank,.chess-file{font-size:8px}}
