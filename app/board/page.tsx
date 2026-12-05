@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerE
 import { supabase } from "../../lib/supabase";
 import DoubleLogo from "../../components/brand/DoubleLogo";
 
-type Tool = "select" | "hand" | "sticky" | "text" | "rectangle" | "ellipse" | "connector" | "pen" | "frame" | "erase";
-type ItemKind = "stroke" | "note" | "text" | "rect" | "ellipse" | "line" | "connector" | "image" | "frame";
+type Tool = "select" | "hand" | "sticky" | "text" | "rectangle" | "ellipse" | "diamond" | "checklist" | "connector" | "pen" | "frame" | "erase";
+type ItemKind = "stroke" | "note" | "text" | "rect" | "ellipse" | "diamond" | "checklist" | "line" | "connector" | "image" | "frame";
 type Item = {
   id: string; kind: ItemKind; x: number; y: number; w: number; h: number;
   text?: string; color: string; points?: {x:number;y:number}[];
@@ -24,6 +24,8 @@ const TOOL_LIST: {id:Tool;icon:string;label:string;hint:string}[] = [
   {id:"text",icon:"T",label:"Текст",hint:"T"},
   {id:"rectangle",icon:"▭",label:"Фигура",hint:"R"},
   {id:"ellipse",icon:"◯",label:"Эллипс",hint:"O"},
+  {id:"diamond",icon:"◇",label:"Ромб",hint:"D"},
+  {id:"checklist",icon:"☷",label:"Список",hint:"C"},
   {id:"connector",icon:"↗",label:"Соединитель",hint:"L"},
   {id:"pen",icon:"／",label:"Рисование",hint:"P"},
   {id:"frame",icon:"▣",label:"Рамка",hint:"F"},
@@ -39,6 +41,8 @@ function BoardToolIcon({id}:{id:Tool}) {
     case "text": return <svg {...common}><path d="M4 5h16M12 5v14M8 19h8"/></svg>;
     case "rectangle": return <svg {...common}><rect x="3.5" y="4.5" width="17" height="15" rx="2"/></svg>;
     case "ellipse": return <svg {...common}><circle cx="12" cy="12" r="8.3"/></svg>;
+    case "diamond": return <svg {...common}><path d="m12 3 9 9-9 9-9-9 9-9Z"/></svg>;
+    case "checklist": return <svg {...common}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m6 9 1.5 1.5L10 8M12 9h6m-12 5 1.5 1.5L10 13m2 1h6"/></svg>;
     case "connector": return <svg {...common}><path d="M5 19 19 5m-9 0h9v9"/><circle cx="5" cy="19" r="2"/></svg>;
     case "pen": return <svg {...common}><path d="m4 16.5-.8 4.3 4.3-.8L20 7.5 16.5 4 4 16.5Z"/><path d="m14.8 5.7 3.5 3.5"/></svg>;
     case "frame": return <svg {...common}><rect x="3.5" y="4" width="17" height="16" rx="1.7"/><path d="M4 8h16"/></svg>;
@@ -281,7 +285,7 @@ export default function BoardPage() {
     const itemId=itemEl?.getAttribute("data-item");
     if(tool==="connector"&&itemId){
       const targetItem=itemsRef.current.find(value=>value.id===itemId);
-      if(targetItem&&["note","text","rect","ellipse","image","frame"].includes(targetItem.kind)){
+      if(targetItem&&["note","text","rect","ellipse","diamond","checklist","image","frame"].includes(targetItem.kind)){
         if(!connectionStart){setConnectionStart(itemId);setSelected(itemId);setNotice("Выбери второй объект для стрелки");}
         else if(connectionStart!==itemId){
           const connector:Item={id:crypto.randomUUID(),kind:"connector",x:0,y:0,w:0,h:0,color:"#68717c",fromId:connectionStart,toId:itemId};
@@ -312,13 +316,13 @@ export default function BoardPage() {
       setDraft(newItem);event.currentTarget.setPointerCapture(event.pointerId);return;
     }
     if(tool==="select"){setSelected(null);return;}
-    if(["sticky","text","rectangle","ellipse","frame"].includes(tool)){
-      const kind:ItemKind=tool==="sticky"?"note":tool==="rectangle"?"rect":tool==="ellipse"?"ellipse":tool==="frame"?"frame":"text";
-      const width=kind==="text"?360:kind==="frame"?640:260;
-      const height=kind==="text"?110:kind==="frame"?420:kind==="note"?210:180;
-      const item:Item={id:crypto.randomUUID(),kind,x:point.x,y:point.y,w:width,h:height,color,text:kind==="note"?"Добавь идею…":kind==="text"?"Нажми дважды, чтобы написать":kind==="frame"?"Новая область":""};
+    if(["sticky","text","rectangle","ellipse","diamond","checklist","frame"].includes(tool)){
+      const kind:ItemKind=tool==="sticky"?"note":tool==="rectangle"?"rect":tool==="ellipse"?"ellipse":tool==="diamond"?"diamond":tool==="checklist"?"checklist":tool==="frame"?"frame":"text";
+      const width=kind==="text"?360:kind==="frame"?640:kind==="checklist"?320:kind==="diamond"?220:260;
+      const height=kind==="text"?110:kind==="frame"?420:kind==="note"?210:kind==="checklist"?230:kind==="diamond"?180:180;
+      const item:Item={id:crypto.randomUUID(),kind,x:point.x,y:point.y,w:width,h:height,color,text:kind==="note"?"Добавь идею…":kind==="text"?"Нажми дважды, чтобы написать":kind==="frame"?"Новая область":kind==="checklist"?"☐ Первая задача\n☐ Вторая задача\n☐ Третья задача":""};
       const next=[...itemsRef.current,item];setSelected(item.id);void commit(next);
-      if(kind==="text"||kind==="note"||kind==="frame"){setEditingId(item.id);setEditingText(item.text||"");}
+      if(kind==="text"||kind==="note"||kind==="frame"||kind==="checklist"){setEditingId(item.id);setEditingText(item.text||"");}
       setTool("select");
     }
   }
@@ -514,12 +518,14 @@ export default function BoardPage() {
                 const cx=(value:Item)=>value.x+value.w/2,cy=(value:Item)=>value.y+value.h/2;
                 return <g key={item.id} data-item={item.id}><line x1={cx(from)} y1={cy(from)} x2={cx(to)} y2={cy(to)} stroke={item.color||"#687481"} strokeWidth="4" markerEnd="url(#miro-arrow)"/><line x1={cx(from)} y1={cy(from)} x2={cx(to)} y2={cy(to)} stroke="transparent" strokeWidth="20"/></g>;
               })}
-              {items.filter(item=>item.kind!=="connector"&&item.kind!=="line").map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"miro-object-selected":""} filter={item.kind==="note"||item.kind==="image"?"url(#miro-shadow)":undefined} onDoubleClick={event=>{if(["note","text","frame"].includes(item.kind)){event.stopPropagation();setSelected(item.id);setEditingId(item.id);setEditingText(item.text||"");}}}>
+              {items.filter(item=>item.kind!=="connector"&&item.kind!=="line").map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"miro-object-selected":""} filter={item.kind==="note"||item.kind==="image"?"url(#miro-shadow)":undefined} onDoubleClick={event=>{if(["note","text","frame","checklist"].includes(item.kind)){event.stopPropagation();setSelected(item.id);setEditingId(item.id);setEditingText(item.text||"");}}}>
                 {item.kind==="stroke"&&<polyline points={(item.points||[]).map(point=>(item.x+point.x)+","+(item.y+point.y)).join(" ")} fill="none" stroke={item.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" data-item={item.id}/>}
                 {item.kind==="note"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="4" fill={item.color}/><foreignObject x={item.x+18} y={item.y+14} width={item.w-36} height={item.h-28}>{editingId===item.id?<textarea className="miro-inline-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void saveText();}}}/>:<div className="miro-note-content">{item.text}</div>}</foreignObject></g>}
                 {item.kind==="text"&&<g><rect x={item.x-8} y={item.y-8} width={item.w+16} height={item.h+16} rx="3" fill="transparent" stroke={selected===item.id?"#3b82f6":"transparent"} strokeWidth="2"/><foreignObject x={item.x} y={item.y} width={item.w} height={item.h}>{editingId===item.id?<textarea className="miro-inline-editor miro-text-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void saveText();}}}/>:<div className="miro-text-content">{item.text}</div>}</foreignObject></g>}
                 {item.kind==="rect"&&<rect x={item.x} y={item.y} width={item.w} height={item.h} rx="5" fill={item.color+"26"} stroke={item.color} strokeWidth="5"/>}
                 {item.kind==="ellipse"&&<ellipse cx={item.x+item.w/2} cy={item.y+item.h/2} rx={item.w/2} ry={item.h/2} fill={item.color+"20"} stroke={item.color} strokeWidth="5"/>}
+                {item.kind==="diamond"&&<polygon points={`${item.x+item.w/2},${item.y} ${item.x+item.w},${item.y+item.h/2} ${item.x+item.w/2},${item.y+item.h} ${item.x},${item.y+item.h/2}`} fill={item.color+"25"} stroke={item.color} strokeWidth="5"/>}
+                {item.kind==="checklist"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="7" fill="#fff" stroke="#d7dfe8" strokeWidth="2"/><rect x={item.x} y={item.y} width={item.w} height="42" rx="7" fill="#edf2f7"/><text x={item.x+14} y={item.y+27} fill="#465466" fontSize="16" fontWeight="700">Список задач</text><foreignObject x={item.x+14} y={item.y+50} width={item.w-28} height={item.h-60}>{editingId===item.id?<textarea className="miro-inline-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void saveText();}}}/>:<div className="miro-note-content">{item.text}</div>}</foreignObject></g>}
                 {item.kind==="frame"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="8" fill="#fff" fillOpacity=".23" stroke="#82909d" strokeWidth="3" strokeDasharray="12 8"/><rect x={item.x} y={item.y} width={item.w} height="48" rx="8" fill="#e8edf2"/><foreignObject x={item.x+16} y={item.y+7} width={item.w-32} height="36">{editingId===item.id?<input className="miro-frame-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText}/>:<div className="miro-frame-title">{item.text||"Область"}</div>}</foreignObject></g>}
                 {item.kind==="image"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="4" fill="#fff" stroke="#d1d8df" strokeWidth="2"/>{item.imageUrl&&<image href={item.imageUrl} x={item.x+4} y={item.y+4} width={item.w-8} height={item.h-8} preserveAspectRatio="xMidYMid meet" pointerEvents="none"/>}</g>}
                 {selected===item.id&&<g><rect x={item.x-4} y={item.y-4} width={item.w+8} height={item.h+8} rx="5" fill="none" stroke="#2775e8" strokeWidth="2" strokeDasharray="7 4"/><rect data-resize-id={item.id} x={item.x+item.w-9} y={item.y+item.h-9} width="18" height="18" rx="4" fill="#2775e8" stroke="#fff" strokeWidth="2" style={{cursor:"nwse-resize"}}/></g>}
@@ -533,9 +539,9 @@ export default function BoardPage() {
         {(showInspector||showChat)&&<aside className="miro-right-panel">
           {showInspector&&<section className="miro-inspector">
             <div className="miro-panel-heading"><strong>Свойства</strong><button onClick={()=>setShowInspector(false)}>×</button></div>
-            {selectedItem?<><span className="miro-inspector-type">{({note:"СТИКЕР",text:"ТЕКСТ",rect:"ПРЯМОУГОЛЬНИК",ellipse:"ЭЛЛИПС",frame:"РАМКА",image:"ИЗОБРАЖЕНИЕ",stroke:"РИСУНОК",connector:"СОЕДИНИТЕЛЬ",line:"ЛИНИЯ"})[selectedItem.kind]}</span>
+            {selectedItem?<><span className="miro-inspector-type">{({note:"СТИКЕР",text:"ТЕКСТ",rect:"ПРЯМОУГОЛЬНИК",ellipse:"ЭЛЛИПС",diamond:"РОМБ",checklist:"СПИСОК",frame:"РАМКА",image:"ИЗОБРАЖЕНИЕ",stroke:"РИСУНОК",connector:"СОЕДИНИТЕЛЬ",line:"ЛИНИЯ"})[selectedItem.kind]}</span>
               <label>Цвет объекта</label><div className="miro-color-grid">{COLORS.map(value=><button key={value} className={selectedItem.color===value?"chosen":""} style={{background:value}} onClick={()=>{const next=itemsRef.current.map(item=>item.id===selectedItem.id?{...item,color:value}:item);void commit(next);}} aria-label={"Выбрать цвет "+value}/>)}</div>
-              {["note","text","frame"].includes(selectedItem.kind)&&<button className="miro-panel-action" onClick={()=>{setEditingId(selectedItem.id);setEditingText(selectedItem.text||"");}}>✎ Редактировать текст</button>}
+              {["note","text","frame","checklist"].includes(selectedItem.kind)&&<button className="miro-panel-action" onClick={()=>{setEditingId(selectedItem.id);setEditingText(selectedItem.text||"");}}>✎ Редактировать текст</button>}
               <button className="miro-panel-action" onClick={duplicateSelected}>▣ Дублировать</button>
               <button className="miro-panel-action miro-danger" onClick={removeSelected}>⌫ Удалить объект</button>
               <small className="miro-inspector-help">Размер: {Math.round(selectedItem.w)} × {Math.round(selectedItem.h)} px</small>
