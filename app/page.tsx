@@ -1,5 +1,7 @@
 "use client";
 
+import DoubleLogo from "../components/brand/DoubleLogo";
+
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../lib/supabase";
@@ -15,7 +17,7 @@ export default function Home() {
   return (
     <main className="landing-page">
       <header className="landing-nav">
-        <a className="landing-brand" href="/">THE DOUBLE</a>
+        <a className="landing-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{ height: 30, color: "var(--chrome)" }} /></a>
         <nav><a href="/decrypt">Дешифратор</a><a href="/account?next=tools">Войти</a></nav>
       </header>
       <section className="landing-hero">
@@ -30,7 +32,7 @@ export default function Home() {
         <article><span>02 / COLLABORATION</span><h2>Общая доска</h2><p>Собирайте идеи, заметки, схемы и наброски в одном пространстве.</p><a href="/account?mode=signup">Открыть возможности →</a></article>
         <article><span>03 / TOOLBOX</span><h2>Инструменты</h2><p>Полезные веб-инструменты для текста, файлов, паролей и повседневных задач.</p><a href="/decrypt">Посмотреть инструмент →</a></article>
       </section>
-      <footer className="landing-footer"><span>THE DOUBLE</span><span>СООБЩЕСТВО ДЛЯ ЛЮБОПЫТНЫХ</span></footer>
+      <footer className="landing-footer"><DoubleLogo style={{ height: 24, color: "var(--chrome)" }} /><span>СООБЩЕСТВО ДЛЯ ЛЮБОПЫТНЫХ</span></footer>
     </main>
   );
 }
