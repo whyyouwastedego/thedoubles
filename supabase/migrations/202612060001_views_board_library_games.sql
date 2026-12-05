@@ -1,5 +1,8 @@
 begin;
 
+-- Chat reactions were removed from the product; remove their storage and policies.
+drop table if exists public.message_reactions cascade;
+
 -- Idempotent board creation: tolerate an existing owner-membership row
 -- (for example, when an older trigger already inserted it).
 create or replace function public.create_shared_board(board_name text default 'Новая доска')
