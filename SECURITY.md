@@ -6,6 +6,8 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 
 1. `202612050002_community_media_polls.sql`
 2. `202612050003_profile_social_admin_security.sql`
+3. `202612050004_social_interactions_moderation.sql`
+4. `202612050005_profile_pins_verification.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
@@ -40,3 +42,9 @@ Apply `202612050004_social_interactions_moderation.sql` after the profile/securi
 The feed supports likes, comments, sharing a post to the current user's feed, sharing a post link to a conversation, and reporting a post. The admin page is at `/admin`; user suggestions and complaints are at `/feedback`. Admin access is checked through the database RPC and is not granted by a client-side flag.
 
 Post images are rendered in a fixed responsive media frame with `object-fit: cover`; opening the image link still displays the original uploaded file. The crop is presentational and does not modify the stored original.
+
+## Profile pins and verification
+
+Apply `202612050005_profile_pins_verification.sql` after migration 004. It adds a single pinned-post slot per user, with a trigger ensuring the selected post belongs to that user. Public users can read pins; only the owner can change their pin.
+
+Verification requests are private to the applicant and administrators. Users can submit a request with a reason and optional HTTPS evidence link; a partial unique index allows only one pending request per user. Only administrators can call `public.admin_review_verification`, which updates the request and profile's verified flag in one database transaction. The function checks `public.is_admin()` server-side. Never set `profiles.is_verified` directly from client code.
