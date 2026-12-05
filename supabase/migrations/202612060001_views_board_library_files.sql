@@ -1,8 +1,6 @@
 -- Remove chat reactions, make board creation idempotent, and add post views and book formats.
 begin;
 
-drop table if exists public.message_reactions;
-
 -- Reactions are no longer part of chat; remove the obsolete table and policies.
 drop table if exists public.message_reactions cascade;
 
