@@ -57,6 +57,7 @@ function restoreGame(row: OnlineGame) {
 export default function ChessPage() {
   const game = useRef(new Chess());
   const worker = useRef<Worker | null>(null);
+  const modeRef = useRef<GameMode>("computer");
   const engineFen = useRef("");
   const engineBusy = useRef(false);
   const filesInput = useRef<HTMLInputElement>(null);
@@ -95,10 +96,12 @@ export default function ChessPage() {
     else setNotice("Ход " + (game.current.turn() === "w" ? "белых" : "чёрных") + ".");
   }, []);
 
+  useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => {
     if (!supabase) return;
     void supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id || ""));
   }, []);
+  useEffect(() => () => { worker.current?.terminate(); worker.current = null; }, []);
 
   // Stockfish is loaded only for computer games; online players do not download the engine.
   useEffect(() => {
@@ -114,7 +117,7 @@ export default function ChessPage() {
           engineBusy.current = false;
           setEngineThinking(false);
           const move = line.split(/\s+/)[1];
-          if (!move || move === "(none)" || game.current.fen() !== engineFen.current) return;
+          if (modeRef.current !== "computer" || !move || move === "(none)" || game.current.fen() !== engineFen.current) return;
           try {
             game.current.move({
               from: move.slice(0,2) as Square,
