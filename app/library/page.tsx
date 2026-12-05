@@ -86,7 +86,9 @@ export default function LibraryPage() {
   async function shareBook(book:Book){if(!supabase||!userId)return;const otherId=shareTarget[book.id];if(!otherId){setNotice("Выберите получателя.");return;}const {data:existing}=await supabase.from("conversations").select("id,user_one,user_two").or("and(user_one.eq."+userId+",user_two.eq."+otherId+"),and(user_one.eq."+otherId+",user_two.eq."+userId+")").maybeSingle();let conversation=existing;if(!conversation){const {data,error}=await supabase.from("conversations").insert({user_one:userId,user_two:otherId}).select("id").single();if(error||!data){setNotice(error?.message||"Не удалось открыть диалог.");return;}conversation=data;}const url=window.location.origin+"/library#book-"+book.id;const {error}=await supabase.from("messages").insert({conversation_id:conversation.id,sender_id:userId,body:"Поделился материалом «"+book.title+"»: "+url,attachment_path:null,attachment_name:null,attachment_type:null});setNotice(error?"Не удалось отправить материал: "+error.message:"Материал отправлен в личные сообщения.");}
   async function removeBook(id: string) {
     if (!supabase || !isAdmin || !window.confirm("Удалить материал?")) return;
+    const book=books.find(item=>item.id===id);
     const { error } = await supabase.from("literature").delete().eq("id", id);
+    if(!error && book?.pdf_path) await supabase.storage.from("literature-pdfs").remove([book.pdf_path]);
     setNotice(error?.message || "Материал удалён.");
     await load();
   }
