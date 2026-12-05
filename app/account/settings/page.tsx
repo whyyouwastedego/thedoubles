@@ -28,7 +28,7 @@ export default function AccountSettingsPage() {
       setUserId(data.user.id);
       const { data: row, error } = await supabase.from("profiles").select("username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url").eq("user_id", data.user.id).maybeSingle();
       if (error) setNotice("Не удалось загрузить профиль: " + error.message);
-      else if (row) setProfile({ ...emptyProfile, ...row });
+      else if (row) setProfile({ ...emptyProfile, ...row, description: row.description || "", telegram_url: row.telegram_url || "", github_url: row.github_url || "", discord_url: row.discord_url || "", max_url: row.max_url || "" });
       else setNotice("Заполните профиль.");
     });
   }, [router]);
