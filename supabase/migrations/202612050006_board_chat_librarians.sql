@@ -3,7 +3,7 @@
 
 alter table public.user_roles drop constraint if exists user_roles_role_check;
 alter table public.user_roles add constraint user_roles_role_check
-  check (role in ('admin','moderator','librarian'));
+  check (role in ('admin','moderator','user','librarian'));
 
 create or replace function public.is_librarian()
 returns boolean language sql stable security definer set search_path = ''
@@ -27,7 +27,7 @@ create policy "Catalog editors update literature" on public.literature
   for update to authenticated using (public.is_librarian()) with check (public.is_librarian());
 drop policy if exists "Catalog editors delete literature" on public.literature;
 create policy "Catalog editors delete literature" on public.literature
-  for delete to authenticated using (public.is_librarian());
+  for delete to authenticated using (public.is_admin());
 grant insert, update, delete on public.literature to authenticated;
 
 create table if not exists public.board_chat_messages (
