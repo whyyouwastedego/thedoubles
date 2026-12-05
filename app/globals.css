@@ -1669,3 +1669,9 @@ html, body { margin: 0; min-height: 100%; }
  .landing-refresh .landing-hero{padding-top:76px}
  .landing-feature-grid{grid-template-columns:1fr}
 }
+
+/* One navigation system: authenticated workspace pages use the sidebar only. */
+.app-main .tool-topbar{display:none!important}
+.verified-badge{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;position:relative;top:-.06em;flex:0 0 auto}
+.feed-post-author,.feed-post-author a,.post-comment-author,.book-contributor>span:last-child{display:inline-flex;align-items:center;gap:3px}
+.chat-group-picks label{min-height:30px}
