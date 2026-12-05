@@ -1,5 +1,7 @@
 "use client";
 
+import DoubleLogo from "../../components/brand/DoubleLogo";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
@@ -245,7 +247,7 @@ export default function BoardPage() {
   const isOwner=boards.find(board=>board.id===boardId)?.owner_id===userId;
 
   return <main className="tool-page board-page">
-    <header className="tool-topbar"><a className="tool-brand" href="/tools">THE DOUBLE</a><nav><a href="/tools">Все разделы</a><a href="/chats">Сообщения</a></nav></header>
+    <header className="tool-topbar"><a className="tool-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{ height: 30, color: "var(--chrome)" }} /></a><nav><a href="/tools">Все разделы</a><a href="/chats">Сообщения</a></nav></header>
     <section className="tool-content board-content">
       <div className="tool-eyebrow">THE DOUBLE / COLLABORATION</div><h1>Доска идей</h1>
       <p className="tool-intro">Работайте самостоятельно без сети или создайте онлайн-доску и пригласите участника.</p>
