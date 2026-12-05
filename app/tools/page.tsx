@@ -10,7 +10,7 @@ const tools = [
 
 export default function ToolsPage() {
   return <main className="tool-page">
-    <header className="tool-topbar"><a className="tool-brand" href="/">THE DOUBLE</a><nav><a href="/account">Профиль</a><a href="/chats">Сообщения</a><a href="/board">Доска</a></nav></header>
+    <header className="tool-topbar"><a className="tool-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{ height: 30, color: "var(--chrome)" }} /></a><nav><a href="/account">Профиль</a><a href="/chats">Сообщения</a><a href="/board">Доска</a></nav></header>
     <section className="tool-content tools-dashboard">
       <div className="tool-eyebrow">THE DOUBLE / WORKSPACE</div>
       <h1>Ваше пространство</h1>
