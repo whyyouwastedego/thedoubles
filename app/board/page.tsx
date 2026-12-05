@@ -39,6 +39,7 @@ export default function BoardPage() {
   }, []);
 
   useEffect(()=>{ refresh(); },[refresh]);
+  useEffect(()=>{ const timer=window.setInterval(()=>{ if(!dragRef.current && !draft) void refresh(); },6000); return ()=>window.clearInterval(timer); },[refresh,draft]);
 
   function point(event: React.PointerEvent<SVGSVGElement>) {
     const rect=event.currentTarget.getBoundingClientRect();
@@ -54,7 +55,7 @@ export default function BoardPage() {
       if(item){setSelected(id);dragRef.current={id,startX:p.x,startY:p.y,originX:item.x,originY:item.y};event.currentTarget.setPointerCapture(event.pointerId);}
       return;
     }
-    if(tool==="erase" && id){ const next=items.filter(v=>v.id!==id);setItems(next);void persist(next);return; }
+    if(tool==="erase" && id){ const next=items.filter(v=>v.id!==id);setItems(next);void persist(next).then(async()=>{if(supabase) await supabase.from("board_items").delete().eq("id",id);});return; }
     if(tool==="draw" || tool==="line") {
       const item:Item={id:crypto.randomUUID(),kind:"stroke",x:p.x,y:p.y,w:0,h:0,color,points:[{x:0,y:0}]};
       setDraft(item);event.currentTarget.setPointerCapture(event.pointerId);return;
@@ -108,10 +109,10 @@ export default function BoardPage() {
         <span className="board-save">{saving?"Сохранение…":notice}</span>
       </div>
       <div className="board-stage" style={{"--board-zoom":zoom} as React.CSSProperties}>
-        {loading?<div className="board-loading">Загружаем доску…</div>:<svg ref={svgRef} viewBox="0 0 2400 1500" preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
+        {loading?<div className="board-loading">Загружаем доску…</div>:<svg ref={svgRef} viewBox={`0 0 ${2400/zoom} ${1500/zoom}`} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
           <defs><pattern id="board-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#626a68" opacity=".35"/></pattern></defs>
           <rect width="2400" height="1500" fill="#171b1a"/><rect width="2400" height="1500" fill="url(#board-grid)"/>
-          {items.map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"board-selected":""}>
+          {items.map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"board-selected":""} onDoubleClick={()=>editText(item)}>
             {item.kind==="stroke" && <polyline points={(item.points||[]).map(p=>`${item.x+p.x},${item.y+p.y}`).join(" ")} fill="none" stroke={item.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" data-item={item.id}/>}
             {item.kind==="note" && <g data-item={item.id}><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="5" fill={item.color}/><foreignObject x={item.x+14} y={item.y+12} width={item.w-28} height={item.h-24}><div xmlns="http://www.w3.org/1999/xhtml" className="board-note-text">{item.text}</div></foreignObject></g>}
             {item.kind==="text" && <g data-item={item.id}><text x={item.x} y={item.y+28} fill={item.color} fontSize="30">{item.text||"Дважды нажмите, чтобы изменить"}</text><rect x={item.x-5} y={item.y-5} width={item.w} height={item.h} fill="transparent"/></g>}
