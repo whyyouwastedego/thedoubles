@@ -1557,3 +1557,26 @@ html, body { margin: 0; min-height: 100%; }
 .tool-secondary:disabled{opacity:.5;cursor:not-allowed}
 .tool-topbar nav{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
 @media(max-width:640px){.tool-topbar nav{gap:10px 14px}.tools-grid{grid-template-columns:1fr}.tools-card{min-height:150px;padding:17px}}
+
+/* Social actions, feedback and moderation */
+.feed-post-image-link{display:block;width:100%;margin-top:14px;overflow:hidden;background:var(--bg-field);border:1px solid var(--line-hair);aspect-ratio:16/9;max-height:520px}
+.feed-post-image{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;border:0}
+.post-actions{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:14px 0 8px;border-top:1px solid var(--line-hair);margin-top:14px}
+.post-actions button,.post-actions a{border:0;background:transparent;color:var(--ink-muted);font:inherit;font-size:12px;text-decoration:none;cursor:pointer;padding:5px 0}
+.post-actions button:hover,.post-actions a:hover,.post-actions button.liked{color:var(--brass)}
+.post-share-chat{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:5px 0 12px}
+.post-share-chat select{flex:1;min-width:180px;background:var(--bg-field);border:1px solid var(--line-hair);color:var(--ink-primary);padding:9px;font:inherit}
+.post-comments{border-top:1px solid var(--line-hair);padding-top:12px;margin-top:8px}
+.post-comments h3{font-size:13px;font-weight:600;margin-bottom:10px}
+.post-comment{padding:9px 0;border-bottom:1px solid var(--line-hair)}
+.post-comment strong{font-size:12px}.post-comment p{margin:4px 0;color:var(--ink-secondary);white-space:pre-wrap;overflow-wrap:anywhere}
+.post-comment small{color:var(--ink-muted);font-size:10px}
+.post-comment-form{display:flex;gap:8px;margin-top:12px}
+.post-comment-form input{flex:1;min-width:0;background:var(--bg-field);border:1px solid var(--line-hair);color:var(--ink-primary);padding:10px;font:inherit}
+.admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}
+.admin-tabs button{padding:10px 14px;border:1px solid var(--line-hair);background:var(--bg-field);color:var(--ink-secondary);font:inherit;cursor:pointer}
+.admin-tabs button.selected{border-color:var(--brass);color:var(--ink-primary)}
+.admin-status{color:var(--brass);font-size:11px}
+.admin-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
+.admin-actions .tool-secondary{font-size:11px;padding:7px 9px}
+@media(max-width:600px){.feed-post-image-link{aspect-ratio:4/3;max-height:380px}.post-actions{gap:8px 12px}.post-comment-form{flex-direction:column}.post-share-chat select{width:100%;flex-basis:100%}}
