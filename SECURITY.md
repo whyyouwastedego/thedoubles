@@ -85,3 +85,7 @@ Apply `202612050009_community_fixes_reactions.sql` after migration 008. It remov
 ## Post views, book formats and games
 
 Apply `202612060001_views_board_library_games.sql` after migration 009. It makes shared-board owner membership insertion idempotent to avoid duplicate `board_members` primary-key errors, adds one-per-user post view tracking and the `record_post_views` RPC, broadens the existing `literature-pdfs` bucket MIME allowlist, and adds attachment metadata columns for non-PDF books. The library can offer common ebook, document, spreadsheet and presentation files for download; the in-browser reader remains PDF-only. Message reactions are removed from the product and their table is dropped by this migration. `/games` currently provides a local two-player chess prototype; it is not an online chess service.
+
+## Post views, board creation and library attachments
+
+Apply `202612060001_views_board_library_files.sql` after migration 009. It makes shared-board owner membership creation idempotent, adds unique-per-authenticated-user post view counts through the `record_post_views(uuid[])` RPC, and adds metadata columns for non-PDF literature attachments. The existing `literature-pdfs` storage bucket is expanded for EPUB, MOBI/AZW, DOC/DOCX, ODT, RTF, TXT, Markdown and HTML files; PDFs remain readable in the embedded reader and other formats are offered as downloads. The application no longer displays message reactions; the legacy table from migration 009 is retained without UI use to avoid destructive data loss.
