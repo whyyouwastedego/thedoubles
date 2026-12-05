@@ -1722,3 +1722,20 @@ html, body { margin: 0; min-height: 100%; }
 .post-comment p{margin:3px 0}
 .post-comments form{display:flex;gap:8px}
 .post-comments form input{flex:1;min-width:0}
+
+.games-content{max-width:1120px}
+.chess-layout{display:grid;grid-template-columns:minmax(0,640px) minmax(240px,1fr);gap:24px;align-items:start;margin-top:24px}
+.chess-main{min-width:0}
+.chess-player{display:flex;justify-content:space-between;padding:10px 14px;background:var(--bg-pane);border:1px solid var(--line-hair);font-weight:600}
+.chess-player span{font-size:12px;color:var(--ink-muted);font-weight:400}
+.chess-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));aspect-ratio:1;border:5px solid #282c2a;box-shadow:0 12px 36px #0002}
+.chess-square{border:0;display:grid;place-items:center;aspect-ratio:1;padding:0;cursor:pointer;font-size:clamp(22px,5vw,54px);line-height:1}
+.chess-square.light{background:#eee7d5;color:#222}
+.chess-square.dark{background:#77936e;color:#171b17}
+.chess-square.selected{box-shadow:inset 0 0 0 4px #d6a94e;background:#d6c06d}
+.chess-square span{filter:drop-shadow(0 1px 1px #0004)}
+.chess-panel{background:var(--bg-pane);border:1px solid var(--line-hair);padding:18px;display:flex;flex-direction:column;gap:12px}
+.chess-panel h2,.chess-panel h3{margin:0}
+.chess-panel p,.chess-panel small{color:var(--ink-secondary);line-height:1.5}
+.chess-history{max-height:260px;overflow:auto;padding-left:22px;display:grid;grid-template-columns:1fr 1fr;gap:6px;font-family:var(--font-mono);font-size:12px}
+@media(max-width:760px){.chess-layout{grid-template-columns:1fr}.chess-panel{order:2}}
