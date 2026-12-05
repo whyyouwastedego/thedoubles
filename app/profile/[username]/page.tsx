@@ -41,7 +41,6 @@ export default function PublicProfilePage() {
       const {data:pin}=await supabase.from("pinned_posts").select("post_id").eq("user_id",data.user_id).maybeSingle();
       setPinnedPost(pin?.post_id||null);
       if(auth.user?.id===data.user_id){const {data:request}=await supabase.from("verification_requests").select("id,status,admin_note").eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(1).maybeSingle();setVerification(request);}
-      if(auth.user?.id===data.user_id){const {data:request}=await supabase.from("verification_requests").select("id,status,admin_note").eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(1).maybeSingle();setVerification(request);}
       const {data:rows,error:postError} = await supabase.from("posts")
         .select("id,user_id,content,image_url,created_at,post_polls(id,question,poll_options(id,label,position))")
         .eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(100);
