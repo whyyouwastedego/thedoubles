@@ -324,6 +324,23 @@ create table if not exists public.board_members (
  primary key (board_id,user_id)
 );
 create index if not exists board_members_user_idx on public.board_members(user_id);
+
+-- Automatically register the creator as the first board member.
+create or replace function public.add_board_owner_membership()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+ insert into public.board_members(board_id,user_id,role)
+ values (new.id,new.owner_id,'owner')
+ on conflict (board_id,user_id) do nothing;
+ return new;
+end;
+$;
+drop trigger if exists add_board_owner_membership_after_insert on public.boards;
+create trigger add_board_owner_membership_after_insert
+after insert on public.boards
+for each row execute procedure public.add_board_owner_membership();
+
 alter table public.boards enable row level security;
 alter table public.board_members enable row level security;
 
