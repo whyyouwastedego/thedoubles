@@ -15,6 +15,8 @@ export default function LibraryPage() {
   const [contributors,setContributors]=useState<Record<string,Contributor>>({});
   const [people,setPeople]=useState<{user_id:string;username:string;display_name:string}[]>([]);
   const [shareTarget,setShareTarget]=useState<Record<string,string>>({});
+  const [shareOpen,setShareOpen]=useState<string|null>(null);
+  const [showEditor,setShowEditor]=useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
@@ -54,11 +56,11 @@ export default function LibraryPage() {
   }, []);
 
   function resetForm() {
-    setEditing(null); setTitle(""); setAuthor(""); setGenre(""); setDescription(""); setContent(""); setSourceUrl(""); setPublished(true); setPdfFile(null); setPdfPath(null);
+    setEditing(null); setShowEditor(false); setTitle(""); setAuthor(""); setGenre(""); setDescription(""); setContent(""); setSourceUrl(""); setPublished(true); setPdfFile(null); setPdfPath(null);
   }
 
   function editBook(book: Book) {
-    setEditing(book.id); setTitle(book.title); setAuthor(book.author || ""); setGenre(book.genre || ""); setDescription(book.description || ""); setContent(book.content || ""); setSourceUrl(book.source_url || ""); setPublished(book.published); setPdfPath(book.pdf_path||null); setPdfFile(null);
+    setEditing(book.id); setShowEditor(true); setTitle(book.title); setAuthor(book.author || ""); setGenre(book.genre || ""); setDescription(book.description || ""); setContent(book.content || ""); setSourceUrl(book.source_url || ""); setPublished(book.published); setPdfPath(book.pdf_path||null); setPdfFile(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -100,7 +102,7 @@ export default function LibraryPage() {
       <h1>Библиотека</h1>
       <p className="tool-intro">Литература, статьи и учебные материалы о технологиях, культуре, науке, истории и творчестве.</p>
       {!supabase && <div className="tool-warning"><strong>База данных не подключена</strong><p>Настройте Supabase и переменные окружения, чтобы включить библиотеку.</p></div>}
-      {canManage && <form className="tool-panel tool-editor" onSubmit={saveBook}>
+      {canManage && <div className="tool-library-create"><button type="button" className="tool-icon-button" aria-label="Добавить книгу" title="Добавить книгу" onClick={()=>setShowEditor(value=>!value)}>＋</button>{showEditor && <form className="tool-panel tool-editor" onSubmit={saveBook}>
         <h2>{editing ? "Редактировать материал" : "Добавить материал"}</h2>
         <label className="tool-field"><span>Название</span><input required value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="tool-form-grid"><label className="tool-field"><span>Автор</span><input value={author} onChange={(e) => setAuthor(e.target.value)} /></label><label className="tool-field"><span>Раздел / жанр</span><input value={genre} onChange={(e) => setGenre(e.target.value)} /></label></div>
@@ -112,7 +114,7 @@ export default function LibraryPage() {
         {pdfFile && <p className="tool-status">Выбран файл: {pdfFile.name}</p>}
         <label className="tool-check"><input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />Опубликовать материал</label>
         <div className="tool-actions"><button className="tool-primary">{editing ? "Сохранить изменения" : "Добавить в библиотеку"}</button>{editing && <button type="button" onClick={resetForm}>Отмена</button>}</div>
-      </form>}
+      </form>}</div>}
       <div className="tool-library-head"><h2>Материалы</h2><span>{books.length} шт.</span></div>
       {loading ? <p className="tool-status">Загрузка…</p> : books.length === 0 ? <p className="tool-empty">Пока материалов нет.</p> : <div className="tool-book-list">{books.map((book) => <article className="tool-book" id={"book-"+book.id} key={book.id}>
         <div className="tool-book-meta">{book.genre || "МАТЕРИАЛ"}{!book.published && <span> · ЧЕРНОВИК</span>}</div>
@@ -121,7 +123,7 @@ export default function LibraryPage() {
         {book.description && <p>{book.description}</p>}
         {book.content && <details><summary>Читать материал</summary><div className="tool-book-content">{book.content}</div></details>}
         {book.pdf_path && <details className="book-pdf-reader"><summary>Читать PDF на сайте</summary><iframe src={supabase?.storage.from("literature-pdfs").getPublicUrl(book.pdf_path).data.publicUrl+"#toolbar=1&navpanes=0"} title={"Чтение: "+book.title} loading="lazy"/></details>}
-        {book.source_url && <a className="tool-book-link" href={book.source_url} target="_blank" rel="noreferrer">Открыть источник ↗</a>}{signedIn&&<div className="book-share-row"><select value={shareTarget[book.id]||""} onChange={e=>setShareTarget(items=>({...items,[book.id]:e.target.value}))}><option value="">Отправить книгу участнику…</option>{people.map(person=><option key={person.user_id} value={person.user_id}>{person.display_name} (@{person.username})</option>)}</select><button className="tool-secondary" type="button" disabled={!shareTarget[book.id]} onClick={()=>shareBook(book)}>Поделиться</button></div>}
+        {book.source_url && <a className="tool-book-link" href={book.source_url} target="_blank" rel="noreferrer">Открыть источник ↗</a>}{signedIn&&<div className="book-share-row"><button className="tool-icon-button" type="button" aria-label="Поделиться книгой" title="Поделиться" onClick={()=>setShareOpen(shareOpen===book.id?null:book.id)}>↗</button>{shareOpen===book.id&&<><select value={shareTarget[book.id]||""} onChange={e=>setShareTarget(items=>({...items,[book.id]:e.target.value}))}><option value="">Кому отправить…</option>{people.map(person=><option key={person.user_id} value={person.user_id}>{person.display_name} (@{person.username})</option>)}</select><button className="tool-secondary" type="button" disabled={!shareTarget[book.id]} onClick={()=>shareBook(book)}>Отправить</button></>}</div>}
         {canManage && <div className="tool-actions"><button onClick={() => editBook(book)}>Изменить</button>{isAdmin && <button onClick={() => removeBook(book.id)}>Удалить</button>}</div>}
       </article>)}</div>}
       <p className="tool-status" aria-live="polite">{notice}</p>

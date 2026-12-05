@@ -7,6 +7,8 @@ import DoubleLogo from "../../components/brand/DoubleLogo";
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean };
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string; is_group?: boolean; group_name?: string | null; created_by?: string | null };
 type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null };
+type Reaction = { id:string; message_id:string; user_id:string; emoji:string };
+const REACTION_EMOJIS = ["👍","❤️","😂","😮","😢","🔥"];
 
 export default function ChatsPage() {
   const [userId, setUserId] = useState("");
@@ -15,6 +17,7 @@ export default function ChatsPage() {
   const [people, setPeople] = useState<Record<string, Profile>>({});
   const [active, setActive] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("Загрузка чатов…");
@@ -64,6 +67,8 @@ export default function ChatsPage() {
       return { ...message, attachment_url: signed?.signedUrl || null };
     }));
     setMessages(withUrls);
+    const ids = rows.map(message => message.id);
+    if (ids.length) { const { data: reactionRows } = await supabase.from("message_reactions").select("id,message_id,user_id,emoji").in("message_id", ids); setReactions((reactionRows || []) as Reaction[]); } else setReactions([]);
   }, []);
 
   useEffect(() => {
@@ -121,6 +126,16 @@ export default function ChatsPage() {
       setNotice("Групповой чат создан.");
     }
     setBusy(false);
+  }
+
+  async function toggleReaction(messageId:string, emoji:string) {
+    if (!supabase || !userId) return;
+    const existing = reactions.find(item => item.message_id===messageId && item.user_id===userId && item.emoji===emoji);
+    const result = existing
+      ? await supabase.from("message_reactions").delete().eq("id",existing.id)
+      : await supabase.from("message_reactions").insert({message_id:messageId,user_id:userId,emoji});
+    if (result.error) setNotice("Не удалось поставить реакцию: "+result.error.message);
+    else if (active) await loadMessages(active.id);
   }
 
   async function sendMessage(event: React.FormEvent) {
@@ -216,6 +231,7 @@ export default function ChatsPage() {
               {m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
               {m.attachment_name && <small className="chat-attachment-name">{m.attachment_name}</small>}
               <time>{new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</time>
+              <div className="chat-reactions">{REACTION_EMOJIS.map(emoji=>{const matching=reactions.filter(item=>item.message_id===m.id&&item.emoji===emoji);const mine=matching.some(item=>item.user_id===userId);return <button key={emoji} type="button" className={mine?"chat-reaction active":"chat-reaction"} title={emoji} onClick={()=>toggleReaction(m.id,emoji)}>{emoji}{matching.length>0&&<small>{matching.length}</small>}</button>;})}</div>
             </div>)}{messages.length === 0 && <p className="chat-empty">Это начало вашей переписки.</p>}</div>
             <form className="chat-compose chat-compose-stack" onSubmit={sendMessage}>
               {photo && <div className="chat-photo-preview"><img src={URL.createObjectURL(photo)} alt="Предпросмотр"/><span>{photo.name}</span><button type="button" onClick={() => setPhoto(null)}>Убрать</button></div>}
