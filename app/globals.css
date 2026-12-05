@@ -1461,3 +1461,9 @@ html, body { margin: 0; min-height: 100%; }
 .board-invite-row{padding-top:10px;border-top:1px solid #39423e}
 .board-member-count{font-size:13px;color:#aab3ae;margin-left:auto}
 @media(max-width:640px){.board-online-panel{padding:12px}.board-create-row input,.board-create-row select,.board-invite-row input{min-width:100%}.board-member-count{margin-left:0;width:100%}}
+
+
+/* Inline text editing and sticky-note connectors on the board */
+.board-inline-editor { width:100%; height:100%; display:block; resize:none; border:1px solid rgba(32,35,33,.45); border-radius:3px; outline:2px solid rgba(200,169,110,.75); padding:7px; background:rgba(255,255,255,.2); color:#202321; font:16px/1.45 Arial,sans-serif; white-space:pre-wrap; }
+.board-inline-editor-text { background:rgba(23,27,26,.88); color:#f2f4f4; border-color:#c8a96e; font:28px/1.35 Arial,sans-serif; }
+.board-text-display { width:100%; height:100%; padding:2px; color:#f2f4f4; font:28px/1.35 Arial,sans-serif; white-space:pre-wrap; overflow-wrap:anywhere; }

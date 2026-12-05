@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
-type Item = { id: string; kind: "stroke" | "note" | "text" | "rect" | "ellipse" | "line"; x: number; y: number; w: number; h: number; text?: string; color: string; points?: {x:number;y:number}[] };
+type Item = { id: string; kind: "stroke" | "note" | "text" | "rect" | "ellipse" | "line" | "connector"; x: number; y: number; w: number; h: number; text?: string; color: string; points?: {x:number;y:number}[]; fromId?: string; toId?: string };
 type Board = { id: string; name: string; owner_id: string };
 const COLORS = ["#f3d88b", "#9ec8b8", "#a9b9e8", "#e7a9a9", "#f0eee7"];
 const LOCAL_KEY = "the-double-local-board-v1";
@@ -17,6 +17,9 @@ export default function BoardPage() {
   const [notice,setNotice] = useState("Личная доска на этом устройстве");
   const [draft,setDraft] = useState<Item|null>(null);
   const [selected,setSelected] = useState<string|null>(null);
+  const [editingId,setEditingId] = useState<string|null>(null);
+  const [editingText,setEditingText] = useState("");
+  const [connectionStart,setConnectionStart] = useState<string|null>(null);
   const [zoom,setZoom] = useState(1);
   const [saving,setSaving] = useState(false);
   const [userId,setUserId] = useState<string|null>(null);
@@ -98,6 +101,17 @@ export default function BoardPage() {
     const p=point(event);
     const target=(event.target as SVGElement).closest("[data-item]") as SVGElement|null;
     const id=target?.getAttribute("data-item");
+    if(tool==="line") {
+      if(!id) return;
+      const targetItem=items.find(v=>v.id===id);
+      if(!targetItem || !["note","text","rect","ellipse"].includes(targetItem.kind)) return;
+      if(!connectionStart) { setConnectionStart(id); setSelected(id); setNotice("Выберите второй блок для соединения"); }
+      else if(connectionStart!==id) {
+        const connector:Item={id:crypto.randomUUID(),kind:"connector",x:0,y:0,w:0,h:0,color,fromId:connectionStart,toId:id};
+        const next=[...items,connector]; setItems(next); void persist(next); setConnectionStart(null); setSelected(connector.id); setNotice("Соединение создано");
+      }
+      return;
+    }
     if(tool==="select" && id) {
       const item=items.find(v=>v.id===id);
       if(item){setSelected(id);dragRef.current={id,startX:p.x,startY:p.y,originX:item.x,originY:item.y};event.currentTarget.setPointerCapture(event.pointerId);}
@@ -110,7 +124,9 @@ export default function BoardPage() {
     }
     if(tool==="note" || tool==="text" || tool==="rect" || tool==="ellipse") {
       const item:Item={id:crypto.randomUUID(),kind:tool==="note"?"note":tool==="text"?"text":tool,x:p.x,y:p.y,w:tool==="text"?300:260,h:tool==="text"?80:170,text:tool==="note"?"Новая заметка":tool==="text"?"Введите текст":"",color};
-      const next=[...items,item];setItems(next);setSelected(item.id);void persist(next);setTool("select");
+      const next=[...items,item];setItems(next);setSelected(item.id);void persist(next);
+      if(item.kind==="text" || item.kind==="note") { setEditingId(item.id); setEditingText(item.text||""); }
+      setTool("select");
     }
   }
 
@@ -182,7 +198,7 @@ export default function BoardPage() {
           {!userId && <p className="board-mode-description">Войдите в аккаунт, чтобы создавать и открывать онлайн-доски.</p>}
         </div>}
       <div className="board-toolbar">
-        {(["select","draw","note","text","rect","ellipse","line","erase"] as const).map(v=><button key={v} className={tool===v?"active":""} onClick={()=>setTool(v)}>{({select:"Выбор",draw:"Карандаш",note:"Стикер",text:"Текст",rect:"Прямоугольник",ellipse:"Эллипс",line:"Линия",erase:"Ластик"})[v]}</button>)}
+        {(["select","draw","note","text","rect","ellipse","line","erase"] as const).map(v=><button key={v} className={tool===v?"active":""} onClick={()=>{setTool(v);if(v!=="line")setConnectionStart(null);}}>{({select:"Выбор",draw:"Карандаш",note:"Стикер",text:"Текст",rect:"Прямоугольник",ellipse:"Эллипс",line:"Соединить",erase:"Ластик"})[v]}</button>)}
         <span className="board-tool-divider"/>
         {COLORS.map(c=><button key={c} className={"board-color "+(color===c?"chosen":"")} style={{background:c}} aria-label="Цвет" onClick={()=>setColor(c)}/>)}
         <span className="board-tool-divider"/>
@@ -194,17 +210,19 @@ export default function BoardPage() {
         {loading?<div className="board-loading">Загружаем доску…</div>:<svg ref={svgRef} viewBox={`0 0 ${2400/zoom} ${1500/zoom}`} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
           <defs><pattern id="board-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#626a68" opacity=".35"/></pattern></defs>
           <rect width="2400" height="1500" fill="#171b1a"/><rect width="2400" height="1500" fill="url(#board-grid)"/>
-          {items.map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"board-selected":""} onDoubleClick={()=>editText(item)}>
+          <defs><marker id="board-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c8a96e"/></marker></defs>
+          {items.filter(item=>item.kind==="connector").map(item=>{const from=items.find(v=>v.id===item.fromId);const to=items.find(v=>v.id===item.toId);if(!from||!to)return null;const cx=(v:Item)=>v.x+v.w/2;const cy=(v:Item)=>v.y+v.h/2;return <line key={item.id} data-item={item.id} x1={cx(from)} y1={cy(from)} x2={cx(to)} y2={cy(to)} stroke={item.color||"#c8a96e"} strokeWidth="4" markerEnd="url(#board-arrow)" onDoubleClick={()=>{setSelected(item.id);}}/>;})}
+          {items.filter(item=>item.kind!=="connector").map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"board-selected":""} onDoubleClick={()=>{if(item.kind==="note"||item.kind==="text")editText(item);}}>
             {item.kind==="stroke" && <polyline points={(item.points||[]).map(p=>`${item.x+p.x},${item.y+p.y}`).join(" ")} fill="none" stroke={item.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" data-item={item.id}/>}
-            {item.kind==="note" && <g data-item={item.id}><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="5" fill={item.color}/><foreignObject x={item.x+14} y={item.y+12} width={item.w-28} height={item.h-24}><div className="board-note-text">{item.text}</div></foreignObject></g>}
-            {item.kind==="text" && <g data-item={item.id}><text x={item.x} y={item.y+28} fill={item.color} fontSize="30">{item.text||"Дважды нажмите, чтобы изменить"}</text><rect x={item.x-5} y={item.y-5} width={item.w} height={item.h} fill="transparent"/></g>}
+            {item.kind==="note" && <g data-item={item.id}><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="5" fill={item.color}/><foreignObject x={item.x+14} y={item.y+12} width={item.w-28} height={item.h-24}>{editingId===item.id?<textarea className="board-inline-editor" autoFocus value={editingText} onChange={e=>setEditingText(e.target.value)} onBlur={saveEditedText} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveEditedText();}}}/>:<div className="board-note-text">{item.text}</div>}</foreignObject></g>}
+            {item.kind==="text" && <g data-item={item.id}><rect x={item.x-5} y={item.y-5} width={item.w} height={item.h} rx="4" fill="transparent" stroke={selected===item.id?"#c8a96e":"transparent"} strokeWidth="2"/><foreignObject x={item.x} y={item.y} width={item.w} height={item.h}>{editingId===item.id?<textarea className="board-inline-editor board-inline-editor-text" autoFocus value={editingText} placeholder="Введите текст…" onChange={e=>setEditingText(e.target.value)} onBlur={saveEditedText} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveEditedText();}}}/>:<div className="board-text-display">{item.text||"Дважды нажмите, чтобы изменить"}</div>}</foreignObject></g>}
             {item.kind==="rect" && <rect data-item={item.id} x={item.x} y={item.y} width={item.w} height={item.h} fill="none" stroke={item.color} strokeWidth="5"/>}
             {item.kind==="ellipse" && <ellipse data-item={item.id} cx={item.x+item.w/2} cy={item.y+item.h/2} rx={item.w/2} ry={item.h/2} fill="none" stroke={item.color} strokeWidth="5"/>}
           </g>)}
           {draft && <polyline points={(draft.points||[]).map(p=>`${draft.x+p.x},${draft.y+p.y}`).join(" ")} fill="none" stroke={draft.color} strokeWidth="5" strokeLinecap="round"/>}
         </svg>}
       </div>
-      <p className="tool-status">Выберите инструмент сверху. Для изменения текста дважды нажмите на стикер или текстовый блок. {notice}</p>
+      <p className="tool-status">«Текст» и «Стикер»: вводите текст сразу после создания или нажмите дважды для редактирования. «Соединить»: нажмите на первый, затем на второй стикер или текстовый блок. Ctrl+Enter сохраняет текст. {notice}</p>
       <div className="board-item-list">{items.filter(i=>i.kind==="note"||i.kind==="text").map(i=><button key={i.id} onClick={()=>editText(i)}>Изменить: {(i.text||"Без текста").slice(0,42)}</button>)}</div>
     </section>
   </main>;
