@@ -3,6 +3,22 @@
 
 alter table public.profiles add column if not exists is_verified boolean not null default false;
 
+
+-- Prevent profile owners from setting or clearing the verified flag themselves.
+create or replace function public.guard_profile_verified_flag()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+ if new.is_verified is distinct from old.is_verified and not public.is_admin() then
+   raise exception 'Only administrators can change verification status';
+ end if;
+ return new;
+end;
+$;
+drop trigger if exists profiles_verified_flag_guard on public.profiles;
+create trigger profiles_verified_flag_guard before update of is_verified on public.profiles
+for each row execute function public.guard_profile_verified_flag();
+
 create table if not exists public.pinned_posts (
   user_id uuid primary key references auth.users(id) on delete cascade,
   post_id uuid not null unique references public.posts(id) on delete cascade,
