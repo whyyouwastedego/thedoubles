@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import DoubleLogo from "../../components/brand/DoubleLogo";
 
 export default function DecryptPage() {
   const mountRef = useRef<HTMLDivElement>(null);
