@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Chess, Square } from "chess.js";
 import DoubleLogo from "../../../components/brand/DoubleLogo";
 import { supabase } from "../../../lib/supabase";
@@ -22,8 +22,9 @@ type OnlineGame = {
 
 const files = "abcdefgh";
 function ChessPiece({type,color}:{type:string;color:"w"|"b"}) {
+  const gradientId=useId().replace(/:/g,"");
   const white=color==="w";
-  const fill=white?"url(#piece-white)":"url(#piece-black)";
+  const fill=white?`url(#${gradientId}-white)`:`url(#${gradientId}-black)`;
   const stroke=white?"#4b5158":"#101820";
   const common={fill,stroke,strokeWidth:1.35,strokeLinejoin:"round" as const,strokeLinecap:"round" as const};
   const base=<><path d="M7 28h18l-1.8 3.5H8.8z" {...common}/><path d="M9 25.5h14v2.8H9z" {...common}/></>;
@@ -36,7 +37,7 @@ function ChessPiece({type,color}:{type:string;color:"w"|"b"}) {
     case "n": shape=<><path d="M8 25c1-4-1-7-2-10 3-1 4-4 4-7 4 1 6-1 8-4 4 4 7 8 6 13l-2 8H8Z" {...common}/><path d="m10 8 5 4-3 2M19 11h.1" stroke={stroke} strokeWidth="1.6"/><circle cx="19" cy="11" r="1" fill={stroke}/>{base}</>;break;
     default: shape=<><path d="M16 7c-4 0-7 4-7 9 0 3 1 5 2 7h10c1-2 2-4 2-7 0-5-3-9-7-9Z" {...common}/><circle cx="16" cy="5" r="3.4" {...common}/>{base}</>;
   }
-  return <svg className={"chess-piece "+(white?"white-piece":"black-piece")} viewBox="0 0 32 34" aria-hidden="true"><defs><linearGradient id="piece-white" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fffef8"/><stop offset="1" stopColor="#c9c8c0"/></linearGradient><linearGradient id="piece-black" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#69717b"/><stop offset="1" stopColor="#171c23"/></linearGradient></defs>{shape}</svg>;
+  return <svg className={"chess-piece "+(white?"white-piece":"black-piece")} viewBox="0 0 32 34" aria-hidden="true"><defs><linearGradient id={`${gradientId}-white`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fffef8"/><stop offset="1" stopColor="#c9c8c0"/></linearGradient><linearGradient id={`${gradientId}-black`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#69717b"/><stop offset="1" stopColor="#171c23"/></linearGradient></defs>{shape}</svg>;
 }
 
 const levels = [
@@ -87,6 +88,7 @@ export default function ChessPage() {
   const [engineReady, setEngineReady] = useState(false);
   const [engineThinking, setEngineThinking] = useState(false);
   const [engineError, setEngineError] = useState("");
+  const [engineWake, setEngineWake] = useState(0);
   const [onlineGame, setOnlineGame] = useState<OnlineGame | null>(null);
   const [userId, setUserId] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -132,18 +134,39 @@ export default function ChessPage() {
       return;
     }
     if (worker.current) return;
+
+    let active = true;
+    let readyTimer: number | null = null;
     try {
-      const engine = new Worker("/stockfish/stockfish-19-lite-single.js");
+      const engine = new Worker("/stockfish/stockfish-19-lite-single.js", { name: "Stockfish 19" });
       worker.current = engine;
       engine.onmessage = (event: MessageEvent<string>) => {
-        const line = String(event.data || "");
-        if (line === "uciok") engine.postMessage("isready");
-        if (line === "readyok") setEngineReady(true);
-        if (line.startsWith("bestmove")) {
+        if (!active) return;
+        const messages = String(event.data ?? "").split(/\\r?\\n/).map(item => item.trim()).filter(Boolean);
+        for (const line of messages) {
+          if (line === "uciok") {
+            engine.postMessage("isready");
+            continue;
+          }
+          if (line === "readyok") {
+            if (readyTimer !== null) window.clearTimeout(readyTimer);
+            readyTimer = null;
+            setEngineReady(true);
+            setEngineError("");
+            continue;
+          }
+          if (!line.startsWith("bestmove")) continue;
+
           engineBusy.current = false;
           setEngineThinking(false);
-          const move = line.split(/\s+/)[1];
-          if (modeRef.current !== "computer" || !move || move === "(none)" || game.current.fen() !== engineFen.current) return;
+          const move = line.split(/\\s+/)[1];
+          if (modeRef.current !== "computer") continue;
+          if (!move || move === "(none)" || game.current.fen() !== engineFen.current) {
+            if (game.current.turn() === "b" && !game.current.isGameOver()) {
+              setEngineWake(value => value + 1);
+            }
+            continue;
+          }
           try {
             game.current.move({
               from: move.slice(0,2) as Square,
@@ -156,12 +179,31 @@ export default function ChessPage() {
           }
         }
       };
-      engine.onerror = () => setEngineError("Не удалось загрузить Stockfish. Проверь, что файлы движка опубликованы.");
+      engine.onerror = () => {
+        engineBusy.current = false;
+        setEngineReady(false);
+        setEngineThinking(false);
+        setEngineError("Не удалось загрузить Stockfish. Проверь, что файлы движка опубликованы.");
+      };
+      engine.onmessageerror = () => {
+        engineBusy.current = false;
+        setEngineReady(false);
+        setEngineThinking(false);
+        setEngineError("Браузер не смог прочитать ответ Stockfish.");
+      };
+      readyTimer = window.setTimeout(() => {
+        if (active) {
+          setEngineError("Stockfish не ответил при запуске. Обнови страницу и попробуй снова.");
+        }
+      }, 15000);
       engine.postMessage("uci");
     } catch {
+      engineBusy.current = false;
       setEngineError("Браузер не смог запустить Stockfish.");
     }
     return () => {
+      active = false;
+      if (readyTimer !== null) window.clearTimeout(readyTimer);
       worker.current?.terminate();
       worker.current = null;
       engineBusy.current = false;
@@ -180,7 +222,7 @@ export default function ChessPage() {
     worker.current.postMessage("setoption name Skill Level value " + selectedLevel.skill);
     worker.current.postMessage("position fen " + fen);
     worker.current.postMessage("go depth " + selectedLevel.depth);
-  }, [mode, fen, current, engineReady, level]);
+  }, [mode, fen, current, engineReady, level, engineWake]);
 
   const loadOnlineGame = useCallback(async (id: string) => {
     if (!supabase) return;
@@ -312,20 +354,39 @@ export default function ChessPage() {
     if (piece && piece.color === game.current.turn()) {
       if (mode === "computer" && piece.color === "b") return;
       if (mode === "online" && !isOnlinePlayerTurn) return;
+      if (selected === square) {
+        setSelected(null);
+        setTargets([]);
+        return;
+      }
       setSelected(square);
       setTargets(game.current.moves({ square, verbose: true }).map(move => move.to));
     } else { setSelected(null); setTargets([]); }
   }
 
+  function stopEngineSearch() {
+    if (modeRef.current !== "computer" || !engineBusy.current || !worker.current) return;
+    engineFen.current = "";
+    try { worker.current.postMessage("stop"); } catch { /* The worker may be shutting down. */ }
+    setEngineThinking(false);
+  }
+
+  function changeLevel(nextLevel: number) {
+    stopEngineSearch();
+    setLevel(nextLevel);
+  }
+
   function undo() {
     if (mode === "online") return;
+    stopEngineSearch();
     const plies = mode === "computer" && game.current.history().length >= 2 ? 2 : 1;
     let changed = false;
     for (let i = 0; i < plies; i++) changed = !!game.current.undo() || changed;
     if (changed) refresh("Последний ход отменён.");
   }
 
-  function resetLocal() {
+  function resetLocal(targetMode: GameMode = mode) {
+    stopEngineSearch();
     game.current = new Chess();
     setOnlineGame(null);
     setFen(game.current.fen());
@@ -333,7 +394,7 @@ export default function ChessPage() {
     setSelected(null);
     setTargets([]);
     setPromotionChoice(null);
-    setNotice(mode === "computer" ? "Новая партия против Stockfish." : "Новая локальная партия. Белые начинают.");
+    setNotice(targetMode === "computer" ? "Новая партия против Stockfish." : "Новая локальная партия. Белые начинают.");
   }
 
   const copyInvite = async () => {
@@ -363,13 +424,13 @@ export default function ChessPage() {
           <a className="tool-secondary" href="/games">← Игры</a>
         </div>
         <div className="chess-mode-tabs">
-          <button className={mode === "computer" ? "active" : ""} onClick={() => { setMode("computer"); setOnlineGame(null); resetLocal(); }}>🤖 Stockfish</button>
+          <button className={mode === "computer" ? "active" : ""} onClick={() => { setMode("computer"); setOnlineGame(null); resetLocal("computer"); }}>🤖 Stockfish</button>
           <button className={mode === "online" ? "active" : ""} onClick={() => setMode("online")}>◎ Онлайн</button>
-          <button className={mode === "local" ? "active" : ""} onClick={() => { setMode("local"); setOnlineGame(null); resetLocal(); }}>♟ За одним экраном</button>
+          <button className={mode === "local" ? "active" : ""} onClick={() => { setMode("local"); setOnlineGame(null); resetLocal("local"); }}>♟ За одним экраном</button>
         </div>
         {mode === "computer" && <div className="chess-engine-settings">
           <label>Сила Stockfish
-            <select value={level} onChange={event => setLevel(Number(event.target.value))}>
+            <select value={level} onChange={event => changeLevel(Number(event.target.value))}>
               {levels.map((item,index) => <option key={item.name} value={index}>{index + 1}/8 · {item.name}</option>)}
             </select>
           </label>
@@ -418,7 +479,7 @@ export default function ChessPage() {
             {current.isGameOver() && <p className="chess-result">{current.isCheckmate() ? "Партия завершена матом" : "Партия завершена вничью"}</p>}
             <div className="chess-controls">
               {mode !== "online" && <button className="tool-secondary" onClick={undo} disabled={!history.length}>↶ Отменить ход</button>}
-              <button className="tool-primary" onClick={mode === "online" ? createOnlineGame : resetLocal} disabled={busy || (mode === "online" && !userId)}>{mode === "online" ? "Новая комната" : "Новая партия"}</button>
+              <button className="tool-primary" onClick={mode === "online" ? createOnlineGame : () => resetLocal()} disabled={busy || (mode === "online" && !userId)}>{mode === "online" ? "Новая комната" : "Новая партия"}</button>
             </div>
             <h3>История ходов</h3>
             <div className="chess-history">{displayHistory.length ? displayHistory.map(item => <div key={item.number}><b>{item.number}.</b><span>{item.white}</span><span>{item.black}</span></div>) : <small>Ходы появятся здесь</small>}</div>
