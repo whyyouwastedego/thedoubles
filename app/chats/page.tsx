@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import DoubleLogo from "../../components/brand/DoubleLogo";
 
-type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null };
+type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean };
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string };
 type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null };
 
@@ -20,6 +20,8 @@ export default function ChatsPage() {
   const [notice, setNotice] = useState("Загрузка чатов…");
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
+  const [myBoards,setMyBoards]=useState<{id:string;name:string}[]>([]);
+  const [boardInviteId,setBoardInviteId]=useState("");
 
   const loadConversations = useCallback(async (id: string) => {
     if (!supabase) return;
@@ -30,7 +32,7 @@ export default function ChatsPage() {
     setConversations(rows);
     const otherIds = [...new Set(rows.map(c => c.user_one === id ? c.user_two : c.user_one))];
     if (otherIds.length) {
-      const { data: userRows } = await supabase.from("profiles").select("user_id,username,display_name,avatar_url").in("user_id", otherIds);
+      const { data: userRows } = await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id", otherIds);
       const map: Record<string, Profile> = {};
       (userRows || []).forEach(p => { map[p.user_id] = p as Profile; });
       setPeople(map);
@@ -59,10 +61,11 @@ export default function ChatsPage() {
       if (!data.user) { setNotice("Войдите в аккаунт."); return; }
       setUserId(data.user.id);
       const { data: rows, error } = await supabase!.from("profiles")
-        .select("user_id,username,display_name,avatar_url").neq("user_id", data.user.id).order("display_name");
+        .select("user_id,username,display_name,avatar_url,is_verified").neq("user_id", data.user.id).order("display_name");
       if (error) setNotice(error.message);
       else setProfiles((rows || []) as Profile[]);
       await loadConversations(data.user.id);
+      const {data:ownedBoards}=await supabase!.from("boards").select("id,name").eq("owner_id",data.user.id).order("created_at",{ascending:false});setMyBoards((ownedBoards||[]) as {id:string;name:string}[]);
     });
   }, [loadConversations]);
 
@@ -126,6 +129,9 @@ export default function ChatsPage() {
     setBusy(false);
   }
 
+  async function sendBoardInvite(){if(!supabase||!active||!userId||!boardInviteId)return;const board=myBoards.find(x=>x.id===boardInviteId);if(!board)return;const body="[[BOARD_INVITE:"+board.id+"]] "+board.name+" — приглашение присоединиться к доске";const {error}=await supabase.from("messages").insert({conversation_id:active.id,sender_id:userId,body,attachment_path:null,attachment_name:null,attachment_type:null});if(error)setNotice("Не удалось отправить приглашение: "+error.message);else{setBoardInviteId("");await loadMessages(active.id);setNotice("Приглашение в доску отправлено.");}}
+  async function acceptBoardInvite(message:Message){if(!supabase||!userId||!message.body)return;const match=message.body.match(/^\\[\\[BOARD_INVITE:([0-9a-f-]+)\\]\\]/i);if(!match)return;const {error}=await supabase.from("board_members").upsert({board_id:match[1],user_id:userId,role:"member"},{onConflict:"board_id,user_id"});if(error)setNotice("Не удалось присоединиться: "+error.message);else setNotice("Вы присоединились к доске. Откройте раздел «Общая доска».")}
+
   const filtered = profiles.filter(p => (p.display_name + " " + p.username).toLowerCase().includes(search.toLowerCase()));
 
   return <main className="tool-page">
@@ -141,21 +147,22 @@ export default function ChatsPage() {
             const person = people[otherId];
             return <button className={active?.id === c.id ? "chat-person active" : "chat-person"} key={c.id} onClick={() => setActive(c)}>
               <span className="chat-avatar">{person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}</span>
-              <span><strong>{person?.display_name || "Участник"}</strong><small>@{person?.username || "user"}</small></span>
+              <span><strong>{person?.display_name || "Участник"} {person?.is_verified&&<span className="verified-badge">✓</span>}</strong><small>@{person?.username || "user"}</small></span>
             </button>;
           })}
           <h2 className="chat-new-title">Новый диалог</h2>
           <input className="chat-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Найти участника…"/>
           <div className="chat-people">{filtered.map(p => <button className="chat-person" key={p.user_id} onClick={() => openChat(p.user_id)} disabled={busy}>
             <span className="chat-avatar">{p.avatar_url ? <img src={p.avatar_url} alt=""/> : p.display_name.slice(0,1).toUpperCase()}</span>
-            <span><strong>{p.display_name}</strong><small>@{p.username}</small></span>
+            <span><strong>{p.display_name} {p.is_verified&&<span className="verified-badge">✓</span>}</strong><small>@{p.username}</small></span>
           </button>)}</div>
         </aside>
         <section className="chat-window">
           {active ? <>
             <div className="chat-window-head"><div><a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} ↗</a><span>Личный чат</span></div></div>
+            {myBoards.length>0&&<div className="chat-board-invite"><select value={boardInviteId} onChange={e=>setBoardInviteId(e.target.value)}><option value="">Пригласить в свою доску…</option>{myBoards.map(board=><option key={board.id} value={board.id}>{board.name}</option>)}</select><button className="tool-secondary" type="button" disabled={!boardInviteId} onClick={sendBoardInvite}>Отправить приглашение</button></div>}
             <div className="chat-messages">{messages.map(m => <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"} key={m.id}>
-              {m.body && <p>{m.body}</p>}
+              {m.body && <p>{m.body.replace(/^\\[\\[BOARD_INVITE:[0-9a-f-]+\\]\\]\\s*/i,"")}</p>}{m.body?.startsWith("[[BOARD_INVITE:")&&m.sender_id!==userId&&<button className="tool-secondary" type="button" onClick={()=>acceptBoardInvite(m)}>Принять приглашение в доску</button>}
               {m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
               {m.attachment_name && <small className="chat-attachment-name">{m.attachment_name}</small>}
               <time>{new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</time>
