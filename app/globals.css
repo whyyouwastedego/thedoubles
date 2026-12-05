@@ -1551,3 +1551,9 @@ html, body { margin: 0; min-height: 100%; }
  .feed-post-image{max-height:420px}
  .poll-option-edit{min-width:0}
 }
+
+.tool-secondary{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-strong);background:var(--bg-field);color:var(--ink-primary);border-radius:2px;padding:9px 13px;font:inherit;cursor:pointer;text-decoration:none}
+.tool-secondary:hover{background:var(--bg-active);border-color:var(--line-steel)}
+.tool-secondary:disabled{opacity:.5;cursor:not-allowed}
+.tool-topbar nav{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+@media(max-width:640px){.tool-topbar nav{gap:10px 14px}.tools-grid{grid-template-columns:1fr}.tools-card{min-height:150px;padding:17px}}
