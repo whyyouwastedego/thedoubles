@@ -6,6 +6,8 @@ import DoubleLogo from "../../components/brand/DoubleLogo";
 
 type Item = { id: string; kind: "stroke" | "note" | "text" | "rect" | "ellipse" | "line" | "connector" | "image"; x: number; y: number; w: number; h: number; text?: string; color: string; points?: {x:number;y:number}[]; fromId?: string; toId?: string; imagePath?: string; imageUrl?: string; imageData?: string };
 type Board = { id: string; name: string; owner_id: string };
+type BoardPerson={user_id:string;username:string;display_name:string;avatar_url:string|null;is_verified:boolean};
+type BoardMessage={id:string;user_id:string;content:string;created_at:string};
 const COLORS = ["#f3d88b", "#9ec8b8", "#a9b9e8", "#e7a9a9", "#f0eee7"];
 const LOCAL_KEY = "the-double-local-board-v1";
 
@@ -29,6 +31,9 @@ export default function BoardPage() {
   const [boardName,setBoardName] = useState("Моя доска");
   const [inviteName,setInviteName] = useState("");
   const [members,setMembers] = useState<string[]>([]);
+  const [memberProfiles,setMemberProfiles]=useState<Record<string,BoardPerson>>({});
+  const [boardMessages,setBoardMessages]=useState<BoardMessage[]>([]);
+  const [boardDraft,setBoardDraft]=useState("");
   const [busy,setBusy] = useState(false);
   const [imageBusy,setImageBusy] = useState(false);
   const itemsRef = useRef<Item[]>([]);
@@ -100,11 +105,16 @@ export default function BoardPage() {
     async function loadMembers(){
       if(mode!=="online" || !supabase || !boardId){setMembers([]);return;}
       const {data}=await supabase.from("board_members").select("user_id").eq("board_id",boardId);
-      if(active)setMembers((data||[]).map(row=>row.user_id));
+      if(active){const ids=(data||[]).map(row=>row.user_id);setMembers(ids);if(ids.length){const {data:people}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",ids);const map:Record<string,BoardPerson>={};(people||[]).forEach(p=>map[p.user_id]=p as BoardPerson);if(active)setMemberProfiles(map);}else setMemberProfiles({});}
     }
     void loadMembers();
     return ()=>{active=false;};
   },[mode,boardId]);
+
+  useEffect(()=>{if(mode!=="online"||!boardId||!supabase)return;let active=true;const loadChat=async()=>{const {data}=await supabase!.from("board_chat_messages").select("id,user_id,content,created_at").eq("board_id",boardId).order("created_at",{ascending:true}).limit(100);if(active)setBoardMessages((data||[]) as BoardMessage[]);};void loadChat();const timer=window.setInterval(loadChat,2500);return()=>{active=false;window.clearInterval(timer);};},[mode,boardId]);
+
+  async function sendBoardMessage(event:React.FormEvent){event.preventDefault();const content=boardDraft.trim();if(!supabase||!boardId||!userId||!content)return;const {error}=await supabase.from("board_chat_messages").insert({board_id:boardId,user_id:userId,content});if(error)setNotice("Не удалось отправить сообщение: "+error.message);else{setBoardDraft("");const {data}=await supabase.from("board_chat_messages").select("id,user_id,content,created_at").eq("board_id",boardId).order("created_at",{ascending:true}).limit(100);setBoardMessages((data||[]) as BoardMessage[]);}}
+  async function shareBoardToFeed(){if(!supabase||!userId||!boardId)return;const board=boards.find(x=>x.id===boardId);const url=window.location.origin+"/board?board="+boardId;const {error}=await supabase.from("posts").insert({user_id:userId,content:"Приглашаю посмотреть мою доску «"+(board?.name||"Совместная доска")+"»: "+url});setNotice(error?"Не удалось поделиться доской: "+error.message:"Ссылка на доску опубликована в ленте.");}
 
   function point(event: React.PointerEvent<SVGSVGElement>) {
     const rect=event.currentTarget.getBoundingClientRect();
@@ -258,6 +268,7 @@ export default function BoardPage() {
           <div className="board-create-row"><input value={boardName} onChange={e=>setBoardName(e.target.value)} placeholder="Название новой доски"/><button onClick={createBoard} disabled={busy || !userId}>Создать доску</button></div>
           {boards.length>0 ? <div className="board-create-row"><select value={boardId||""} onChange={e=>setBoardId(e.target.value)}>{boards.map(board=><option key={board.id} value={board.id}>{board.name}{board.owner_id===userId?" · моя":""}</option>)}</select></div> : <p className="board-mode-description">Пока нет онлайн-досок. Создайте свою, чтобы пригласить участника.</p>}
           {boardId && <div className="board-invite-row">{isOwner ? <><input value={inviteName} onChange={e=>setInviteName(e.target.value)} placeholder="Имя пользователя для приглашения"/><button onClick={inviteMember} disabled={busy || !inviteName.trim()}>Пригласить</button></> : <span>Вы участник этой доски. Приглашать может её владелец.</span>}<span className="board-member-count">Участников: {members.length}</span></div>}
+          {boardId && <div className="board-collab-grid"><section className="board-members"><strong>Участники доски</strong><div className="board-members-list">{members.map(id=>{const person=memberProfiles[id];return <div className="board-member" key={id}><span className="board-member-avatar">{person?.avatar_url?<img src={person.avatar_url} alt=""/>:(person?.display_name||"?").slice(0,1).toUpperCase()}</span><span>{person?.display_name||"Участник"} {person?.is_verified&&<span className="verified-badge">✓</span>}<small> @{person?.username||"user"}</small></span></div>;})}</div><button className="tool-secondary" type="button" onClick={shareBoardToFeed}>Показать доску в ленте</button></section><section className="board-chat"><strong>Сообщения доски</strong><div className="board-chat-messages">{boardMessages.map(message=><div className="board-chat-message" key={message.id}><small>{memberProfiles[message.user_id]?.display_name||"Участник"} · {new Date(message.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</small>{message.content}</div>)}</div><form className="board-chat-form" onSubmit={sendBoardMessage}><input value={boardDraft} onChange={e=>setBoardDraft(e.target.value)} maxLength={1000} placeholder="Сообщение…"/><button className="tool-secondary" disabled={!boardDraft.trim()}>➤</button></form></section></div>}
           {!userId && <p className="board-mode-description">Войдите в аккаунт, чтобы создавать и открывать онлайн-доски.</p>}
         </div>}
       <div className="board-toolbar">
