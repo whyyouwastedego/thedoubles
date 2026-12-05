@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import DoubleLogo from "../../components/brand/DoubleLogo";
 
 const MAGIC = new TextEncoder().encode("TDOUBLE1");
 const ITERATIONS = 310000;
@@ -72,7 +73,7 @@ export default function FilesPage() {
   }
 
   return <main className="tool-page">
-    <header className="tool-topbar"><a className="tool-brand" href="/">THE DOUBLE</a><nav><a href="/">← Шифратор</a><a href="/keys">Генератор ключей</a></nav></header>
+    <header className="tool-topbar"><a className="tool-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/">← Шифратор</a><a href="/keys">Генератор ключей</a></nav></header>
     <section className="tool-content">
       <div className="tool-eyebrow">ИНСТРУМЕНТЫ / AES-256-GCM</div>
       <h1>Шифрование файлов</h1>

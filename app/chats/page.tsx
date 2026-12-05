@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import DoubleLogo from "../../components/brand/DoubleLogo";
 
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null };
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string };
@@ -128,7 +129,7 @@ export default function ChatsPage() {
   const filtered = profiles.filter(p => (p.display_name + " " + p.username).toLowerCase().includes(search.toLowerCase()));
 
   return <main className="tool-page">
-    <header className="tool-topbar"><a className="tool-brand" href="/tools">THE DOUBLE</a><nav><a href="/tools">Все разделы</a><a href="/account">Профиль</a></nav></header>
+    <header className="tool-topbar"><a className="tool-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/tools">Все разделы</a><a href="/account">Профиль</a></nav></header>
     <section className="tool-content chats-content">
       <div className="tool-eyebrow">THE DOUBLE / COMMUNITY</div><h1>Личные сообщения</h1>
       <p className="tool-intro">Общайтесь с участниками и делитесь изображениями. Вложения доступны только участникам диалога.</p>

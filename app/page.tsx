@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../lib/supabase";
+import DoubleLogo from "../components/brand/DoubleLogo";
 
 export default function Home() {
   const router = useRouter();
@@ -15,7 +16,7 @@ export default function Home() {
   return (
     <main className="landing-page">
       <header className="landing-nav">
-        <a className="landing-brand" href="/">THE DOUBLE</a>
+        <a className="landing-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{height:38,color:"var(--chrome)"}}/></a>
         <nav><a href="/decrypt">Дешифратор</a><a href="/account?next=tools">Войти</a></nav>
       </header>
       <section className="landing-hero">

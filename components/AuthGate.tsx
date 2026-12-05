@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "../lib/supabase";
+import DoubleLogo from "./brand/DoubleLogo";
 
 const PUBLIC_PATHS = ["/", "/decrypt", "/account"];
 
@@ -31,7 +32,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   }, [pathname, router]);
 
   if (!PUBLIC_PATHS.includes(pathname) && !ready) {
-    return <main className="access-loading"><span>THE DOUBLE</span><p>Проверяем доступ…</p></main>;
+    return <main className="access-loading"><DoubleLogo compact style={{color:"var(--chrome)",width:42,height:42,margin:"0 auto"}}/><p>Проверяем доступ…</p></main>;
   }
   return <>{children}</>;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import DoubleLogo from "../../components/brand/DoubleLogo";
 
 const sets = {
   upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
@@ -47,7 +48,7 @@ export default function PasswordPage() {
   }
 
   return <main className="tool-page">
-    <header className="tool-topbar"><a className="tool-brand" href="/">THE DOUBLE</a><nav><a href="/">← Шифратор</a><a href="/keys">Генератор ключей</a></nav></header>
+    <header className="tool-topbar"><a className="tool-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/">← Шифратор</a><a href="/keys">Генератор ключей</a></nav></header>
     <section className="tool-content">
       <div className="tool-eyebrow">ИНСТРУМЕНТЫ / ДОСТУП</div>
       <h1>Генератор паролей</h1>
