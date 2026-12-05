@@ -14,7 +14,6 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 8. `202612050009_community_fixes_reactions.sql` (if not already applied)
 9. `202612060001_views_board_library_files.sql`
 10. `202612060002_online_chess_groups.sql`
-10. `202612060002_online_chess_groups.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
