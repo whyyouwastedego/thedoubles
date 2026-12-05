@@ -167,7 +167,7 @@ begin
   select is_group, created_by into is_group_chat, chat_owner
   from public.conversations where id = p_conversation_id;
   if not found or not coalesce(is_group_chat, false) then raise exception 'Group chat not found'; end if;
-  if chat_owner <> auth.uid() then raise exception 'Only the group owner can delete this chat'; end if;
+  if chat_owner is distinct from auth.uid() then raise exception 'Only the group owner can delete this chat'; end if;
   delete from public.messages where conversation_id = p_conversation_id;
   delete from public.conversation_members where conversation_id = p_conversation_id;
   delete from public.conversations where id = p_conversation_id;
