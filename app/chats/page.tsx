@@ -200,7 +200,7 @@ export default function ChatsPage() {
               ))}
             </div>
             <button type="button" className="tool-primary" disabled={busy || selectedMembers.length < 2} onClick={createGroup}>Создать группу</button>
-          </div>
+          </div>}
           <input className="chat-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Найти участника…"/>
           <div className="chat-people">{filtered.map(p => <button className="chat-person" key={p.user_id} onClick={() => openChat(p.user_id)} disabled={busy}>
             <span className="chat-avatar">{p.avatar_url ? <img src={p.avatar_url} alt=""/> : p.display_name.slice(0,1).toUpperCase()}</span>
