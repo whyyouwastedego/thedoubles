@@ -1969,3 +1969,72 @@ html, body { margin: 0; min-height: 100%; }
 .chess-player-avatar{display:grid;place-items:center;overflow:hidden}
 .chess-player-avatar .chess-piece{width:24px;height:27px}
 .chess-player-avatar .white-piece,.chess-player-avatar .black-piece{filter:drop-shadow(0 1px 1px #0004)}
+
+
+/* Games hub — dedicated responsive layout */
+.games-hub-page{background:radial-gradient(ellipse at 78% 2%,#c8a96e0d 0,transparent 34%),var(--bg-page)}
+.games-content{width:min(1160px,100%);max-width:1160px;padding:clamp(38px,5vw,68px) clamp(14px,2.6vw,30px) 64px}
+.games-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:28px;margin-bottom:54px}
+.games-hero-copy{min-width:0;max-width:760px}
+.games-hero h1{margin:0 0 15px;font-size:clamp(38px,5.4vw,62px);font-weight:560;line-height:1.02;letter-spacing:-2.2px}
+.games-hero .tool-intro{max-width:610px;margin:0;color:var(--ink-secondary);font-size:15px;line-height:1.7}
+.games-hero-aside{display:grid;gap:7px;min-width:190px;padding:4px 0 5px 20px;border-left:1px solid var(--line-strong);color:var(--ink-muted);font-family:var(--font-mono)}
+.games-hero-aside>span,.games-hero-aside>small{font-size:9px;letter-spacing:1.4px}
+.games-hero-aside strong{font-size:28px;font-weight:500;letter-spacing:-1px;color:var(--ink-primary)}
+.games-hero-aside i{font-style:normal;color:var(--ink-dim)}
+.games-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:17px}
+.games-section-heading>div>span{display:block;margin-bottom:5px;color:var(--brass);font:10px/1.4 var(--font-mono);letter-spacing:1.3px}
+.games-section-heading h2{font-size:20px;line-height:1.3;font-weight:550;letter-spacing:-.35px}
+.games-section-heading>small{color:var(--ink-muted);font-size:11px}
+.games-featured-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(250px,.8fr);gap:16px;align-items:stretch}
+.games-feature-card,.games-coming-card{position:relative;min-width:0;min-height:318px;overflow:hidden;border:1px solid var(--line-strong);border-radius:16px;background:var(--bg-pane)}
+.games-feature-card{display:flex;flex-direction:column;padding:22px 24px;color:var(--ink-primary);text-decoration:none;isolation:isolate;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.games-chess-card{background:linear-gradient(118deg,#1b211f 0%,#171c1a 56%,#20221c 100%)}
+.games-feature-card:hover{transform:translateY(-3px);border-color:#8d7955;box-shadow:0 18px 42px #0003}
+.games-card-topline{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;color:#b6a27c;font:10px/1.4 var(--font-mono);letter-spacing:1.25px}
+.games-card-topline i{font-style:normal;color:#746b57}
+.games-card-topline small{color:#727b74;font-size:10px}
+.games-feature-body{position:relative;z-index:1;display:flex;align-items:center;flex:1;min-height:250px}
+.games-feature-copy{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:13px;width:min(58%,390px);padding:28px 0 14px}
+.games-feature-copy strong{font-size:clamp(34px,4vw,48px);font-weight:560;line-height:1.05;letter-spacing:-1.5px}
+.games-feature-copy>span{max-width:370px;color:#b9c0bb;font-size:13px;line-height:1.75}
+.games-feature-copy em{display:inline-flex;align-items:center;gap:24px;margin-top:7px;padding:10px 13px;border:1px solid #74694f;border-radius:7px;color:#e1c995;font-size:12px;font-style:normal;transition:background .18s ease,color .18s ease}
+.games-feature-copy em b{font-size:16px;font-weight:400;line-height:1}
+.games-feature-card:hover .games-feature-copy em{background:#c8a96e;color:#171816}
+.games-feature-art{position:absolute;inset:0 0 0 43%;display:grid;place-items:center;overflow:hidden;pointer-events:none}
+.games-feature-board{position:absolute;width:min(78%,310px);aspect-ratio:1;right:4%;top:50%;transform:translateY(-48%) rotate(-10deg);border:1px solid #b6a27c36;border-radius:8px;background-color:#c8a96e0c;background-image:linear-gradient(45deg,#c8a96e16 25%,transparent 25%,transparent 75%,#c8a96e16 75%),linear-gradient(45deg,#c8a96e16 25%,transparent 25%,transparent 75%,#c8a96e16 75%);background-position:0 0,22px 22px;background-size:44px 44px;box-shadow:0 20px 60px #0005}
+.games-feature-piece{position:relative;z-index:1;margin:0 0 12px 34px;color:#e9dfc9;font-family:"DejaVu Sans","Noto Sans Symbols 2",serif;font-size:clamp(108px,15vw,176px);line-height:1;text-shadow:0 15px 30px #0009,0 1px 0 #fff5;transform:translateY(-2px)}
+.games-feature-art>small{position:absolute;right:12px;bottom:12px;color:#9b927f88;font:9px/1.4 var(--font-mono);letter-spacing:1.4px}
+.games-coming-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:24px;padding:24px;background:linear-gradient(145deg,#1a1d1c,#151817);border-style:dashed;border-color:#454a45}
+.games-coming-symbol{display:grid;place-items:center;width:48px;height:48px;border:1px solid #67604c;border-radius:13px;color:#c8a96e;font-size:25px;background:#c8a96e0b}
+.games-coming-copy{display:grid;gap:10px;max-width:300px}
+.games-coming-copy>small{color:#b39a6b;font:10px/1.4 var(--font-mono);letter-spacing:1.4px}
+.games-coming-copy strong{font-size:25px;line-height:1.15;font-weight:540;letter-spacing:-.6px}
+.games-coming-copy>span{color:var(--ink-muted);font-size:12px;line-height:1.7}
+.games-coming-status{padding:6px 9px;border:1px solid var(--line-strong);border-radius:5px;color:#939b94;font:9px/1.3 var(--font-mono);letter-spacing:.5px}
+@media(max-width:860px){
+ .games-featured-grid{grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr)}
+ .games-feature-card,.games-coming-card{min-height:300px}
+ .games-feature-copy{width:65%}
+ .games-feature-art{left:48%;opacity:.85}
+}
+@media(max-width:680px){
+ .games-content{padding:38px 12px 44px}
+ .games-hero{margin-bottom:38px}
+ .games-hero-aside{display:none}
+ .games-hero h1{font-size:clamp(36px,10vw,50px);letter-spacing:-1.6px}
+ .games-hero .tool-intro{font-size:13px}
+ .games-section-heading{align-items:flex-end}
+ .games-featured-grid{grid-template-columns:1fr}
+ .games-feature-card{min-height:310px;padding:19px}
+ .games-feature-copy{width:min(72%,390px);padding:24px 0 10px}
+ .games-feature-art{left:43%;opacity:.7}
+ .games-feature-piece{font-size:clamp(105px,28vw,150px)}
+ .games-coming-card{min-height:220px;padding:20px}
+}
+@media(max-width:420px){
+ .games-feature-copy{width:82%}
+ .games-feature-art{left:52%;opacity:.42}
+ .games-feature-copy>span{max-width:280px}
+ .games-section-heading>small{font-size:10px}
+}
