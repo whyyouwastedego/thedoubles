@@ -197,6 +197,17 @@ export default function BoardPage() {
     finally { setImageBusy(false); }
   }
 
+  async function saveEditedText() {
+    if (!editingId) return;
+    const id = editingId;
+    const next = itemsRef.current.map(item => item.id === id ? { ...item, text: editingText } : item);
+    itemsRef.current = next;
+    setItems(next);
+    setEditingId(null);
+    setEditingText("");
+    await persist(next);
+  }
+
   function editText(item:Item) {
     const value=window.prompt("Текст элемента",item.text||"");
     if(value===null)return;
