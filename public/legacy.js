@@ -16,12 +16,95 @@
     '0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.'
   };
   const MORSE_REV_EN = {};
+  const MORSE_REV_RU = {};
   'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('').forEach(c => { MORSE_REV_EN[MORSE_MAP[c]] = c; });
+  RU_UP.split('').forEach(c => { MORSE_REV_RU[MORSE_MAP[c]] = c; });
+  MORSE_MAP['Ё'] = '..--..-';
+  MORSE_REV_RU[MORSE_MAP['Ё']] = 'Ё';
 
   function mod(n, m) { return ((n % m) + m) % m; }
 
   function utf8ToBytes(str) { return new TextEncoder().encode(str); }
   function bytesToUtf8(bytes) { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+
+
+  function bytesToBase64Url(bytes) {
+    let binary = '';
+    bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function base64UrlToBytes(value) {
+    if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Повреждённый формат AES');
+    const base64 = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4);
+    const binary = atob(base64);
+    return Uint8Array.from(binary, ch => ch.charCodeAt(0));
+  }
+
+  async function deriveAesKey(password, salt) {
+    if (!password || password.length < 12) throw new Error('Для AES задайте пароль не короче 12 символов или сгенерируйте ключ');
+    if (!crypto.subtle) throw new Error('Web Crypto API недоступен. Откройте сайт через HTTPS');
+    const material = await crypto.subtle.importKey('raw', utf8ToBytes(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
+      material,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+
+  async function aesGcmEncrypt(plainText, password) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveAesKey(password, salt);
+    const encrypted = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: utf8ToBytes('TheDouble|AES-256-GCM|v1'), tagLength: 128 },
+      key,
+      utf8ToBytes(plainText)
+    );
+    return ['TD1', bytesToBase64Url(salt), bytesToBase64Url(iv), bytesToBase64Url(new Uint8Array(encrypted))].join('.');
+  }
+
+  async function aesGcmDecrypt(payload, password) {
+    const parts = payload.trim().split('.');
+    if (parts.length !== 4 || parts[0] !== 'TD1') throw new Error('Неверный формат AES. Ожидается строка TD1');
+    const salt = base64UrlToBytes(parts[1]);
+    const iv = base64UrlToBytes(parts[2]);
+    const encrypted = base64UrlToBytes(parts[3]);
+    if (salt.length !== 16 || iv.length !== 12 || encrypted.length < 16) throw new Error('Повреждённые параметры AES');
+    const key = await deriveAesKey(password, salt);
+    try {
+      const plain = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv, additionalData: utf8ToBytes('TheDouble|AES-256-GCM|v1'), tagLength: 128 },
+        key,
+        encrypted
+      );
+      return bytesToUtf8(new Uint8Array(plain));
+    } catch {
+      throw new Error('Не удалось расшифровать: неверный пароль или данные повреждены');
+    }
+  }
+
+  function generateAesPassword() {
+    return bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  }
+
+  async function copyText(value) {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value);
+      return;
+    }
+    const field = document.createElement('textarea');
+    field.value = value;
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand('copy');
+    field.remove();
+    if (!copied) throw new Error('Буфер обмена недоступен');
+  }
 
   function caesarShift(text, shift) {
     let out = '';
@@ -29,8 +112,8 @@
       let i;
       if ((i = EN_UP.indexOf(ch)) !== -1) out += EN_UP[mod(i + shift, 26)];
       else if ((i = EN_LO.indexOf(ch)) !== -1) out += EN_LO[mod(i + shift, 26)];
-      else if ((i = RU_UP.indexOf(ch)) !== -1) out += RU_UP[mod(i + shift, 33)];
-      else if ((i = RU_LO.indexOf(ch)) !== -1) out += RU_LO[mod(i + shift, 33)];
+      else if ((i = RU_UP.indexOf(ch)) !== -1) out += RU_UP[mod(i + shift, RU_UP.length)];
+      else if ((i = RU_LO.indexOf(ch)) !== -1) out += RU_LO[mod(i + shift, RU_LO.length)];
       else out += ch;
     }
     return out;
@@ -98,8 +181,8 @@
           let i;
           if ((i = EN_UP.indexOf(ch)) !== -1) out += EN_UP[25 - i];
           else if ((i = EN_LO.indexOf(ch)) !== -1) out += EN_LO[25 - i];
-          else if ((i = RU_UP.indexOf(ch)) !== -1) out += RU_UP[32 - i];
-          else if ((i = RU_LO.indexOf(ch)) !== -1) out += RU_LO[32 - i];
+          else if ((i = RU_UP.indexOf(ch)) !== -1) out += RU_UP[RU_UP.length - 1 - i];
+          else if ((i = RU_LO.indexOf(ch)) !== -1) out += RU_LO[RU_LO.length - 1 - i];
           else out += ch;
         }
         return out;
@@ -197,8 +280,13 @@
     {
       id: 'morse', code: 'MORSE', name: 'Морзе', meta: 'КОД МОРЗЕ', icon: 'wave',
       opts: [],
-      encode: (t) => t.toUpperCase().split('').map(c => c === ' ' ? '/' : (MORSE_MAP[c] || c)).join(' '),
-      decode: (t) => t.trim().split(/\s*\/\s*/).map(w => w.trim().split(/\s+/).map(c => MORSE_REV_EN[c] || c).join('')).join(' ')
+      encode: (t) => t.toUpperCase().split('').map(c => {
+        if (c === ' ') return '/';
+        const code = MORSE_MAP[c];
+        if (!code) return c;
+        return RU_UP.includes(c) ? `~${code}` : code;
+      }).join(' '),
+      decode: (t) => t.trim().split(/\s*\/\s*/).map(w => w.trim().split(/\s+/).map(token => token.startsWith('~') ? (MORSE_REV_RU[token.slice(1)] || token) : (MORSE_REV_EN[token] || token)).join('')).join(' ')
     },
     {
       id: 'a1z26', code: 'A1Z26', name: 'A1Z26', meta: 'ЦИФРЫ', icon: 'circle',
@@ -219,7 +307,7 @@
       decode: (t, o) => railFenceDecode(t, o.rails)
     },
     {
-      id: 'xor', code: 'XOR', name: 'Вернам (XOR)', meta: 'КЛЮЧ', icon: 'arrow',
+      id: 'xor', code: 'XOR', name: 'XOR (повторяющийся ключ)', meta: 'УЧЕБНЫЙ', icon: 'arrow',
       opts: ['key'],
       encode: (t, o) => {
         const k = utf8ToBytes(o.key || '');
@@ -239,13 +327,28 @@
       }
     },
     {
+      id: 'aes-gcm', code: 'AES-256-GCM', name: 'AES-256-GCM', meta: 'ЗАЩИЩЁННОЕ ШИФРОВАНИЕ', icon: 'hash',
+      opts: ['key'],
+      encode: (t, o) => aesGcmEncrypt(t, o.key),
+      decode: (t, o) => aesGcmDecrypt(t, o.key)
+    },
+    {
+      id: 'sha256', code: 'SHA-256', name: 'SHA-256', meta: 'ХЕШ · НЕОБРАТИМО', icon: 'hash',
+      opts: [],
+      encode: async (t) => {
+        const digest = await crypto.subtle.digest('SHA-256', utf8ToBytes(t));
+        return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+      },
+      decode: () => { throw new Error('SHA-256 — необратимое хеширование, расшифровка невозможна'); }
+    },
+    {
       id: 'rot47', code: 'ROT47', name: 'ROT47', meta: 'ASCII', icon: 'arrow',
       opts: [],
       encode: (t) => t.split('').map(c => {
         const code = c.charCodeAt(0);
         return (code >= 33 && code <= 126) ? String.fromCharCode(33 + ((code - 33 + 47) % 94)) : c;
       }).join(''),
-      decode: (t) => CIPHERS[11].encode(t)
+      decode: (t) => CIPHERS.find(c => c.id === 'rot47').encode(t)
     },
     {
       id: 'url', code: 'URL', name: 'URL Encode', meta: '%XX', icon: 'hash',
@@ -376,7 +479,8 @@
   }
 
   function customAlphaShift(text, alpha, shift) {
-    if (!alpha || alpha.length < 2) throw new Error('Задайте алфавит (минимум 2 символа)');
+    if (!alpha || Array.from(alpha).length < 2) throw new Error('Задайте алфавит (минимум 2 символа)');
+    if (new Set(Array.from(alpha)).size !== Array.from(alpha).length) throw new Error('В произвольном алфавите не должно быть повторяющихся символов');
     let out = '';
     for (const ch of text) {
       const i = alpha.indexOf(ch);
@@ -423,6 +527,9 @@
     cipherSelect.appendChild(opt);
   });
 
+  shiftSlider.max = String(RU_UP.length - 1);
+  shiftVal.textContent = shiftSlider.value;
+
   function showToast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
@@ -430,17 +537,42 @@
     toastEl._t = setTimeout(() => toastEl.classList.remove('show'), 1800);
   }
 
+  const aesKeyTools = document.createElement('div');
+  aesKeyTools.style.cssText = 'display:none;gap:6px;flex-wrap:wrap;';
+  aesKeyTools.innerHTML = '<button class="btn-ghost" id="generateAesKey" type="button">Сгенерировать ключ</button><button class="btn-ghost" id="toggleAesKey" type="button">Показать</button>';
+  keyGroup.appendChild(aesKeyTools);
+  aesKeyTools.querySelector('#generateAesKey').addEventListener('click', () => {
+    try {
+      keyInput.value = generateAesPassword();
+      showToast('Создан случайный ключ 256 бит');
+    } catch {
+      showToast('Генерация ключа недоступна');
+    }
+  });
+  aesKeyTools.querySelector('#toggleAesKey').addEventListener('click', event => {
+    keyInput.type = keyInput.type === 'password' ? 'text' : 'password';
+    event.currentTarget.textContent = keyInput.type === 'password' ? 'Показать' : 'Скрыть';
+  });
+
   function updateOptionsVisibility() {
     const c = CIPHERS.find(x => x.id === currentCipherId);
     shiftGroup.style.display = c.opts.includes('shift') ? 'flex' : 'none';
     keyGroup.style.display = c.opts.includes('key') ? 'flex' : 'none';
     railsGroup.style.display = c.opts.includes('rails') ? 'flex' : 'none';
     customAlphaGroup.style.display = c.opts.includes('customAlpha') ? 'flex' : 'none';
+    aesKeyTools.style.display = c.id === 'aes-gcm' ? 'flex' : 'none';
+    keyInput.type = c.id === 'aes-gcm' ? 'password' : 'text';
+    keyInput.autocomplete = c.id === 'aes-gcm' ? 'new-password' : 'off';
+    keyInput.placeholder = c.id === 'aes-gcm' ? 'Пароль или сгенерированный ключ (12+ символов)' : 'Введите ключ…';
+    keyLabel.textContent = c.id === 'aes-gcm' ? 'Пароль / ключ AES-256' : 'Ключ';
+    if (c.id === 'aes-gcm' && keyInput.value === 'DOUBLE') keyInput.value = '';
     if (c.id === 'hill' && !/^[\d,\s;]+$/.test(keyInput.value)) keyInput.value = '3,3,2,5';
-    else if (c.id !== 'hill' && keyInput.value === '3,3,2,5') keyInput.value = 'DOUBLE';
+    else if (c.id !== 'hill' && c.id !== 'aes-gcm' && keyInput.value === '3,3,2,5') keyInput.value = 'DOUBLE';
   }
 
-  function runCipher() {
+  let cipherRunVersion = 0;
+  async function runCipher() {
+    const runVersion = ++cipherRunVersion;
     const c = CIPHERS.find(x => x.id === currentCipherId);
     const text = inputText.value;
     inputCount.textContent = `${text.length} симв.`;
@@ -452,12 +584,15 @@
         rails: parseInt(railsSlider.value, 10),
         customAlpha: customAlphaInput.value
       };
-      const res = currentMode === 'encode' ? c.encode(text, opts) : c.decode(text, opts);
+      if (c.id === 'aes-gcm' && !opts.key.trim()) throw new Error('Введите пароль или сгенерируйте ключ AES-256');
+      const res = await (currentMode === 'encode' ? c.encode(text, opts) : c.decode(text, opts));
+      if (runVersion !== cipherRunVersion) return;
       outputText.value = res;
       outputCount.textContent = `${res.length} симв.`;
       const detail = c.opts.includes('shift') ? `Сдвиг ${opts.shift}` : c.opts.includes('rails') ? `${opts.rails} рельса` : c.opts.includes('key') ? `Ключ` : c.meta;
       statusAlgo.textContent = `${c.code} · ${detail}`;
     } catch (e) {
+      if (runVersion !== cipherRunVersion) return;
       errorBanner.textContent = e.message || 'Ошибка обработки';
       errorBanner.classList.add('visible');
     }
@@ -480,8 +615,16 @@
 
   document.getElementById('modeEncode').addEventListener('click', () => setMode('encode'));
   document.getElementById('modeDecode').addEventListener('click', () => setMode('decode'));
-  inputText.addEventListener('input', runCipher);
-  keyInput.addEventListener('input', runCipher);
+  inputText.addEventListener('input', () => {
+    if (currentCipherId === 'aes-gcm') {
+      inputCount.textContent = `${inputText.value.length} симв.`;
+      return;
+    }
+    runCipher();
+  });
+  keyInput.addEventListener('input', () => {
+    if (currentCipherId !== 'aes-gcm') runCipher();
+  });
   customAlphaInput.addEventListener('input', runCipher);
   shiftSlider.addEventListener('input', () => { shiftVal.textContent = shiftSlider.value; runCipher(); });
   railsSlider.addEventListener('input', () => { railsVal.textContent = railsSlider.value; runCipher(); });
@@ -503,7 +646,7 @@
 
   document.getElementById('copyBtn').addEventListener('click', () => {
     if (!outputText.value) return;
-    navigator.clipboard.writeText(outputText.value).then(() => showToast('Результат скопирован'));
+    copyText(outputText.value).then(() => showToast('Результат скопирован')).catch(() => showToast('Не удалось скопировать результат'));
   });
 
   
@@ -573,7 +716,10 @@
     }
     const hyps = [];
 
-    
+    if (raw.startsWith('TD1.')) {
+      hyps.push({ id: 'aes-gcm', name: 'AES-256-GCM', conf: 'high', confLabel: 'Формат распознан', preview: 'Зашифрованные данные. Для расшифровки нужен пароль или ключ.' });
+    }
+
     if (/^[A-Za-z0-9+/=]+$/.test(raw) && raw.length % 4 === 0 && raw.length >= 8) {
       try {
         const dec = CIPHERS.find(c => c.id === 'base64').decode(raw);
