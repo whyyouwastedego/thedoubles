@@ -65,6 +65,15 @@ export default function AccountPage() {
     setSaving(false);
   }
 
+  async function signOut() {
+    if (!supabase) return;
+    setSaving(true);
+    const { error } = await supabase.auth.signOut();
+    if (error) setNotice("Не удалось выйти: " + error.message);
+    else { setUserId(""); setPassword(""); setProfile({ username: "", display_name: "", avatar_url: null }); setNotice("Вы вышли из аккаунта."); router.replace("/account"); }
+    setSaving(false);
+  }
+
   async function saveProfile(event: React.FormEvent) {
     event.preventDefault();
     if (!supabase || !userId) return;
@@ -107,6 +116,7 @@ export default function AccountPage() {
           <label className="tool-field"><span>Отображаемое имя</span><input required maxLength={48} value={profile.display_name} onChange={e => setProfile(p => ({...p, display_name:e.target.value}))}/></label>
           <label className="tool-field"><span>Аватар (JPG, PNG, WebP · до 3 МБ)</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => uploadAvatar(e.target.files?.[0])}/></label>
           <button className="tool-primary tool-wide" disabled={saving}>{saving ? "Сохраняем…" : "Сохранить профиль"}</button>
+          <button type="button" className="tool-secondary tool-wide profile-signout" disabled={saving} onClick={signOut}>Выйти из аккаунта</button>
         </form>
       </div> : <form className="tool-panel" onSubmit={submit}>
         <div className="tool-tabs"><button type="button" className={mode === "signin" ? "selected" : ""} onClick={() => {setMode("signin");setNotice("");}}>Вход</button><button type="button" className={mode === "signup" ? "selected" : ""} onClick={() => {setMode("signup");setNotice("");}}>Регистрация</button></div>

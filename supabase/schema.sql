@@ -422,3 +422,32 @@ with check (public.is_board_member(board_id));
 drop policy if exists "Members can delete shared board items" on public.board_items;
 create policy "Members can delete shared board items" on public.board_items
 for delete to authenticated using (public.is_board_member(board_id));
+
+
+-- Private image attachments for personal and collaborative boards.
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('board-images','board-images',false,8388608,array['image/jpeg','image/png','image/webp','image/gif'])
+on conflict (id) do update set public=false,file_size_limit=8388608,
+allowed_mime_types=array['image/jpeg','image/png','image/webp','image/gif'];
+
+drop policy if exists "Board members can view board images" on storage.objects;
+create policy "Board members can view board images" on storage.objects
+for select to authenticated using (
+ bucket_id='board-images' and public.is_board_member((storage.foldername(name))[1])
+);
+
+drop policy if exists "Board members can upload board images" on storage.objects;
+create policy "Board members can upload board images" on storage.objects
+for insert to authenticated with check (
+ bucket_id='board-images'
+ and (storage.foldername(name))[2]=(select auth.uid())::text
+ and public.is_board_member((storage.foldername(name))[1])
+);
+
+drop policy if exists "Board members can delete their board images" on storage.objects;
+create policy "Board members can delete their board images" on storage.objects
+for delete to authenticated using (
+ bucket_id='board-images'
+ and (storage.foldername(name))[2]=(select auth.uid())::text
+ and public.is_board_member((storage.foldername(name))[1])
+);
