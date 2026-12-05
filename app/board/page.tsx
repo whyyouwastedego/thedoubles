@@ -168,6 +168,20 @@ export default function BoardPage() {
   },[mode,boardId,refresh,draft,editingId]);
 
   useEffect(()=>{
+    if(mode!=="online"||!boardId||!supabase)return;
+    const channel=supabase.channel("miro-sync-"+boardId)
+      .on("postgres_changes",{event:"*",schema:"public",table:"board_items",filter:"board_id=eq."+boardId},()=>{
+        if(!dragRef.current&&!resizeRef.current&&!draft&&!editingId)void refresh();
+      })
+      .on("postgres_changes",{event:"*",schema:"public",table:"board_chat_messages",filter:"board_id=eq."+boardId},async()=>{
+        const {data}=await supabase!.from("board_chat_messages").select("id,user_id,content,created_at")
+          .eq("board_id",boardId).order("created_at",{ascending:true}).limit(100);
+        setMessages((data||[]) as BoardMessage[]);
+      }).subscribe();
+    return()=>{void supabase!.removeChannel(channel);};
+  },[mode,boardId,refresh,draft,editingId]);
+
+  useEffect(()=>{
     let active=true;
     const load=async()=>{
       if(mode!=="online"||!supabase||!boardId){setMembers([]);setProfiles({});return;}
