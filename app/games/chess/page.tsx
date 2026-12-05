@@ -110,8 +110,10 @@ export default function ChessPage() {
   // Stockfish is loaded only for computer games; online players do not download the engine.
   useEffect(() => {
     if (mode !== "computer" || worker.current) return;
+    let engineWorker: Worker | null = null;
     try {
       const engine = new Worker("/stockfish/stockfish-19-lite-single.js");
+      engineWorker = engine;
       worker.current = engine;
       engine.onmessage = (event: MessageEvent<string>) => {
         const line = String(event.data || "");
@@ -140,8 +142,8 @@ export default function ChessPage() {
       setEngineError("Браузер не смог запустить Stockfish.");
     }
     return () => {
-      engine.terminate();
-      if (worker.current === engine) worker.current = null;
+      engineWorker?.terminate();
+      if (worker.current === engineWorker) worker.current = null;
       engineBusy.current = false;
       setEngineReady(false);
       setEngineThinking(false);
