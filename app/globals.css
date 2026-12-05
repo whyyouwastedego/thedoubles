@@ -1764,3 +1764,142 @@ html, body { margin: 0; min-height: 100%; }
 .chess-history>div span{margin-left:auto}
 .chess-footnote{margin-top:auto}
 @media(max-width:600px){.game-card{grid-template-columns:64px minmax(0,1fr) auto;padding:12px;gap:12px}.game-card-art{min-height:64px;font-size:20px}.chess-heading{align-items:flex-start}.chess-square{font-size:clamp(22px,9vw,42px)}.chess-rank,.chess-file{font-size:8px}}
+
+
+/* Online chess, Stockfish controls and modern match layout */
+.chess-mode-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 14px}
+.chess-mode-tabs button{border:1px solid var(--line-strong);background:var(--bg-pane);color:var(--ink-primary);padding:10px 16px;border-radius:8px;cursor:pointer}
+.chess-mode-tabs button.active{background:var(--brass);border-color:var(--brass);color:#171717;font-weight:700}
+.chess-engine-settings,.chess-online-tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;margin-bottom:16px;border:1px solid var(--line-hair);border-radius:10px;background:var(--bg-pane)}
+.chess-engine-settings label{display:flex;align-items:center;gap:12px;font-weight:600}
+.chess-engine-settings select,.chess-online-tools input{min-height:38px;padding:7px 12px;border:1px solid var(--line-strong);border-radius:7px;background:var(--bg-field);color:var(--ink-primary)}
+.chess-engine-state,.chess-online-tools>p{color:var(--ink-secondary);font-size:12px}
+.chess-online-tools form{display:flex;gap:8px;flex-wrap:wrap}
+.chess-invite-box{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:1;min-width:220px;padding:8px 12px;border:1px solid var(--line-strong);border-radius:8px;background:var(--bg-field)}
+.chess-invite-box span{display:grid;gap:2px}
+.chess-invite-box small{color:var(--ink-muted)}
+.chess-invite-box strong{font-family:var(--font-mono);font-size:18px;letter-spacing:3px}
+.chess-board-wrap{min-width:0}
+.chess-player-strip{display:flex;align-items:center;gap:10px;min-height:54px;padding:7px 12px;background:var(--bg-pane);border:1px solid var(--line-hair)}
+.chess-player-strip>span:last-child{display:grid;gap:0}
+.chess-player-strip small{color:var(--ink-muted)}
+.chess-player-avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:20px}
+.dark-avatar{background:#292d30;color:#fff}
+.light-avatar{background:#e9e9e6;color:#1b1d20}
+.chess-board{border-width:0;box-shadow:0 12px 34px #0003}
+.chess-player-caption{color:var(--ink-muted);font-size:11px}
+.chess-thinking{padding:10px;background:#c8a96e18;border:1px solid #c8a96e55;border-radius:7px}
+.chess-panel{border:1px solid var(--line-hair);border-radius:10px}
+.chess-history{max-height:320px;overflow:auto}
+.chess-history>div{display:grid;grid-template-columns:28px 1fr 1fr;gap:8px}
+.chess-history>div span{margin:0}
+@media(max-width:760px){
+ .chess-engine-settings{align-items:flex-start;flex-direction:column}
+ .chess-online-tools{align-items:stretch}
+ .chess-invite-box{width:100%}
+ .chess-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+ .chess-panel{order:2}
+}
+
+/* Miro-inspired infinite collaboration workspace */
+.miro-app{height:100vh;min-height:620px;width:100%;display:flex;flex-direction:column;overflow:hidden;background:#f5f6f8;color:#20252b;font-family:var(--font-sans)}
+.miro-topbar{height:66px;flex:0 0 66px;display:flex;align-items:center;gap:18px;padding:0 18px;background:#fff;border-bottom:1px solid #e1e5e9;z-index:5}
+.miro-brand{display:flex;align-items:center;text-decoration:none;padding-right:16px;border-right:1px solid #e5e8eb}
+.miro-doc-title{display:flex;flex-direction:column;gap:1px;min-width:180px}
+.miro-doc-kicker{font-size:9px;letter-spacing:1.35px;color:#929ba5}
+.miro-doc-title strong{font-size:15px;color:#20252b}
+.miro-top-actions{margin-left:auto;display:flex;align-items:center;gap:14px}
+.miro-mode-switch{display:flex;padding:3px;border-radius:8px;background:#f0f2f4;gap:2px}
+.miro-mode-switch button{border:0;border-radius:6px;padding:7px 12px;background:transparent;color:#58636f;cursor:pointer;font-size:12px}
+.miro-mode-switch button.active{background:#fff;color:#20252b;box-shadow:0 1px 4px #17202b18}
+.miro-share-button{border:0;border-radius:7px;background:#2879e5;color:#fff;padding:9px 15px;font-size:12px;font-weight:650;cursor:pointer}
+.miro-avatars{display:flex;align-items:center;padding-left:8px}
+.miro-avatar{width:29px;height:29px;margin-left:-7px;overflow:hidden;display:grid;place-items:center;border:2px solid white;border-radius:50%;background:#dce9fb;color:#315b95;font-size:10px;font-weight:700}
+.miro-avatar img{width:100%;height:100%;object-fit:cover}
+.miro-avatar-more{background:#e9edf1;color:#42505d}
+.miro-board-picker{min-height:48px;display:flex;align-items:center;gap:8px;padding:6px 16px;background:#fff;border-bottom:1px solid #e3e7eb}
+.miro-board-picker input,.miro-board-picker select{height:34px;max-width:220px;min-width:130px;border:1px solid #dbe0e5;border-radius:6px;padding:0 10px;background:white;color:#303942;font-size:12px}
+.miro-board-picker button{height:34px;border:1px solid #d5dce3;border-radius:6px;background:#fff;padding:0 12px;color:#344150;font-size:12px;cursor:pointer}
+.miro-board-picker button:hover{background:#f4f7f9}
+.miro-member-label{margin-left:auto;color:#7a8490;font-size:11px}
+.miro-workspace{display:flex;flex:1;min-height:0;position:relative}
+.miro-left-rail{width:78px;flex:0 0 78px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 7px;background:#fff;border-right:1px solid #e0e5e9;z-index:3}
+.miro-tool-stack,.miro-rail-bottom{display:flex;flex-direction:column;align-items:center;gap:5px;width:100%}
+.miro-rail-bottom{margin-top:auto;padding-top:10px;border-top:1px solid #edf0f2}
+.miro-tool{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:62px;min-height:50px;border:0;border-radius:8px;background:transparent;color:#596572;cursor:pointer}
+.miro-tool>span{font-size:21px;line-height:23px;font-weight:600}
+.miro-tool small{font-size:9px;line-height:12px;white-space:nowrap}
+.miro-tool:hover{background:#f1f5fa;color:#1e5fac}
+.miro-tool.active{background:#e8f1ff;color:#1767ca;box-shadow:inset 0 0 0 1px #d4e5fd}
+.miro-upload-tool input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.miro-canvas-column{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0}
+.miro-canvas-toolbar{height:47px;flex:0 0 47px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px;background:#fff;border-bottom:1px solid #e3e7eb}
+.miro-toolbar-group{display:flex;align-items:center;gap:5px}
+.miro-toolbar-group button{height:30px;min-width:31px;border:0;border-radius:6px;background:transparent;color:#52606d;cursor:pointer;padding:0 8px;font-size:13px}
+.miro-toolbar-group button:hover,.miro-toolbar-group button.active{background:#edf3fa;color:#1f6aca}
+.miro-toolbar-group button:disabled{opacity:.35;cursor:not-allowed}
+.miro-toolbar-divider{height:21px;width:1px;background:#e3e7eb;margin:0 4px}
+.miro-zoom-controls>span{min-width:42px;text-align:center;font-size:11px;color:#5d6874}
+.miro-toolbar-status{overflow:hidden;max-width:38%;text-overflow:ellipsis;white-space:nowrap;color:#9aa3ad;font-size:10px}
+.miro-canvas-stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#f5f6f8}
+.miro-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:default;user-select:none}
+.miro-canvas.is-hand{cursor:grab}
+.miro-object-selected{cursor:move}
+.miro-inline-editor{display:block;width:100%;height:100%;padding:0;border:0;outline:0;resize:none;background:transparent;color:#272b30;font:600 19px/1.4 var(--font-sans)}
+.miro-text-editor{font-size:23px;font-weight:500}
+.miro-note-content{width:100%;height:100%;overflow:hidden;white-space:pre-wrap;word-break:break-word;color:#2c3034;font-size:18px;line-height:1.4;font-weight:600}
+.miro-text-content{width:100%;height:100%;overflow:hidden;white-space:pre-wrap;word-break:break-word;color:#29313a;font-size:25px;line-height:1.35}
+.miro-frame-editor{width:100%;height:100%;border:0;outline:0;background:transparent;font-size:17px;font-weight:700;color:#39434d}
+.miro-frame-title{font-size:16px;font-weight:700;line-height:24px;color:#46515c}
+.miro-canvas-tip{position:absolute;left:14px;bottom:12px;padding:6px 10px;border:1px solid #e0e5e9;border-radius:7px;background:#ffffffdc;color:#7b8792;font-size:10px;pointer-events:none}
+.miro-hint-banner{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:9px 13px;border:1px solid #d5e3f7;border-radius:8px;background:#fff;color:#3d5c82;box-shadow:0 3px 16px #15223816;font-size:12px}
+.miro-hint-banner button{border:0;background:transparent;color:#1d6bc3;cursor:pointer}
+.miro-loading,.miro-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#667380;text-align:center}
+.miro-empty>span{font-size:42px;color:#aab8c5}
+.miro-empty strong{font-size:17px;color:#3f4c59}
+.miro-empty p{font-size:12px;color:#83909c}
+.miro-right-panel{width:270px;flex:0 0 270px;display:flex;flex-direction:column;overflow:auto;background:#fff;border-left:1px solid #e1e5e9}
+.miro-inspector,.miro-chat-panel{padding:14px;border-bottom:1px solid #e7ebef}
+.miro-panel-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.miro-panel-heading strong{font-size:13px;color:#34404c}
+.miro-panel-heading button{border:0;background:transparent;color:#7d8791;font-size:19px;cursor:pointer}
+.miro-inspector-type{display:block;margin-bottom:14px;color:#929ca6;font-size:9px;font-weight:700;letter-spacing:1px}
+.miro-inspector label{display:block;margin:10px 0 8px;color:#687481;font-size:11px}
+.miro-color-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:16px}
+.miro-color-grid button{width:32px;height:32px;border:2px solid #e1e5e9;border-radius:8px;cursor:pointer}
+.miro-color-grid button.chosen{outline:2px solid #2578de;outline-offset:2px}
+.miro-panel-action{display:block;width:100%;margin:7px 0;padding:9px 10px;border:1px solid #e2e6ea;border-radius:6px;background:#fff;color:#4a5662;text-align:left;font-size:11px;cursor:pointer}
+.miro-panel-action:hover{background:#f5f8fb}
+.miro-panel-action.miro-danger{color:#b54747}
+.miro-inspector-help{display:block;margin-top:14px;color:#98a1aa;font-size:10px}
+.miro-inspector-empty{padding:30px 12px;text-align:center;color:#8b96a1;font-size:11px;line-height:1.5}
+.miro-inspector-empty>span{display:block;font-size:30px;margin-bottom:10px;color:#b4c0ca}
+.miro-inspector-empty small{display:block;margin-top:10px;color:#a2abb4}
+.miro-chat-panel{display:flex;flex:1;flex-direction:column;min-height:230px}
+.miro-chat-messages{display:flex;flex:1;flex-direction:column;gap:10px;overflow:auto;min-height:140px;max-height:380px}
+.miro-chat-message{padding:8px;border-radius:7px;background:#f5f7f9}
+.miro-chat-message small{color:#8b96a0;font-size:9px}
+.miro-chat-message p{margin-top:4px;color:#46515c;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.miro-chat-form{display:flex;gap:5px;margin-top:10px}
+.miro-chat-form input{width:100%;min-width:0;height:34px;border:1px solid #dce2e8;border-radius:6px;padding:0 9px;color:#34404c;font-size:11px}
+.miro-chat-form button{width:36px;border:0;border-radius:6px;background:#2879e5;color:#fff;cursor:pointer}
+.miro-statusbar{height:26px;flex:0 0 26px;display:flex;align-items:center;gap:20px;padding:0 12px;background:#fff;border-top:1px solid #e3e7eb;color:#909aa4;font-size:9px}
+.miro-statusbar span:first-child{font-weight:700;letter-spacing:1px}
+.miro-statusbar span:last-child{margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%}
+@media(max-width:1050px){.miro-right-panel{width:235px;flex-basis:235px}.miro-toolbar-status{display:none}}
+@media(max-width:760px){
+ .miro-app{height:100dvh;min-height:560px}
+ .miro-topbar{height:58px;flex-basis:58px;padding:0 9px;gap:9px}
+ .miro-doc-title{min-width:100px}.miro-doc-kicker{display:none}.miro-doc-title strong{font-size:12px}
+ .miro-top-actions{gap:6px}.miro-avatars{display:none}.miro-share-button{padding:8px 9px;font-size:10px}
+ .miro-board-picker{flex-wrap:wrap;max-height:90px;overflow:auto;padding:5px 8px}
+ .miro-board-picker input,.miro-board-picker select{max-width:145px;min-width:105px}
+ .miro-left-rail{width:56px;flex-basis:56px;padding:7px 3px}
+ .miro-tool{width:48px;min-height:43px}.miro-tool>span{font-size:18px}.miro-tool small{font-size:8px}
+ .miro-canvas-toolbar{height:40px;flex-basis:40px;padding:0 6px;gap:4px}
+ .miro-zoom-controls button:nth-last-child(1){display:none}
+ .miro-right-panel{position:absolute;right:0;top:0;bottom:0;width:min(270px,82vw);z-index:4;box-shadow:-8px 0 24px #1b253015}
+ .miro-statusbar{gap:8px}.miro-statusbar span:nth-child(3){display:none}
+ .miro-canvas-tip{font-size:8px;max-width:78%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:430px){.miro-mode-switch button{padding:7px 8px;font-size:10px}.miro-brand{padding-right:7px}.miro-doc-title{min-width:68px}.miro-board-picker input:first-child{display:none}}
