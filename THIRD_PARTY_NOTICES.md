@@ -11,6 +11,7 @@ The engine is copied unmodified during `npm install` into `public/stockfish/` so
 can load it as a Web Worker. The original package and source are available at:
 
 - https://github.com/nmrugg/stockfish.js
+- Full license text is included at [`LICENSES/Stockfish-GPL-3.0.txt`](LICENSES/Stockfish-GPL-3.0.txt).
 - https://www.gnu.org/licenses/gpl-3.0.html
 
 The lite single-threaded build is approximately 1.7 MB and does not require cross-origin
