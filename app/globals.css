@@ -1745,7 +1745,7 @@ html, body { margin: 0; min-height: 100%; }
 .game-card-art{display:grid;place-items:center;min-height:82px;background:var(--bg-field);font-size:28px;letter-spacing:2px}
 .game-card strong,.game-card small{display:block}.game-card small{margin-top:6px;color:var(--ink-secondary);line-height:1.4}
 .chess-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}
-.chess-content{max-width:1180px}
+.chess-content{width:min(1180px,100%);max-width:1180px}
 .chess-square{position:relative;overflow:hidden}
 .chess-square .chess-piece{filter:drop-shadow(0 1px 1px #0006);z-index:1}
 .chess-square .white-piece{color:#fff;text-shadow:0 1px 2px #222,0 0 3px #222}
