@@ -1685,3 +1685,22 @@ html, body { margin: 0; min-height: 100%; }
 .app-main .app-shell{padding:0;min-height:calc(100vh - 66px)}
 .app-main .feed-author>a{display:inline-flex;align-items:center;gap:4px;line-height:1.25;vertical-align:middle}
 .app-main .feed-author>a .verified-badge{align-self:center;top:0}
+
+
+/* Community refresh: compact create/share controls and message reactions */
+.feed-title-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.feed-title-row .tool-intro{margin-bottom:0}
+.feed-add-button{width:42px;height:42px;flex:0 0 42px;border:1px solid var(--line-strong);background:var(--bg-active);color:var(--ink-primary);font-size:25px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.feed-add-button:hover{background:var(--bg-raised);border-color:var(--chrome)}
+.library-add-row{display:flex;justify-content:flex-end;margin:0 0 16px}
+.post-share-menu{position:relative;display:inline-flex;align-items:center}
+.post-share-menu>summary{list-style:none;cursor:pointer;width:32px;height:32px;border:1px solid var(--line-hair);display:flex;align-items:center;justify-content:center;color:var(--ink-secondary);font-size:18px}
+.post-share-menu>summary::-webkit-details-marker{display:none}
+.post-share-menu[open]>div{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:210px;padding:10px;background:var(--bg-pane);border:1px solid var(--line-strong);display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.post-share-menu>div button,.post-share-menu>div select{width:100%;min-height:34px}
+.book-share-menu{margin-top:12px}
+.chat-message-reactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.chat-message-reactions button{border:1px solid var(--line-hair);background:rgba(0,0,0,.12);color:var(--ink-secondary);border-radius:999px;padding:2px 7px;min-height:25px;cursor:pointer;font-size:13px}
+.chat-message-reactions button.active{border-color:var(--brass);background:rgba(200,169,110,.14);color:var(--ink-primary)}
+.chat-message-reactions small{margin-left:4px;font-size:10px;color:var(--ink-muted)}
+@media(max-width:600px){.feed-title-row{align-items:flex-start}.feed-add-button{width:38px;height:38px;flex-basis:38px}.post-share-menu[open]>div{right:-8px;min-width:min(240px,calc(100vw - 48px))}}
