@@ -14,7 +14,7 @@ const LOCAL_KEY = "the-double-local-board-v1";
 export default function BoardPage() {
   const [mode,setMode] = useState<"offline"|"online">("offline");
   const [items,setItems] = useState<Item[]>([]);
-  const [tool,setTool] = useState<"select"|"draw"|"note"|"text"|"rect"|"ellipse"|"line"|"erase">("select");
+  const [tool,setTool] = useState<"select"|"hand"|"draw"|"note"|"text"|"rect"|"ellipse"|"line"|"erase">("select");
   const [color,setColor] = useState(COLORS[0]);
   const [loading,setLoading] = useState(true);
   const [notice,setNotice] = useState("Личная доска на этом устройстве");
@@ -24,6 +24,7 @@ export default function BoardPage() {
   const [editingText,setEditingText] = useState("");
   const [connectionStart,setConnectionStart] = useState<string|null>(null);
   const [zoom,setZoom] = useState(1);
+  const [viewOrigin,setViewOrigin] = useState({x:0,y:0});
   const [saving,setSaving] = useState(false);
   const [userId,setUserId] = useState<string|null>(null);
   const [boards,setBoards] = useState<Board[]>([]);
@@ -42,6 +43,7 @@ export default function BoardPage() {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<{id:string;startX:number;startY:number;originX:number;originY:number}|null>(null);
   const changedRef = useRef(false);
+  const panRef = useRef<{clientX:number;clientY:number;x:number;y:number}|null>(null);
 
   useEffect(() => { itemsRef.current = items; }, [items]);
 
@@ -127,6 +129,11 @@ export default function BoardPage() {
   }
 
   function pointerDown(event: React.PointerEvent<SVGSVGElement>) {
+    if(tool==="hand") {
+      panRef.current={clientX:event.clientX,clientY:event.clientY,x:viewOrigin.x,y:viewOrigin.y};
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     const p=point(event);
     const resizeTarget=(event.target as SVGElement).closest("[data-resize-id]") as SVGElement|null;
     const resizeId=resizeTarget?.getAttribute("data-resize-id");
@@ -167,6 +174,14 @@ export default function BoardPage() {
   }
 
   function pointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    if(panRef.current) {
+      const rect=event.currentTarget.getBoundingClientRect();
+      const view=event.currentTarget.viewBox.baseVal;
+      const deltaX=(event.clientX-panRef.current.clientX)*view.width/rect.width;
+      const deltaY=(event.clientY-panRef.current.clientY)*view.height/rect.height;
+      setViewOrigin({x:panRef.current.x-deltaX,y:panRef.current.y-deltaY});
+      return;
+    }
     const p=point(event);
     if(draft) setDraft({...draft,points:[...(draft.points||[]),{x:p.x-draft.x,y:p.y-draft.y}]});
     if(dragRef.current) {
@@ -182,6 +197,7 @@ export default function BoardPage() {
   }
 
   async function pointerUp() {
+    if(panRef.current){panRef.current=null;return;}
     if(draft){const next=[...itemsRef.current,draft];itemsRef.current=next;setItems(next);setDraft(null);await persist(next);}
     if(dragRef.current || resizeRef.current){dragRef.current=null;resizeRef.current=null;if(changedRef.current){changedRef.current=false;await persist(itemsRef.current);}}
   }
@@ -278,7 +294,7 @@ export default function BoardPage() {
           {!userId && <p className="board-mode-description">Войдите в аккаунт, чтобы создавать и открывать онлайн-доски.</p>}
         </div>}
       <div className="board-toolbar">
-        {(["select","draw","note","text","rect","ellipse","line","erase"] as const).map(v=><button key={v} className={tool===v?"active":""} onClick={()=>{setTool(v);if(v!=="line")setConnectionStart(null);}}>{({select:"Выбор",draw:"Карандаш",note:"Стикер",text:"Текст",rect:"Прямоугольник",ellipse:"Эллипс",line:"Соединить",erase:"Ластик"})[v]}</button>)}
+        {(["select","hand","draw","note","text","rect","ellipse","line","erase"] as const).map(v=><button key={v} className={tool===v?"active":""} onClick={()=>{setTool(v);if(v!=="line")setConnectionStart(null);}}>{({select:"Выбор",hand:"Рука",draw:"Карандаш",note:"Стикер",text:"Текст",rect:"Прямоугольник",ellipse:"Эллипс",line:"Соединить",erase:"Ластик"})[v]}</button>)}
         <span className="board-tool-divider"/>
         {COLORS.map(c=><button key={c} className={"board-color "+(color===c?"chosen":"")} style={{background:c}} aria-label="Цвет" onClick={()=>setColor(c)}/>)}
         <span className="board-tool-divider"/>
@@ -288,7 +304,7 @@ export default function BoardPage() {
         <span className="board-save">{saving?"Сохранение…":notice}</span>
       </div>
       <div className="board-stage" style={{"--board-zoom":zoom} as React.CSSProperties}>
-        {loading?<div className="board-loading">Загружаем доску…</div>:<svg ref={svgRef} viewBox={`0 0 ${2400/zoom} ${1500/zoom}`} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
+        {loading?<div className="board-loading">Загружаем доску…</div>:<svg ref={svgRef} viewBox={`${viewOrigin.x} ${viewOrigin.y} ${2400/zoom} ${1500/zoom}`} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
           <defs><pattern id="board-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#626a68" opacity=".35"/></pattern></defs>
           <rect width="2400" height="1500" fill="#171b1a"/><rect width="2400" height="1500" fill="url(#board-grid)"/>
           <defs><marker id="board-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c8a96e"/></marker></defs>
