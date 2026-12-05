@@ -128,7 +128,7 @@ export default function ChessPage() {
         if (line.startsWith("bestmove")) {
           engineBusy.current = false;
           setEngineThinking(false);
-          const move = line.split(/\\s+/)[1];
+          const move = line.split(/\s+/)[1];
           if (modeRef.current !== "computer" || !move || move === "(none)" || game.current.fen() !== engineFen.current) return;
           try {
             game.current.move({
