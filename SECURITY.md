@@ -13,6 +13,7 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 7. `202612050008_literature_pdf_reader.sql`
 8. `202612050009_community_fixes_reactions.sql` (if not already applied)
 9. `202612060001_views_board_library_files.sql`
+10. `202612060002_online_chess_groups.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
@@ -85,6 +86,14 @@ Apply `202612050009_community_fixes_reactions.sql` after migration 008, unless i
 
 Apply `202612060001_views_board_library_files.sql` after migration 009. It makes owner membership insertion during shared-board creation idempotent, adds unique-per-authenticated-user post views and the `record_post_views(uuid[])` RPC, and adds attachment metadata for literature files. The existing `literature-pdfs` bucket is expanded to accept PDF, EPUB, MOBI/AZW, FB2, DJVU, CBZ/CBR, DOC/DOCX, ODT, RTF, TXT, Markdown and HTML up to 50 MB. PDFs remain readable in the embedded reader; other formats are available as downloads. This migration also drops the retired `message_reactions` table and its stored reactions.
 
+## Online chess and group chat controls
+
+Apply `202612060002_online_chess_groups.sql` after `202612060001_views_board_library_files.sql`. It creates invite-code chess rooms, player assignments, game state and move history. The `create_chess_game`, `join_chess_game` and `submit_chess_move` SECURITY DEFINER RPCs require an authenticated user, enforce player membership, turn order and optimistic position matching, and publish game updates through Supabase Realtime. Group-chat members can leave through `leave_group_conversation`; only the original group creator can remove the whole group through `delete_group_conversation`. Both operations are authorized server-side.
+
+The browser applies legal chess moves with `chess.js`; the database RPC also checks whose turn it is and rejects stale concurrent moves. This is casual online play, not a tamper-proof competitive chess server or rated matchmaking system.
+
 ## Games and shared board
 
-The `/games` section currently contains a local two-player chess prototype with legal moves, check/checkmate, move history and undo. It is not an online matchmaking service. The shared board has a Miro-inspired set of canvas tools, zoom and a hand/pan mode, plus presence and board chat. It is not a pixel-identical or feature-complete Miro replacement.
+The `/games` section provides local two-player chess, online invite-code rooms and Stockfish 19 lite single-threaded WebAssembly as a computer opponent with eight selectable strength settings. The lite engine is approximately 1.7 MB and does not require cross-origin isolation headers; it is smaller and weaker than the full Stockfish build. The engine is loaded as a browser worker and copied from the pinned npm package at install time. See `THIRD_PARTY_NOTICES.md` for its GPL-3.0 attribution and source links.
+
+The shared board has been rebuilt around an Miro-style workspace: icon tool rail, sticky notes, text, rectangles, ellipses, frames, connectors, freehand drawing, image uploads, selection/resizing, color controls, zoom, fit-to-board, undo/redo, participant presence and board chat. Existing board objects and shared board storage are retained. It is an original Miro-inspired interface, not a pixel-identical or feature-complete copy of Miro.
