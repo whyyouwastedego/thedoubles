@@ -93,9 +93,9 @@ export default function BoardPage() {
   const commit = useCallback(async(next:Item[])=>{
     historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(item=>({...item}))];
     futureRef.current=[];
-    itemsRef.current=next;setItems(next);setSelected(selected && next.some(item=>item.id===selected)?selected:null);
+    itemsRef.current=next;setItems(next);
     await persist(next);
-  },[persist,selected]);
+  },[persist]);
 
   const refresh = useCallback(async()=>{
     if(mode==="offline"){
