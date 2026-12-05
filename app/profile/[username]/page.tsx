@@ -72,6 +72,36 @@ export default function PublicProfilePage() {
     return () => { active = false; };
   },[username]);
 
+  async function toggleLike(postId:string) {
+    if(!supabase||!userId)return;
+    const liked=likes.some(item=>item.post_id===postId&&item.user_id===userId);
+    const result=liked?await supabase.from("post_likes").delete().eq("post_id",postId).eq("user_id",userId):await supabase.from("post_likes").insert({post_id:postId,user_id:userId});
+    if(result.error)setNotice("Не удалось поставить лайк: "+result.error.message);
+    else setLikes(items=>liked?items.filter(x=>!(x.post_id===postId&&x.user_id===userId)):[...items,{post_id:postId,user_id:userId}]);
+  }
+
+  async function addComment(postId:string) {
+    if(!supabase||!userId)return;
+    const content=(commentDrafts[postId]||"").trim(); if(!content)return;
+    const {data,error}=await supabase.from("post_comments").insert({post_id:postId,user_id:userId,content}).select("id,post_id,user_id,content,created_at").single();
+    if(error)setNotice("Не удалось отправить комментарий: "+error.message);
+    else { setComments(items=>[...items,data as Comment]); setCommentDrafts(items=>({...items,[postId]:""}));
+      const {data:person}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").eq("user_id",userId).maybeSingle();
+      if(person)setPeople(items=>({...items,[userId]:person as Person})); }
+  }
+
+  async function deleteComment(comment:Comment) {
+    if(!supabase||(!isAdmin&&comment.user_id!==userId)||!window.confirm("Удалить комментарий?"))return;
+    const {error}=await supabase.from("post_comments").delete().eq("id",comment.id);
+    if(error)setNotice("Не удалось удалить комментарий: "+error.message); else setComments(items=>items.filter(item=>item.id!==comment.id));
+  }
+
+  async function repost(post:Post) {
+    if(!supabase||!userId)return;
+    const {error}=await supabase.from("posts").insert({user_id:userId,content:"↗ Поделился публикацией\\n\\n"+post.content+"\\n\\nОригинал: "+window.location.origin+"/feed?post="+post.id,shared_post_id:post.id});
+    if(error)setNotice("Не удалось сделать репост: "+error.message); else setNotice("Публикация добавлена на вашу страницу.");
+  }
+
   return <main className="tool-page">
     <header className="tool-topbar"><a className="tool-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/feed">Лента</a><a href="/tools">Все разделы</a><a href="/account">Мой аккаунт</a></nav></header>
     <section className="tool-content feed-content">
@@ -97,6 +127,23 @@ export default function PublicProfilePage() {
             <p className="feed-post-content">{post.content}</p>
             {post.image_url && <a className="feed-post-image-link" href={post.image_url} target="_blank" rel="noopener noreferrer"><img className="feed-post-image" src={post.image_url} alt="Изображение публикации" loading="lazy"/></a>}
             {poll && <section className="feed-poll"><h3>{poll.question}</h3>{poll.poll_options.slice().sort((a,b)=>a.position-b.position).map(option=><div className="profile-poll-result" key={option.id}><span>{option.label}</span></div>)}</section>}
+            <div className="post-actions">
+              <button type="button" className={likes.some(item=>item.post_id===post.id&&item.user_id===userId)?"liked":""} onClick={()=>toggleLike(post.id)}>♥ {likes.some(item=>item.post_id===post.id&&item.user_id===userId)?"Нравится":"Лайк"} · {likes.filter(item=>item.post_id===post.id).length}</button>
+              <a href={"#profile-comments-"+post.id}>Комментарии · {comments.filter(item=>item.post_id===post.id).length}</a>
+              <button type="button" onClick={()=>repost(post)}>↗ Репост</button>
+            </div>
+            <section className="post-comments" id={"profile-comments-"+post.id}>
+              <h3>Комментарии</h3>
+              {comments.filter(item=>item.post_id===post.id).map(comment=><div className="post-comment" key={comment.id}>
+                <a className="post-comment-avatar" href={people[comment.user_id]?.username?"/profile/"+encodeURIComponent(people[comment.user_id].username):"#"}>{people[comment.user_id]?.avatar_url?<img src={people[comment.user_id].avatar_url||undefined} alt=""/>:(people[comment.user_id]?.display_name||"У").slice(0,1).toUpperCase()}</a>
+                <div className="post-comment-body"><a className="post-comment-author" href={people[comment.user_id]?.username?"/profile/"+encodeURIComponent(people[comment.user_id].username):"#"}>{people[comment.user_id]?.display_name||"Участник"} {people[comment.user_id]?.is_verified&&<span className="verified-badge">✓</span>}</a><p>{comment.content}</p><small>{new Date(comment.created_at).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}</small></div>
+                {(comment.user_id===userId||isAdmin)&&<button className="post-comment-delete" type="button" onClick={()=>deleteComment(comment)}>Удалить</button>}
+              </div>)}
+              {userId&&<form className="post-comment-form" onSubmit={event=>{event.preventDefault();void addComment(post.id);}}>
+                <input value={commentDrafts[post.id]||""} maxLength={2000} onChange={event=>setCommentDrafts(items=>({...items,[post.id]:event.target.value}))} placeholder="Написать комментарий…"/>
+                <button className="tool-secondary" disabled={!commentDrafts[post.id]?.trim()}>Отправить</button>
+              </form>}
+            </section>
           </article>;
         })}{posts.length===0 && !notice && <p className="tool-empty">У пользователя пока нет публикаций.</p>}</div>
       </>}
