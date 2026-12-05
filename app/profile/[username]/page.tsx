@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
 import DoubleLogo from "../../../components/brand/DoubleLogo";
 
-type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null };
+type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null; is_verified:boolean };
 type PollOption = { id:string; label:string; position:number };
 type Poll = { id:string; question:string; poll_options:PollOption[] };
 type Post = { id:string; user_id:string; content:string; image_url:string|null; created_at:string; post_polls:Poll[]|Poll|null };
@@ -20,6 +20,11 @@ export default function PublicProfilePage() {
   const [profile,setProfile] = useState<Profile|null>(null);
   const [posts,setPosts] = useState<Post[]>([]);
   const [isOwner,setIsOwner] = useState(false);
+  const [pinnedPost,setPinnedPost] = useState<string|null>(null);
+  const [verification,setVerification] = useState<any>(null);
+  const [verifyReason,setVerifyReason] = useState("");
+  const [verifyEvidence,setVerifyEvidence] = useState("");
+  const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState("Загружаем профиль…");
 
   useEffect(() => {
@@ -28,11 +33,14 @@ export default function PublicProfilePage() {
       if (!supabase) { setNotice("Supabase не подключён."); return; }
       const [{data:auth},{data,error}] = await Promise.all([
         supabase.auth.getUser(),
-        supabase.from("profiles").select("user_id,username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url").eq("username",username).maybeSingle()
+        supabase.from("profiles").select("user_id,username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url,is_verified").eq("username",username).maybeSingle()
       ]);
       if (!active) return;
       if (error || !data) { setNotice(error?.message || "Пользователь не найден."); return; }
       setProfile(data as Profile); setIsOwner(auth.user?.id === data.user_id);
+      const {data:pin}=await supabase.from("pinned_posts").select("post_id").eq("user_id",data.user_id).maybeSingle();
+      setPinnedPost(pin?.post_id||null);
+      if(auth.user?.id===data.user_id){const {data:request}=await supabase.from("verification_requests").select("id,status,admin_note").eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(1).maybeSingle();setVerification(request);}
       const {data:rows,error:postError} = await supabase.from("posts")
         .select("id,user_id,content,image_url,created_at,post_polls(id,question,poll_options(id,label,position))")
         .eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(100);
@@ -53,7 +61,7 @@ export default function PublicProfilePage() {
           {profile.banner_url && <div className="public-profile-banner" style={{backgroundImage:"url("+JSON.stringify(profile.banner_url)+")"}}/>}
           <div className="public-profile-main">
             <div className="public-profile-avatar">{profile.avatar_url ? <img src={profile.avatar_url} alt="Аватар"/> : (profile.display_name||"?").slice(0,1).toUpperCase()}</div>
-            <div className="public-profile-identity"><h1>{profile.display_name}</h1><p>@{profile.username}</p></div>
+            <div className="public-profile-identity"><h1>{profile.display_name} {profile.is_verified&&<span className="verified-badge" title="Подтверждённый профиль">✓</span>}</h1><p>@{profile.username}</p></div>
             {isOwner && <a className="tool-secondary profile-edit-link" href="/account/settings">Настроить профиль</a>}
           </div>
           {profile.description && <p className="public-profile-bio">{profile.description}</p>}
