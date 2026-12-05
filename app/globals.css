@@ -1502,3 +1502,58 @@ html, body { margin: 0; min-height: 100%; }
 .public-profile-head{display:flex;align-items:center;gap:20px;margin:24px 0}.public-profile-avatar{width:92px;height:92px;font-size:32px}.public-profile-head h1{margin:0 0 5px;font-size:clamp(25px,5vw,38px)}.public-profile-head p,.public-profile-head small{display:block;color:var(--ink-muted)}
 .feed-section-title{margin:28px 0 12px;font-size:18px;font-weight:500}.feed-post-date{margin-bottom:10px}
 @media(max-width:600px){.theme-toggle{right:12px;bottom:12px;min-height:38px}.post-compose-footer .tool-primary{min-width:120px}.public-profile-head{align-items:flex-start;padding:14px}.public-profile-avatar{width:68px;height:68px}}
+
+
+/* Community publishing, poll results and public profile layout */
+.post-extra-controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0;color:var(--ink-muted);font-size:12px}
+.post-poll-toggle{display:inline-flex;align-items:center;gap:7px;cursor:pointer}.post-poll-toggle input{accent-color:var(--brass)}
+.post-photo-name{overflow-wrap:anywhere}.post-photo-name button,.poll-option-edit button{border:0;background:transparent;color:var(--ink-muted);cursor:pointer;padding:4px 8px}
+.post-poll-editor{display:grid;gap:8px;padding:14px;margin:12px 0;border:1px solid var(--line-hair);background:var(--bg-field)}
+.poll-option-edit{display:flex;gap:8px}.poll-option-edit input{flex:1;min-width:0;padding:9px 10px;background:var(--bg-pane);border:1px solid var(--line-hair);color:var(--ink-primary);font:inherit}
+.post-delete{margin-left:auto;align-self:center;border:1px solid var(--line-hair);background:transparent;color:var(--ink-muted);padding:6px 10px;font:inherit;font-size:11px;cursor:pointer}.post-delete:hover{border-color:var(--status-err);color:var(--status-err)}
+.feed-post-image-link{display:block;margin-top:14px}.feed-post-image{display:block;max-width:100%;max-height:560px;object-fit:contain;border:1px solid var(--line-hair)}
+.feed-poll{margin-top:16px;padding:14px;border:1px solid var(--line-hair);background:var(--bg-field)}
+.feed-poll h3{font-size:14px;font-weight:600;margin-bottom:12px}
+.feed-poll-option{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;margin-top:7px;padding:9px 10px;overflow:hidden;border:1px solid var(--line-strong);background:var(--bg-pane);color:var(--ink-primary);text-align:left;cursor:pointer}
+.feed-poll-option:disabled{cursor:default}.feed-poll-option.chosen{border-color:var(--brass)}
+.poll-option-result{position:absolute;inset:0 auto 0 0;background:rgba(200,169,110,.16);pointer-events:none;transition:width .2s}
+.poll-option-label,.feed-poll-option small{position:relative;z-index:1}.feed-poll-option small{color:var(--ink-muted);white-space:nowrap}
+.poll-total{margin-top:10px;color:var(--ink-muted);font-size:11px}
+.public-profile-card{margin:24px 0;border:1px solid var(--line-hair);background:var(--bg-pane);overflow:hidden}
+.public-profile-banner{height:clamp(110px,22vw,220px);background-position:center;background-size:cover;background-color:var(--bg-active)}
+.public-profile-main{display:flex;align-items:center;gap:16px;padding:0 20px;margin-top:-30px;position:relative;flex-wrap:wrap}
+.public-profile-main .public-profile-avatar{width:88px;height:88px;border:3px solid var(--bg-pane);font-size:30px}
+.public-profile-identity{min-width:0;flex:1;padding-top:30px}
+.public-profile-identity h1{font-size:clamp(23px,4vw,34px);line-height:1.2;overflow-wrap:anywhere}
+.public-profile-identity p{color:var(--ink-muted);margin-top:4px}
+.profile-edit-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:9px 14px;min-height:40px;margin-top:30px}
+.public-profile-bio{margin:18px 20px 0;color:var(--ink-secondary);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+.profile-socials{display:flex;flex-wrap:wrap;gap:8px;padding:16px 20px 0}
+.profile-socials a{display:inline-flex;padding:7px 10px;border:1px solid var(--line-hair);color:var(--ink-secondary);text-decoration:none;font-size:12px}
+.profile-socials a:hover{border-color:var(--brass);color:var(--ink-primary)}
+.public-profile-count{padding:16px 20px;color:var(--ink-muted);font-size:11px}
+.profile-poll-result{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line-hair);color:var(--ink-secondary);font-size:12px}
+.profile-poll-result strong{color:var(--ink-primary);white-space:nowrap}
+.settings-banner-preview{display:block;width:100%;max-height:180px;object-fit:cover;border:1px solid var(--line-hair);margin:8px 0 16px}
+.profile-settings-subtitle{font-size:16px;font-weight:500;margin:22px 0 12px;padding-top:16px;border-top:1px solid var(--line-hair)}
+.profile-signout{display:flex;align-items:center;justify-content:center;min-height:42px;padding:9px 13px;font:inherit}
+.profile-panel .tool-primary,.profile-panel .profile-signout{width:100%;min-height:42px}
+@media(max-width:640px){
+ .post-compose-footer{align-items:stretch;flex-direction:column}
+ .post-compose-footer .tool-primary{width:100%;min-height:42px}
+ .post-delete{font-size:10px;padding:6px}
+ .public-profile-main{padding:0 12px;gap:10px}
+ .public-profile-main .public-profile-avatar{width:68px;height:68px}
+ .profile-edit-link{width:100%;margin:12px 0 0}
+ .public-profile-bio{margin-left:12px;margin-right:12px}
+ .profile-socials,.public-profile-count{padding-left:12px;padding-right:12px}
+ .feed-post{padding:14px}
+ .feed-post-image{max-height:420px}
+ .poll-option-edit{min-width:0}
+}
+
+.tool-secondary{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-strong);background:var(--bg-field);color:var(--ink-primary);border-radius:2px;padding:9px 13px;font:inherit;cursor:pointer;text-decoration:none}
+.tool-secondary:hover{background:var(--bg-active);border-color:var(--line-steel)}
+.tool-secondary:disabled{opacity:.5;cursor:not-allowed}
+.tool-topbar nav{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+@media(max-width:640px){.tool-topbar nav{gap:10px 14px}.tools-grid{grid-template-columns:1fr}.tools-card{min-height:150px;padding:17px}}

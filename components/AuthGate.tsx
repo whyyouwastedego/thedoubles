@@ -6,6 +6,7 @@ import { supabase } from "../lib/supabase";
 import DoubleLogo from "./brand/DoubleLogo";
 
 const PUBLIC_PATHS = ["/", "/decrypt", "/account"];
+const isPublicPath = (pathname: string) => PUBLIC_PATHS.includes(pathname) || pathname.startsWith("/profile/");
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -14,7 +15,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    if (PUBLIC_PATHS.includes(pathname)) { setReady(true); return; }
+    if (isPublicPath(pathname)) { setReady(true); return; }
     setReady(false);
     if (!supabase) { router.replace("/account"); return; }
 
@@ -26,12 +27,12 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
       if (session) setReady(true);
-      else if (!PUBLIC_PATHS.includes(pathname)) router.replace("/account?required=1");
+      else if (!isPublicPath(pathname)) router.replace("/account?required=1");
     });
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [pathname, router]);
 
-  if (!PUBLIC_PATHS.includes(pathname) && !ready) {
+  if (!isPublicPath(pathname) && !ready) {
     return <main className="access-loading"><DoubleLogo compact style={{color:"var(--chrome)",width:42,height:42,margin:"0 auto"}}/><p>Проверяем доступ…</p></main>;
   }
   return <>{children}</>;
