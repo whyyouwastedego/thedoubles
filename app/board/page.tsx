@@ -99,11 +99,19 @@ export default function BoardPage() {
 
   function point(event: React.PointerEvent<SVGSVGElement>) {
     const rect=event.currentTarget.getBoundingClientRect();
-    const view=event.currentTarget.viewBox.baseVal;\n    return {x:(event.clientX-rect.left)/rect.width*view.width,y:(event.clientY-rect.top)/rect.height*view.height};
+    const view=event.currentTarget.viewBox.baseVal;
+    return {x:(event.clientX-rect.left)/rect.width*view.width,y:(event.clientY-rect.top)/rect.height*view.height};
   }
 
   function pointerDown(event: React.PointerEvent<SVGSVGElement>) {
     const p=point(event);
+    const resizeTarget=(event.target as SVGElement).closest("[data-resize-id]") as SVGElement|null;
+    const resizeId=resizeTarget?.getAttribute("data-resize-id");
+    if(tool==="select" && resizeId) {
+      const item=items.find(v=>v.id===resizeId);
+      if(item){setSelected(resizeId);resizeRef.current={id:resizeId,startX:p.x,startY:p.y,originW:item.w,originH:item.h};event.currentTarget.setPointerCapture(event.pointerId);}
+      return;
+    }
     const target=(event.target as SVGElement).closest("[data-item]") as SVGElement|null;
     const id=target?.getAttribute("data-item");
     if(tool==="line") {
