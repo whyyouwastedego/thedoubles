@@ -95,7 +95,7 @@ export default function AccountPage() {
   }
 
   return <main className="tool-page">
-    <header className="tool-topbar"><a className="tool-brand" href="/">THE DOUBLE</a><nav><a href="/decrypt">Дешифратор</a></nav></header>
+    <header className="tool-topbar"><a className="tool-brand" href="/">THE DOUBLE</a><nav><a href="/tools">Все разделы</a><a href="/decrypt">Дешифратор</a><a href="/keys">Генератор ключей</a><a href="/passwords">Пароли</a><a href="/files">Файлы</a><a href="/library">Библиотека</a><a href="/chats">Сообщения</a><a href="/board">Доска</a></nav></header>
     <section className="tool-content account-content">
       <div className="tool-eyebrow">THE DOUBLE / АККАУНТ</div>
       <h1>{userId ? "Настройка профиля" : "Вход и регистрация"}</h1>
