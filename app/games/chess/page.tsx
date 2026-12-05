@@ -173,6 +173,7 @@ export default function ChessPage() {
     setHistory(game.current.history());
     setSelected(null);
     setTargets([]);
+    setPromotionChoice(null);
     setNotice(row.status === "waiting" ? "Комната создана. Ждём второго игрока." : row.status === "finished" ? (row.result || "Партия завершена.") : "Онлайн-партия подключена. Ход " + (row.turn === "w" ? "белых." : "чёрных."));
   }, []);
 
@@ -190,6 +191,7 @@ export default function ChessPage() {
         setHistory(game.current.history());
         setSelected(null);
         setTargets([]);
+        setPromotionChoice(null);
         if (row.status === "active") setNotice("Онлайн-партия · ход " + (row.turn === "w" ? "белых." : "чёрных."));
         if (row.status === "finished") setNotice(row.result || "Партия завершена.");
         if (row.status === "waiting" && row.black_id) setNotice("Соперник подключился. Можно начинать.");
@@ -310,6 +312,7 @@ export default function ChessPage() {
     setHistory([]);
     setSelected(null);
     setTargets([]);
+    setPromotionChoice(null);
     setNotice(mode === "computer" ? "Новая партия против Stockfish." : "Новая локальная партия. Белые начинают.");
   }
 
@@ -385,7 +388,7 @@ export default function ChessPage() {
             {promotionChoice && <div className="chess-promotion-picker">
               <strong>Выбери фигуру для превращения</strong>
               <div>
-                {(["q","r","b","n"] as const).map(piece => <button key={piece} type="button" onClick={() => { const choice = promotionChoice; setPromotionChoice(null); void playMove(choice.from, choice.to, piece); }}>{({q:"♛ Ферзь",r:"♜ Ладья",b:"♝ Слон",n:"♞ Конь"})[piece]}</button>)}
+                {(["q","r","b","n"] as const).map(piece => <button key={piece} type="button" onClick={() => { const choice = promotionChoice; if (!choice) return; setPromotionChoice(null); void playMove(choice.from, choice.to, piece); }}>{({q:"♛ Ферзь",r:"♜ Ладья",b:"♝ Слон",n:"♞ Конь"})[piece]}</button>)}
                 <button type="button" onClick={() => setPromotionChoice(null)}>Отмена</button>
               </div>
             </div>}
