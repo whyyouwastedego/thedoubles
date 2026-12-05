@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Chess, Square } from "chess.js";
+import { Chess, type Square } from "chess.js";
 import DoubleLogo from "../../components/brand/DoubleLogo";
 
 const files="abcdefgh";
