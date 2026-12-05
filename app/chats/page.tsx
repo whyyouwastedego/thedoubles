@@ -134,6 +134,38 @@ export default function ChatsPage() {
     setBusy(false);
   }
 
+  async function leaveGroup() {
+    if (!supabase || !active?.is_group || !userId) return;
+    if (!window.confirm("Выйти из этого группового чата? Он исчезнет из вашего списка диалогов.")) return;
+    setBusy(true);
+    const conversationId = active.id;
+    const { error } = await supabase.rpc("leave_group_conversation", { p_conversation_id: conversationId });
+    if (error) setNotice("Не удалось выйти из группы: " + error.message);
+    else {
+      setActive(null);
+      setMessages([]);
+      await loadConversations(userId);
+      setNotice("Вы вышли из группового чата.");
+    }
+    setBusy(false);
+  }
+
+  async function deleteGroup() {
+    if (!supabase || !active?.is_group || !userId || active.created_by !== userId) return;
+    if (!window.confirm("Удалить групповой чат для всех участников вместе с историей сообщений? Это действие нельзя отменить.")) return;
+    setBusy(true);
+    const conversationId = active.id;
+    const { error } = await supabase.rpc("delete_group_conversation", { p_conversation_id: conversationId });
+    if (error) setNotice("Не удалось удалить группу: " + error.message);
+    else {
+      setActive(null);
+      setMessages([]);
+      await loadConversations(userId);
+      setNotice("Групповой чат удалён.");
+    }
+    setBusy(false);
+  }
+
   async function sendMessage(event: React.FormEvent) {
     event.preventDefault();
     const body = draft.trim();
@@ -220,7 +252,11 @@ export default function ChatsPage() {
         </aside>
         <section className="chat-window">
           {active ? <>
-            <div className="chat-window-head"><div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div></div>
+            <div className="chat-window-head"><div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div>
+              {active.is_group && <div className="chat-group-actions">{active.created_by === userId
+                ? <button type="button" className="chat-group-delete" onClick={() => void deleteGroup()} disabled={busy}>Удалить группу</button>
+                : <button type="button" className="tool-secondary" onClick={() => void leaveGroup()} disabled={busy}>Выйти из группы</button>}</div>}
+            </div>
             {!active.is_group && myBoards.length>0&&<div className="chat-board-invite"><select value={boardInviteId} onChange={e=>setBoardInviteId(e.target.value)}><option value="">Пригласить в свою доску…</option>{myBoards.map(board=><option key={board.id} value={board.id}>{board.name}</option>)}</select><button className="tool-secondary" type="button" disabled={!boardInviteId} onClick={sendBoardInvite}>Отправить приглашение</button></div>}
             <div className="chat-messages">{messages.map(m => <div className={"chat-message-row"+(m.sender_id === userId ? " mine" : "")} key={m.id}>
               <span className="chat-message-avatar">{people[m.sender_id]?.avatar_url ? <img src={people[m.sender_id].avatar_url!} alt=""/> : (people[m.sender_id]?.display_name || "?").slice(0,1).toUpperCase()}</span>
