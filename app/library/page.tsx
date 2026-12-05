@@ -95,7 +95,7 @@ export default function LibraryPage() {
     if (!supabase || !isAdmin || !window.confirm("Удалить материал?")) return;
     const book=books.find(item=>item.id===id);
     const { error } = await supabase.from("literature").delete().eq("id", id);
-    if(!error && book?.pdf_path) await supabase.storage.from("literature-pdfs").remove([book.pdf_path]);
+    if(!error){const paths=[book?.pdf_path,book?.attachment_path].filter(Boolean) as string[];if(paths.length)await supabase.storage.from("literature-pdfs").remove(paths);}
     setNotice(error?.message || "Материал удалён.");
     await load();
   }
