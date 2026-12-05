@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 
-type Item = { id: string; kind: "stroke" | "note" | "text" | "rect" | "ellipse" | "line" | "connector"; x: number; y: number; w: number; h: number; text?: string; color: string; points?: {x:number;y:number}[]; fromId?: string; toId?: string };
+type Item = { id: string; kind: "stroke" | "note" | "text" | "rect" | "ellipse" | "line" | "connector" | "image"; x: number; y: number; w: number; h: number; text?: string; color: string; points?: {x:number;y:number}[]; fromId?: string; toId?: string; imagePath?: string; imageUrl?: string; imageData?: string };
 type Board = { id: string; name: string; owner_id: string };
 const COLORS = ["#f3d88b", "#9ec8b8", "#a9b9e8", "#e7a9a9", "#f0eee7"];
 const LOCAL_KEY = "the-double-local-board-v1";
@@ -28,12 +28,12 @@ export default function BoardPage() {
   const [boardName,setBoardName] = useState("Моя доска");
   const [inviteName,setInviteName] = useState("");
   const [members,setMembers] = useState<string[]>([]);
-  const [busy,setBusy] = useState(false);
+  const [busy,setBusy] = useState(false);\n  const [imageBusy,setImageBusy] = useState(false);\n  const itemsRef = useRef<Item[]>([]);\n  const resizeRef = useRef<{id:string;startX:number;startY:number;originW:number;originH:number}|null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<{id:string;startX:number;startY:number;originX:number;originY:number}|null>(null);
   const changedRef = useRef(false);
 
-  const persist = useCallback(async (next: Item[]) => {
+  useEffect(() => { itemsRef.current = items; }, [items]);\n\n  const persist = useCallback(async (next: Item[]) => {
     if (mode === "offline") {
       try { window.localStorage.setItem(LOCAL_KEY, JSON.stringify(next)); setNotice("Сохранено на этом устройстве"); }
       catch { setNotice("Не удалось сохранить данные в браузере"); }
@@ -41,7 +41,7 @@ export default function BoardPage() {
     }
     if (!supabase || !boardId) return;
     setSaving(true);
-    const { error } = await supabase.from("board_items").upsert(next.map(item => ({id:item.id,board_id:boardId,data:item,updated_at:new Date().toISOString()})), {onConflict:"id"});
+    const { error } = await supabase.from("board_items").upsert(next.map(item => { const { imageUrl, ...stored } = item; return {id:item.id,board_id:boardId,data:stored,updated_at:new Date().toISOString()}; }), {onConflict:"id"});
     if (error) setNotice("Не удалось сохранить: "+error.message);
     else setNotice("Изменения сохранены онлайн");
     setSaving(false);
@@ -142,10 +142,10 @@ export default function BoardPage() {
 
   async function pointerUp() {
     if(draft){const next=[...items,draft];setItems(next);setDraft(null);await persist(next);}
-    if(dragRef.current){dragRef.current=null;if(changedRef.current){changedRef.current=false;await persist(items);}}
+    if(dragRef.current || resizeRef.current){dragRef.current=null;resizeRef.current=null;if(changedRef.current){changedRef.current=false;await persist(itemsRef.current);}}
   }
 
-  function editText(item:Item) {
+  async function addImage(file?: File) {\n    if(!file) return;\n    if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){setNotice("Поддерживаются JPG, PNG, WebP и GIF.");return;}\n    const limit=mode==="offline"?3:8;\n    if(file.size>limit*1024*1024){setNotice(`Размер изображения не должен превышать ${limit} МБ.`);return;}\n    setImageBusy(true);\n    try {\n      const item:Item={id:crypto.randomUUID(),kind:"image",x:180,y:160,w:420,h:300,color};\n      if(mode==="offline") {\n        const imageData=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Не удалось прочитать изображение"));reader.readAsDataURL(file);});\n        item.imageData=imageData; item.imageUrl=imageData;\n      } else {\n        if(!supabase || !boardId || !userId) throw new Error("Для загрузки на онлайн-доску войдите в аккаунт и выберите доску.");\n        const path=`${boardId}/${userId}/${item.id}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;\n        const {error}=await supabase.storage.from("board-images").upload(path,file,{contentType:file.type,upsert:false});\n        if(error) throw error;\n        item.imagePath=path;\n        const {data:signed,error:signedError}=await supabase.storage.from("board-images").createSignedUrl(path,3600);\n        if(signedError) throw signedError;\n        item.imageUrl=signed.signedUrl;\n      }\n      const next=[...itemsRef.current,item]; itemsRef.current=next; setItems(next); setSelected(item.id); await persist(next); setNotice("Изображение добавлено на доску");\n    } catch(error) { setNotice("Не удалось добавить изображение: "+(error instanceof Error?error.message:"ошибка")); }\n    finally { setImageBusy(false); }\n  }\n\n  function editText(item:Item) {
     const value=window.prompt("Текст элемента",item.text||"");
     if(value===null)return;
     const next=items.map(v=>v.id===item.id?{...v,text:value}:v);
@@ -202,7 +202,7 @@ export default function BoardPage() {
         <span className="board-tool-divider"/>
         {COLORS.map(c=><button key={c} className={"board-color "+(color===c?"chosen":"")} style={{background:c}} aria-label="Цвет" onClick={()=>setColor(c)}/>)}
         <span className="board-tool-divider"/>
-        <button onClick={()=>setZoom(z=>Math.max(.5,z-.1))}>−</button><span className="board-zoom">{Math.round(zoom*100)}%</span><button onClick={()=>setZoom(z=>Math.min(1.5,z+.1))}>＋</button>
+        <label className="board-image-upload">{imageBusy?"Загрузка…":"＋ Фото"}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={imageBusy} onChange={e=>{void addImage(e.target.files?.[0]);e.currentTarget.value="";}}/></label>\n        <button onClick={()=>setZoom(z=>Math.max(.5,z-.1))}>−</button><span className="board-zoom">{Math.round(zoom*100)}%</span><button onClick={()=>setZoom(z=>Math.min(1.5,z+.1))}>＋</button>
         <button disabled={!selected} onClick={removeSelected}>Удалить</button>
         <span className="board-save">{saving?"Сохранение…":notice}</span>
       </div>
@@ -214,15 +214,15 @@ export default function BoardPage() {
           {items.filter(item=>item.kind==="connector").map(item=>{const from=items.find(v=>v.id===item.fromId);const to=items.find(v=>v.id===item.toId);if(!from||!to)return null;const cx=(v:Item)=>v.x+v.w/2;const cy=(v:Item)=>v.y+v.h/2;return <line key={item.id} data-item={item.id} x1={cx(from)} y1={cy(from)} x2={cx(to)} y2={cy(to)} stroke={item.color||"#c8a96e"} strokeWidth="4" markerEnd="url(#board-arrow)" onDoubleClick={()=>{setSelected(item.id);}}/>;})}
           {items.filter(item=>item.kind!=="connector").map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"board-selected":""} onDoubleClick={()=>{if(item.kind==="note"||item.kind==="text")editText(item);}}>
             {item.kind==="stroke" && <polyline points={(item.points||[]).map(p=>`${item.x+p.x},${item.y+p.y}`).join(" ")} fill="none" stroke={item.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" data-item={item.id}/>}
-            {item.kind==="note" && <g data-item={item.id}><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="5" fill={item.color}/><foreignObject x={item.x+14} y={item.y+12} width={item.w-28} height={item.h-24}>{editingId===item.id?<textarea className="board-inline-editor" autoFocus value={editingText} onChange={e=>setEditingText(e.target.value)} onBlur={saveEditedText} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveEditedText();}}}/>:<div className="board-note-text">{item.text}</div>}</foreignObject></g>}
+            {item.kind==="image" && <g data-item={item.id}><rect x={item.x} y={item.y} width={item.w} height={item.h} fill="#252b29" stroke={selected===item.id?"#c8a96e":"#59625e"} strokeWidth="3"/>{item.imageUrl && <foreignObject x={item.x+3} y={item.y+3} width={item.w-6} height={item.h-6}><img src={item.imageUrl} alt="Изображение на доске" className="board-canvas-image" draggable={false}/></foreignObject>}</g>}\n            {item.kind==="note" && <g data-item={item.id}><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="5" fill={item.color}/><foreignObject x={item.x+14} y={item.y+12} width={item.w-28} height={item.h-24}>{editingId===item.id?<textarea className="board-inline-editor" autoFocus value={editingText} onChange={e=>setEditingText(e.target.value)} onBlur={saveEditedText} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveEditedText();}}}/>:<div className="board-note-text">{item.text}</div>}</foreignObject></g>}
             {item.kind==="text" && <g data-item={item.id}><rect x={item.x-5} y={item.y-5} width={item.w} height={item.h} rx="4" fill="transparent" stroke={selected===item.id?"#c8a96e":"transparent"} strokeWidth="2"/><foreignObject x={item.x} y={item.y} width={item.w} height={item.h}>{editingId===item.id?<textarea className="board-inline-editor board-inline-editor-text" autoFocus value={editingText} placeholder="Введите текст…" onChange={e=>setEditingText(e.target.value)} onBlur={saveEditedText} onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{e.stopPropagation();if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();saveEditedText();}}}/>:<div className="board-text-display">{item.text||"Дважды нажмите, чтобы изменить"}</div>}</foreignObject></g>}
             {item.kind==="rect" && <rect data-item={item.id} x={item.x} y={item.y} width={item.w} height={item.h} fill="none" stroke={item.color} strokeWidth="5"/>}
             {item.kind==="ellipse" && <ellipse data-item={item.id} cx={item.x+item.w/2} cy={item.y+item.h/2} rx={item.w/2} ry={item.h/2} fill="none" stroke={item.color} strokeWidth="5"/>}
-          </g>)}
+            {selected===item.id && item.kind!=="stroke" && <rect data-resize-id={item.id} x={item.x+item.w-10} y={item.y+item.h-10} width="20" height="20" rx="3" fill="#c8a96e" stroke="#171b1a" strokeWidth="2" style={{cursor:"nwse-resize"}}/>}\n          </g>)}
           {draft && <polyline points={(draft.points||[]).map(p=>`${draft.x+p.x},${draft.y+p.y}`).join(" ")} fill="none" stroke={draft.color} strokeWidth="5" strokeLinecap="round"/>}
         </svg>}
       </div>
-      <p className="tool-status">«Текст» и «Стикер»: вводите текст сразу после создания или нажмите дважды для редактирования. «Соединить»: нажмите на первый, затем на второй стикер или текстовый блок. Ctrl+Enter сохраняет текст. {notice}</p>
+      <p className="tool-status">«Текст» и «Стикер»: вводите текст сразу после создания или нажмите дважды для редактирования. «Соединить»: нажмите на первый, затем на второй стикер или текстовый блок. «＋ Фото» добавляет изображение. Потяните за угол выделенного объекта, чтобы изменить его размер. Ctrl+Enter сохраняет текст. {notice}</p>
       <div className="board-item-list">{items.filter(i=>i.kind==="note"||i.kind==="text").map(i=><button key={i.id} onClick={()=>editText(i)}>Изменить: {(i.text||"Без текста").slice(0,42)}</button>)}</div>
     </section>
   </main>;
