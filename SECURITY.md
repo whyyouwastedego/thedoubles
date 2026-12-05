@@ -9,6 +9,7 @@ Run the SQL migrations in order in the Supabase SQL Editor:
 3. `202612050004_social_interactions_moderation.sql`
 4. `202612050005_profile_pins_verification.sql`
 5. `202612050006_board_chat_librarians.sql`
+6. `202612050007_group_conversations.sql`
 
 The base posts migration `202612050001_posts.sql` must already have been applied.
 
@@ -61,3 +62,8 @@ on conflict (user_id) do update set role = excluded.role;
 ```
 
 Catalog editors can add and update literature records; only administrators can delete them. New entries store `created_by` so the library can show the contributor profile and verification mark. Board chat and invitations are restricted to board members and board owners; accepting an invitation is performed through the server-side `public.accept_board_invitation` function, which verifies the authenticated recipient.
+
+
+## Group conversations
+
+Apply `202612050007_group_conversations.sql` after migration 006. It adds group metadata and participant membership, migrates existing one-to-one participants into the membership table, and exposes a SECURITY DEFINER RPC that validates the signed-in creator and all selected participant IDs before creating a group. Group message reads and sends are additionally allowed only for conversation members. The group RPC accepts 3–30 participants including the creator.
