@@ -49,6 +49,7 @@ function BoardToolIcon({id}:{id:Tool}) {
   }
 }
 export default function BoardPage() {
+  const [boardAccess,setBoardAccess] = useState<"checking"|"allowed"|"denied">("checking");
   const [mode,setMode] = useState<"offline"|"online">("offline");
   const [items,setItems] = useState<Item[]>([]);
   const [tool,setTool] = useState<Tool>("select");
@@ -147,8 +148,19 @@ export default function BoardPage() {
   },[mode,boardId]);
 
   useEffect(()=>{
-    if(!supabase)return;
-    void supabase.auth.getUser().then(({data})=>setUserId(data.user?.id||null));
+    let active=true;
+    const verifyAccess=async()=>{
+      if(!supabase){if(active)setBoardAccess("denied");return;}
+      const {data}=await supabase.auth.getUser();
+      if(!active)return;
+      if(!data.user){setBoardAccess("denied");return;}
+      const {data:admin,error}=await supabase.rpc("is_admin");
+      if(!active)return;
+      if(!error&&admin===true){setUserId(data.user.id);setBoardAccess("allowed");}
+      else setBoardAccess("denied");
+    };
+    void verifyAccess();
+    return()=>{active=false;};
   },[]);
 
   const loadBoards=useCallback(async()=>{
@@ -473,6 +485,19 @@ export default function BoardPage() {
     try{await navigator.clipboard.writeText(link);setNotice("Ссылка на доску скопирована");}
     catch{setNotice(link);}
   };
+
+  if(boardAccess!=="allowed"){
+    return (
+      <main className="tool-page board-development-page">
+        <section className="tool-content">
+          <div className="tool-eyebrow">THE DOUBLE / WORKSPACE</div>
+          <h1>Общая доска</h1>
+          <p className="tool-intro">{boardAccess==="checking"?"Проверяем доступ…":"Доска временно находится в разработке и пока доступна только администраторам."}</p>
+          <a className="tool-secondary" href="/feed">← Вернуться в ленту</a>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="miro-app">
