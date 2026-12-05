@@ -244,7 +244,9 @@ export default function BoardPage() {
   function canvasPoint(event:PointerEvent<SVGSVGElement>){
     const rect=event.currentTarget.getBoundingClientRect();
     const width=2400/zoom,height=1500/zoom;
-    return {x:origin.x+(event.clientX-rect.left)/rect.width*width,y:origin.y+(event.clientY-rect.top)/rect.height*height};
+    const scale=Math.min(rect.width/width,rect.height/height);
+    const offsetX=(rect.width-width*scale)/2,offsetY=(rect.height-height*scale)/2;
+    return {x:origin.x+(event.clientX-rect.left-offsetX)/scale,y:origin.y+(event.clientY-rect.top-offsetY)/scale};
   }
 
   function pointerDown(event:PointerEvent<SVGSVGElement>){
@@ -310,7 +312,8 @@ export default function BoardPage() {
   function pointerMove(event:PointerEvent<SVGSVGElement>){
     if(panRef.current){
       const rect=event.currentTarget.getBoundingClientRect();
-      setOrigin({x:panRef.current.x-(event.clientX-panRef.current.clientX)*2400/zoom/rect.width,y:panRef.current.y-(event.clientY-panRef.current.clientY)*1500/zoom/rect.height});
+      const scale=Math.min(rect.width/(2400/zoom),rect.height/(1500/zoom));
+      setOrigin({x:panRef.current.x-(event.clientX-panRef.current.clientX)/scale,y:panRef.current.y-(event.clientY-panRef.current.clientY)/scale});
       return;
     }
     const point=canvasPoint(event);
@@ -510,7 +513,7 @@ export default function BoardPage() {
               {draft&&<polyline points={(draft.points||[]).map(point=>(draft.x+point.x)+","+(draft.y+point.y)).join(" ")} fill="none" stroke={draft.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>}
             </svg>}
             {connectionStart&&<div className="miro-hint-banner">Выбери второй объект, чтобы соединить их стрелкой <button onClick={()=>setConnectionStart(null)}>Отмена</button></div>}
-            <div className="miro-canvas-tip">Перетаскивай объекты · Пробел/«Рука» — двигать холст · Ctrl+D — дублировать</div>
+            <div className="miro-canvas-tip">Перетаскивай объекты · «Рука» (H) — двигать холст · Ctrl+D — дублировать</div>
           </div>
         </section>
         {(showInspector||showChat)&&<aside className="miro-right-panel">
