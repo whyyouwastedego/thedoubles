@@ -32,9 +32,11 @@ export default function FeedPage(){
   if(p.error){setNotice("Не удалось загрузить публикации: "+p.error.message);return;}
   const rows=(p.data||[]) as unknown as Post[];setPosts(rows);setLikes((l.data||[]) as Like[]);setComments((c.data||[]) as Comment[]);setPeople((allPeople.data||[]) as Profile[]);
   const postIds=rows.map(post=>post.id);
-  const {data:viewRows}=postIds.length?await supabase.from("post_views").select("post_id,user_id").in("post_id",postIds):{data:[]};
-  const viewCounts:Record<string,number>={};(viewRows||[]).forEach((view:any)=>viewCounts[view.post_id]=(viewCounts[view.post_id]||0)+1);setViews(viewCounts);
-  if(postIds.length) await supabase.rpc("record_post_views",{post_ids:postIds});
+  if(postIds.length){
+   const {data:viewRows,error:viewError}=await supabase.rpc("record_post_views",{target_post_ids:postIds});
+   if(viewError){setNotice("Не удалось обновить просмотры: "+viewError.message);}
+   else{const viewCounts:Record<string,number>={};(viewRows||[]).forEach((view:{post_id:string;view_count:number})=>viewCounts[view.post_id]=Number(view.view_count)||0);setViews(viewCounts);}
+  }else setViews({});
   const ids=[...new Set([...rows.map(x=>x.user_id),(c.data||[]).map(x=>x.user_id)].flat())];
   if(ids.length){const {data:peopleRows}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",ids);const map:Record<string,Profile>={};(peopleRows||[]).forEach(x=>map[x.user_id]=x as Profile);setProfiles(map);}
   setNotice("");
