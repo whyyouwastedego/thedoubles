@@ -2095,6 +2095,7 @@ html, body { margin: 0; min-height: 100%; }
   .app-sidebar::-webkit-scrollbar { display: none; }
   .sidebar-brand, .sidebar-caption, .sidebar-group > p, .sidebar-account { display: none !important; }
   .sidebar-group { display: contents; }
+  .app-sidebar .sidebar-group:nth-of-type(4) { display: contents !important; }
   .sidebar-link,
   .sidebar-group .sidebar-link {
     display: flex !important;
