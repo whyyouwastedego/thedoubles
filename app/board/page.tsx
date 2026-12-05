@@ -400,7 +400,6 @@ export default function BoardPage() {
     const id=selected;
     const next=itemsRef.current.filter(item=>item.id!==id&&item.fromId!==id&&item.toId!==id);
     await commit(next);
-    if(mode==="online"&&supabase&&boardId)await supabase.from("board_items").delete().eq("id",id).eq("board_id",boardId);
     setSelected(null);
   }
 
@@ -437,7 +436,15 @@ export default function BoardPage() {
     window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);
   });
 
-  const fitView=()=>{setOrigin({x:0,y:0});setZoom(0.85);};
+  const fitView=()=>{
+    if(!items.length){setOrigin({x:0,y:0});setZoom(.85);return;}
+    const xs=items.flatMap(item=>[item.x,item.x+Math.max(item.w,40)]);
+    const ys=items.flatMap(item=>[item.y,item.y+Math.max(item.h,40)]);
+    const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+    const nextZoom=Math.max(.25,Math.min(1.8,Math.min(2100/(maxX-minX+260),1280/(maxY-minY+220))));
+    setZoom(nextZoom);
+    setOrigin({x:(minX+maxX)/2-1200/nextZoom,y:(minY+maxY)/2-750/nextZoom});
+  };
   const shareLink=async()=>{
     if(!boardId)return;
     const link=window.location.origin+"/board?board="+boardId;
@@ -510,8 +517,8 @@ export default function BoardPage() {
                 <marker id="miro-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#65717f"/></marker>
                 <filter id="miro-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="5" stdDeviation="7" floodColor="#344054" floodOpacity=".12"/></filter>
               </defs>
-              <rect x="-10000" y="-10000" width="22000" height="22000" fill="#f6f7f9"/>
-              {gridVisible&&<rect x="-10000" y="-10000" width="22000" height="22000" fill="url(#miro-grid)"/>}
+              <rect x="-1000000" y="-1000000" width="2000000" height="2000000" fill="#f6f7f9"/>
+              {gridVisible&&<rect x="-1000000" y="-1000000" width="2000000" height="2000000" fill="url(#miro-grid)"/>}
               {items.filter(item=>item.kind==="connector"||item.kind==="line").map(item=>{
                 const from=items.find(value=>value.id===item.fromId),to=items.find(value=>value.id===item.toId);
                 if(!from||!to)return null;
