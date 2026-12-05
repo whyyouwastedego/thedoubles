@@ -82,6 +82,7 @@ export default function FeedPage() {
         .insert({ post_id: post.id, question: pollQuestion.trim() }).select("id").single();
       if (pollError || !poll) {
         await supabase.from("posts").delete().eq("id", post.id);
+        if (uploadedPath) await supabase.storage.from("community-media").remove([uploadedPath]);
         setNotice("Не удалось создать опрос: " + (pollError?.message || "ошибка")); setBusy(false); return;
       }
       const options = pollOptions.map((label, position) => ({ poll_id: poll.id, label: label.trim(), position }))
@@ -89,6 +90,7 @@ export default function FeedPage() {
       const { error: optionsError } = await supabase.from("poll_options").insert(options);
       if (optionsError) {
         await supabase.from("posts").delete().eq("id", post.id);
+        if (uploadedPath) await supabase.storage.from("community-media").remove([uploadedPath]);
         setNotice("Не удалось сохранить варианты опроса: " + optionsError.message); setBusy(false); return;
       }
     }
