@@ -107,13 +107,19 @@ export default function ChessPage() {
   }, []);
   useEffect(() => () => { worker.current?.terminate(); worker.current = null; }, []);
 
-  // Stockfish is loaded only for computer games; online players do not download the engine.
+  // Stockfish is loaded only for computer games; leaving this mode releases the worker.
   useEffect(() => {
-    if (mode !== "computer" || worker.current) return;
-    let engineWorker: Worker | null = null;
+    if (mode !== "computer") {
+      worker.current?.terminate();
+      worker.current = null;
+      engineBusy.current = false;
+      setEngineReady(false);
+      setEngineThinking(false);
+      return;
+    }
+    if (worker.current) return;
     try {
       const engine = new Worker("/stockfish/stockfish-19-lite-single.js");
-      engineWorker = engine;
       worker.current = engine;
       engine.onmessage = (event: MessageEvent<string>) => {
         const line = String(event.data || "");
@@ -122,7 +128,7 @@ export default function ChessPage() {
         if (line.startsWith("bestmove")) {
           engineBusy.current = false;
           setEngineThinking(false);
-          const move = line.split(/\s+/)[1];
+          const move = line.split(/\\s+/)[1];
           if (modeRef.current !== "computer" || !move || move === "(none)" || game.current.fen() !== engineFen.current) return;
           try {
             game.current.move({
@@ -142,8 +148,8 @@ export default function ChessPage() {
       setEngineError("Браузер не смог запустить Stockfish.");
     }
     return () => {
-      engineWorker?.terminate();
-      if (worker.current === engineWorker) worker.current = null;
+      worker.current?.terminate();
+      worker.current = null;
       engineBusy.current = false;
       setEngineReady(false);
       setEngineThinking(false);
