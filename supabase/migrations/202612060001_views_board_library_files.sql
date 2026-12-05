@@ -14,7 +14,7 @@ begin
   returning id into new_board_id;
   insert into public.board_members(board_id, user_id, role)
   values (new_board_id, creator_id, 'owner')
-  on conflict (board_id, user_id) do nothing;
+  on conflict do nothing;
   return new_board_id;
 end;
 $function$;
@@ -56,35 +56,30 @@ $function$;
 revoke all on function public.record_post_views(uuid[]) from public, anon;
 grant execute on function public.record_post_views(uuid[]) to authenticated;
 
--- Keep the existing PDF reader; add a generic attachment slot for EPUB, text,
--- office documents and presentations. Non-PDF files are downloadable attachments.
+-- Reuse the existing literature-pdfs bucket and its existing RLS policies.
+-- PDF files remain readable in-browser; other supported formats are downloadable.
 alter table public.literature add column if not exists attachment_path text;
 alter table public.literature add column if not exists attachment_name text;
 alter table public.literature add column if not exists attachment_type text;
 
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('literature-pdfs', 'literature-pdfs', true, 104857600, array[
-  'application/epub+zip','text/plain','text/markdown','application/rtf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/msword','application/vnd.oasis.opendocument.text',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/pdf'
-])
-on conflict (id) do update set public = excluded.public,
-  file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
-
-drop policy if exists "Public can read literature PDFs" on storage.objects;
-create policy "Public can read literature PDFs" on storage.objects
-  for select to public using (bucket_id = 'literature-pdfs');
-drop policy if exists "Catalog editors upload literature PDFs" on storage.objects;
-create policy "Catalog editors upload literature PDFs" on storage.objects
-  for insert to authenticated with check (
-    bucket_id = 'literature-pdfs' and public.is_librarian()
-    and (storage.foldername(name))[1] = auth.uid()::text
-  );
-drop policy if exists "Admins delete literature PDFs" on storage.objects;
-create policy "Admins delete literature PDFs" on storage.objects
-  for delete to authenticated using (bucket_id = 'literature-pdfs' and public.is_admin());
+update storage.buckets
+set public = true,
+    file_size_limit = 52428800,
+    allowed_mime_types = array[
+      'application/pdf',
+      'application/epub+zip',
+      'application/x-mobipocket-ebook',
+      'application/vnd.amazon.ebook',
+      'application/vnd.amazon.mobi8-ebook',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.oasis.opendocument.text',
+      'application/rtf',
+      'text/rtf',
+      'text/plain',
+      'text/markdown',
+      'text/html'
+    ]
+where id = 'literature-pdfs';
 
 commit;
