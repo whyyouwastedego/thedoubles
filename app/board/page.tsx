@@ -33,7 +33,8 @@ export default function BoardPage() {
   const [members,setMembers] = useState<string[]>([]);
   const [memberProfiles,setMemberProfiles]=useState<Record<string,BoardPerson>>({});
   const [boardMessages,setBoardMessages]=useState<BoardMessage[]>([]);
-  const [boardDraft,setBoardDraft]=useState("");\n  const [onlineIds,setOnlineIds]=useState<string[]>([]);
+  const [boardDraft,setBoardDraft]=useState("");
+  const [onlineIds,setOnlineIds]=useState<string[]>([]);
   const [busy,setBusy] = useState(false);
   const [imageBusy,setImageBusy] = useState(false);
   const itemsRef = useRef<Item[]>([]);
