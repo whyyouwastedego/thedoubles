@@ -7,20 +7,7 @@
       <div class="topbar-left">
         <button class="wordmark" id="brandBtn" type="button">THE DOUBLE</button>
       </div>
-      <nav class="topbar-nav" aria-label="Разделы приложения">
-        <button class="nav-cell active" data-view="cipher" type="button">Шифратор</button>
-        <button class="nav-cell" data-view="detect" type="button">
-          <span class="detect-dot" aria-hidden="true"></span>
-          Автодетект
-        </button>
-        <button class="nav-cell" data-view="enigma" type="button">Энигма</button>
-        <button class="nav-cell" data-view="catalogue" type="button">Каталог</button>
-        <a class="nav-cell" href="/keys" style="text-decoration:none">Ключи</a>
-        <a class="nav-cell" href="/passwords" style="text-decoration:none">Пароли</a>
-        <a class="nav-cell" href="/files" style="text-decoration:none">Файлы</a>
-        <a class="nav-cell" href="/library" style="text-decoration:none">Библиотека</a>
-        <a class="nav-cell" href="/account" style="text-decoration:none">Аккаунт</a>
-      </nav>
+      <nav class="topbar-nav" aria-label="Навигация"><a class="nav-cell" href="/account" style="text-decoration:none">Войти / Регистрация</a></nav>
     </header>
 
     
@@ -36,8 +23,8 @@
         <div class="console-controls">
           <select class="field-select" id="cipherSelect" aria-label="Выбор шифра"></select>
           <div class="mode-toggle" role="group" aria-label="Режим работы">
-            <button class="mode-btn active" id="modeEncode" type="button">Шифровать</button>
-            <button class="mode-btn" id="modeDecode" type="button">Дешифровать</button>
+            <button class="mode-btn" id="modeEncode" type="button" hidden>Шифровать</button>
+            <button class="mode-btn active" id="modeDecode" type="button">Дешифровать</button>
           </div>
         </div>
       </div>
@@ -55,7 +42,7 @@
               </button>
             </div>
           </div>
-          <textarea class="pane-textarea" id="inputText" placeholder="Введите текст для шифрования…">Встреча у старого маяка в 21:00. Передайте пакет курьеру.</textarea>
+          <textarea class="pane-textarea" id="inputText" placeholder="Вставьте текст для расшифровки…"></textarea>
         </section>
 
         
@@ -104,7 +91,7 @@
             </button>
           </div>
 
-          <div class="tb-spacer"></div><button class="btn-light" id="runBtn" type="button">Зашифровать</button>
+          <div class="tb-spacer"></div><button class="btn-light" id="runBtn" type="button">Расшифровать</button>
         </aside><section class="pane">
           <div class="pane-head">
             <span class="pane-label">Результат</span>
