@@ -2096,9 +2096,7 @@ html, body { margin: 0; min-height: 100%; }
   .sidebar-brand, .sidebar-caption, .sidebar-group > p, .sidebar-account { display: none !important; }
   .sidebar-group { display: contents; }
   .sidebar-link,
-  .sidebar-group .sidebar-link,
-  .sidebar-group:nth-of-type(3) .sidebar-link:nth-of-type(n+4),
-  .sidebar-group:nth-of-type(4) {
+  .sidebar-group .sidebar-link, {
     display: flex !important;
     flex: 0 0 68px;
     width: 68px;
@@ -2193,9 +2191,7 @@ html, body { margin: 0; min-height: 100%; }
   .tool-topbar nav { width: 100%; gap: 10px; }
 }
 @media (max-width: 380px) {
-  .sidebar-link, .sidebar-group .sidebar-link,
-  .sidebar-group:nth-of-type(3) .sidebar-link:nth-of-type(n+4),
-  .sidebar-group:nth-of-type(4) { flex-basis: 62px; width: 62px; min-width: 62px; }
+  .sidebar-link, .sidebar-group .sidebar-link, { flex-basis: 62px; width: 62px; min-width: 62px; }
   .app-sidebar { padding-inline: 5px; gap: 3px; }
   .feed-post { padding: 11px; }
   .chess-mode-tabs button { font-size: 11px; padding-inline: 7px; }
