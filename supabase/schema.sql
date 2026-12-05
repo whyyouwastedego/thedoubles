@@ -208,12 +208,6 @@ create policy "Users can start conversations"
 on public.conversations for insert to authenticated
 with check ((select auth.uid()) = user_one and user_one <> user_two);
 
-drop policy if exists "Participants can update conversations" on public.conversations;
-create policy "Participants can update conversations"
-on public.conversations for update to authenticated
-using ((select auth.uid()) = user_one or (select auth.uid()) = user_two)
-with check ((select auth.uid()) = user_one or (select auth.uid()) = user_two);
-
 drop policy if exists "Participants can read messages" on public.messages;
 create policy "Participants can read messages"
 on public.messages for select to authenticated
@@ -234,3 +228,23 @@ with check (
       and ((select auth.uid()) = c.user_one or (select auth.uid()) = c.user_two)
   )
 );
+
+-- Keep conversation ordering current without granting clients broad UPDATE access.
+create or replace function public.touch_conversation_on_message()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.conversations
+  set updated_at = now()
+  where id = new.conversation_id;
+  return new;
+end;
+$$;
+
+drop trigger if exists touch_conversation_after_message on public.messages;
+create trigger touch_conversation_after_message
+after insert on public.messages
+for each row execute procedure public.touch_conversation_on_message();
