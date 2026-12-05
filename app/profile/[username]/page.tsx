@@ -9,6 +9,9 @@ type Profile = { user_id:string; username:string; display_name:string; avatar_ur
 type PollOption = { id:string; label:string; position:number };
 type Poll = { id:string; question:string; poll_options:PollOption[] };
 type Post = { id:string; user_id:string; content:string; image_url:string|null; created_at:string; post_polls:Poll[]|Poll|null };
+type Like = { post_id:string; user_id:string };
+type Comment = { id:string; post_id:string; user_id:string; content:string; created_at:string };
+type Person = { user_id:string; username:string; display_name:string; avatar_url:string|null; is_verified:boolean };
 
 const socials = [
   ["telegram_url","Telegram"],["github_url","GitHub"],["discord_url","Discord"],["max_url","MAX"]
@@ -22,6 +25,12 @@ export default function PublicProfilePage() {
   const [isOwner,setIsOwner] = useState(false);
   const [pinnedPost,setPinnedPost] = useState<string|null>(null);
   const [busy,setBusy] = useState(false);
+  const [userId,setUserId] = useState("");
+  const [isAdmin,setIsAdmin] = useState(false);
+  const [likes,setLikes] = useState<Like[]>([]);
+  const [comments,setComments] = useState<Comment[]>([]);
+  const [commentDrafts,setCommentDrafts] = useState<Record<string,string>>({});
+  const [people,setPeople] = useState<Record<string,Person>>({});
   const [notice,setNotice] = useState("Загружаем профиль…");
 
   useEffect(() => {
@@ -42,7 +51,22 @@ export default function PublicProfilePage() {
         .eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(100);
       if (!active) return;
       if (postError) setNotice("Не удалось загрузить публикации: " + postError.message);
-      else { setPosts((rows||[]) as unknown as Post[]); setNotice(""); }
+      else {
+        const postRows=(rows||[]) as unknown as Post[];
+        setPosts(postRows);
+        setUserId(auth.user?.id||"");
+        const [{data:likeRows},{data:commentRows},{data:adminFlag}] = await Promise.all([
+          supabase.from("post_likes").select("post_id,user_id"),
+          postRows.length ? supabase.from("post_comments").select("id,post_id,user_id,content,created_at").in("post_id",postRows.map(x=>x.id)).order("created_at",{ascending:true}) : Promise.resolve({data:[]}),
+          supabase.rpc("is_admin")
+        ]);
+        const loadedComments=(commentRows||[]) as Comment[];
+        setLikes((likeRows||[]) as Like[]); setComments(loadedComments); setIsAdmin(adminFlag===true);
+        const ids=[...new Set([data.user_id,...loadedComments.map(x=>x.user_id)])];
+        const {data:peopleRows}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",ids);
+        const map:Record<string,Person>={}; (peopleRows||[]).forEach(person=>map[person.user_id]=person as Person);
+        setPeople(map); setNotice("");
+      }
     }
     load();
     return () => { active = false; };
