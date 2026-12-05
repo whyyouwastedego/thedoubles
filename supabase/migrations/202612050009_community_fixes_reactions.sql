@@ -50,6 +50,25 @@ create policy "Owners add themselves as board member" on public.board_members
 grant insert on public.boards to authenticated;
 grant insert, select on public.board_members to authenticated;
 
+create or replace function public.create_shared_board(board_name text default 'Новая доска')
+returns uuid language plpgsql security definer set search_path = ''
+as $
+declare
+  new_board_id uuid;
+  creator_id uuid := auth.uid();
+begin
+  if creator_id is null then raise exception 'Authentication required'; end if;
+  insert into public.boards(name, owner_id)
+  values (left(coalesce(nullif(trim(board_name), ''), 'Новая доска'), 120), creator_id)
+  returning id into new_board_id;
+  insert into public.board_members(board_id, user_id, role)
+  values (new_board_id, creator_id, 'owner');
+  return new_board_id;
+end;
+$;
+revoke all on function public.create_shared_board(text) from public, anon;
+grant execute on function public.create_shared_board(text) to authenticated;
+
 create table if not exists public.message_reactions (
   id uuid primary key default gen_random_uuid(),
   message_id uuid not null references public.messages(id) on delete cascade,
