@@ -20,6 +20,13 @@ type OnlineGame = {
   updated_at: string;
 };
 
+function ChessModeIcon({type}:{type:"engine"|"online"|"local"}) {
+  const common={width:18,height:18,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.7,strokeLinecap:"round" as const,strokeLinejoin:"round" as const,"aria-hidden":true as const};
+  if(type==="engine") return <svg {...common}><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M9 2.8v3.1M15 2.8v3.1M9 18.1v3.1M15 18.1v3.1M2.8 9h3.1M2.8 15h3.1M18.1 9h3.1M18.1 15h3.1"/><path d="M10 10h4v4h-4z"/></svg>;
+  if(type==="online") return <svg {...common}><circle cx="12" cy="12" r="9"/><path d="M3.5 9h17M3.5 15h17M12 3c2.2 2.4 3.2 5.4 3.2 9S14.2 18.6 12 21c-2.2-2.4-3.2-5.4-3.2-9S9.8 5.4 12 3Z"/></svg>;
+  return <svg {...common}><rect x="2.8" y="3.5" width="18.4" height="13.4" rx="2"/><path d="M8 21h8M12 16.9V21"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/><path d="M6.8 13.5c.8-1.2 1.5-1.7 2.2-1.7s1.4.5 2.2 1.7M12.8 13.5c.8-1.2 1.5-1.7 2.2-1.7s1.4.5 2.2 1.7"/></svg>;
+}
+
 const files = "abcdefgh";
 function ChessPiece({type,color}:{type:string;color:"w"|"b"}) {
   const gradientId=useId().replace(/:/g,"");
@@ -423,10 +430,10 @@ export default function ChessPage() {
           <div><h1>Шахматы</h1><p className="tool-intro">Играй с Stockfish, с другом на одном устройстве или онлайн по ссылке.</p></div>
           <a className="tool-secondary" href="/games">← Игры</a>
         </div>
-        <div className="chess-mode-tabs">
-          <button className={mode === "computer" ? "active" : ""} onClick={() => { setMode("computer"); setOnlineGame(null); resetLocal("computer"); }}>🤖 Stockfish</button>
-          <button className={mode === "online" ? "active" : ""} onClick={() => setMode("online")}>◎ Онлайн</button>
-          <button className={mode === "local" ? "active" : ""} onClick={() => { setMode("local"); setOnlineGame(null); resetLocal("local"); }}>♟ За одним экраном</button>
+        <div className="chess-mode-tabs" role="group" aria-label="Режим игры">
+          <button type="button" aria-pressed={mode === "computer"} className={mode === "computer" ? "active" : ""} onClick={() => { setMode("computer"); setOnlineGame(null); resetLocal("computer"); }}><ChessModeIcon type="engine"/><span>Stockfish</span></button>
+          <button type="button" aria-pressed={mode === "online"} className={mode === "online" ? "active" : ""} onClick={() => setMode("online")}><ChessModeIcon type="online"/><span>Онлайн</span></button>
+          <button type="button" aria-pressed={mode === "local"} className={mode === "local" ? "active" : ""} onClick={() => { setMode("local"); setOnlineGame(null); resetLocal("local"); }}><ChessModeIcon type="local"/><span>За одним экраном</span></button>
         </div>
         {mode === "computer" && <div className="chess-engine-settings">
           <label>Сила Stockfish
