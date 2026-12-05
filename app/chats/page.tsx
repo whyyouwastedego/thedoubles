@@ -96,7 +96,6 @@ export default function ChatsPage() {
     else {
       setDraft("");
       await loadMessages(active.id);
-      await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", active.id);
       await loadConversations(userId);
     }
     setBusy(false);
