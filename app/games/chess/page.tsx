@@ -142,7 +142,7 @@ export default function ChessPage() {
       worker.current = engine;
       engine.onmessage = (event: MessageEvent<string>) => {
         if (!active) return;
-        const messages = String(event.data ?? "").split(/\r?\n/.map(item => item.trim()).filter(Boolean);
+        const messages = String(event.data ?? "").split(/\r?\n/).map(item => item.trim()).filter(Boolean);
         for (const line of messages) {
           if (line === "uciok") {
             engine.postMessage("isready");
