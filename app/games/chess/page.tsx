@@ -375,18 +375,19 @@ export default function ChessPage() {
         </div>}
         <div className="chess-layout">
           <div className="chess-board-wrap">
-            <div className="chess-player-strip"><span className="chess-player-avatar dark-avatar">{mode === "computer" ? "♟" : onlineGame?.black_id ? "♟" : "?"}</span><span><strong>{mode === "computer" ? "Stockfish 19" : mode === "online" ? "Чёрные" : "Игрок 2"}</strong><small>{mode === "computer" ? levels[level].name : mode === "online" ? onlineGame?.black_id ? "Соперник подключён" : "Ожидание игрока" : "Чёрные фигуры"}</small></span></div>
-            <div className="chess-board" role="grid" aria-label="Шахматная доска">{board.flatMap((rank,row) => rank.map((piece,col) => {
-              const square = (files[col] + (8-row)) as Square;
+            <div className="chess-player-strip"><span className="chess-player-avatar dark-avatar">{mode === "computer" ? "♟" : onlineGame?.black_id ? "♟" : "?"}</span><span><strong>{mode === "computer" ? "Stockfish 19" : mode === "online" && playerColor === "b" ? "Белые" : "Чёрные"}</strong><small>{mode === "computer" ? levels[level].name : mode === "online" ? onlineGame?.black_id ? (playerColor === "b" ? "Соперник подключён" : "Ты играешь белыми") : "Ожидание игрока" : "Чёрные фигуры"}</small></span></div>
+            <div className="chess-board" role="grid" aria-label="Шахматная доска">{(mode === "online" && playerColor === "b" ? board.slice().reverse() : board).flatMap((rank,row) => (mode === "online" && playerColor === "b" ? rank.slice().reverse() : rank).map((piece,col) => {
+              const flipped = mode === "online" && playerColor === "b";
+              const square = (files[flipped ? 7-col : col] + (flipped ? row+1 : 8-row)) as Square;
               const dark = (row + col) % 2 === 1;
               const target = targets.includes(square);
               return <button key={square} type="button" role="gridcell" aria-label={square} className={"chess-square " + (dark ? "dark" : "light") + (selected === square ? " selected" : "") + (target ? " target" : "")} onClick={() => clickSquare(square)}>
                 {piece && <span className={"chess-piece " + (piece.color === "w" ? "white-piece" : "black-piece")}>{glyph[piece.color + piece.type]}</span>}
                 {target && !piece && <span className="chess-dot"/>}{target && piece && <span className="chess-capture"/>}
-                {col === 0 && <small className="chess-rank">{8-row}</small>}{row === 7 && <small className="chess-file">{files[col]}</small>}
+                {col === 0 && <small className="chess-rank">{flipped ? row+1 : 8-row}</small>}{row === 7 && <small className="chess-file">{files[flipped ? 7-col : col]}</small>}
               </button>;
             }))}</div>
-            <div className="chess-player-strip"><span className="chess-player-avatar light-avatar">♙</span><span><strong>{mode === "computer" ? "Ты" : mode === "online" ? "Белые" : "Игрок 1"}</strong><small>{mode === "online" ? "Создатель комнаты" : "Белые фигуры"}</small></span></div>
+            <div className="chess-player-strip"><span className="chess-player-avatar light-avatar">♙</span><span><strong>{mode === "computer" ? "Ты" : mode === "online" && playerColor === "b" ? "Чёрные" : "Белые"}</strong><small>{mode === "online" ? playerColor === "b" ? "Ты играешь чёрными" : "Создатель комнаты" : "Белые фигуры"}</small></span></div>
           </div>
           <aside className="chess-panel">
             <div className="chess-turn"><span className={"turn-indicator " + (current.turn() === "w" ? "white-turn" : "black-turn")}/><strong>{onlineGame?.status === "waiting" ? "Ждём соперника" : status}</strong></div>
