@@ -40,7 +40,7 @@ export default function BoardPage() {
 
   const persist = useCallback(async (next: Item[]) => {
     if (mode === "offline") {
-      try { window.localStorage.setItem(LOCAL_KEY, JSON.stringify(next)); setNotice("Сохранено на этом устройстве"); }
+      try { window.localStorage.setItem(LOCAL_KEY, JSON.stringify(next.map(item=>{const {imageUrl,...stored}=item;return stored;}))); setNotice("Сохранено на этом устройстве"); }
       catch { setNotice("Не удалось сохранить данные в браузере"); }
       return;
     }
@@ -54,7 +54,7 @@ export default function BoardPage() {
 
   const refresh = useCallback(async () => {
     if (mode === "offline") {
-      try { const raw=window.localStorage.getItem(LOCAL_KEY); setItems(raw?JSON.parse(raw) as Item[]:[]); }
+      try { const raw=window.localStorage.getItem(LOCAL_KEY); const stored=raw?JSON.parse(raw) as Item[]:[]; setItems(stored.map(item=>item.kind==="image"?{...item,imageUrl:item.imageData}:item)); }
       catch { setItems([]); setNotice("Не удалось прочитать локальную доску"); }
       setLoading(false); return;
     }
@@ -99,7 +99,7 @@ export default function BoardPage() {
 
   function point(event: React.PointerEvent<SVGSVGElement>) {
     const rect=event.currentTarget.getBoundingClientRect();
-    return {x:(event.clientX-rect.left)/rect.width*2400,y:(event.clientY-rect.top)/rect.height*1500};
+    const view=event.currentTarget.viewBox.baseVal;\n    return {x:(event.clientX-rect.left)/rect.width*view.width,y:(event.clientY-rect.top)/rect.height*view.height};
   }
 
   function pointerDown(event: React.PointerEvent<SVGSVGElement>) {
@@ -109,7 +109,7 @@ export default function BoardPage() {
     if(tool==="line") {
       if(!id) return;
       const targetItem=items.find(v=>v.id===id);
-      if(!targetItem || !["note","text","rect","ellipse"].includes(targetItem.kind)) return;
+      if(!targetItem || !["note","text","rect","ellipse","image"].includes(targetItem.kind)) return;
       if(!connectionStart) { setConnectionStart(id); setSelected(id); setNotice("Выберите второй блок для соединения"); }
       else if(connectionStart!==id) {
         const connector:Item={id:crypto.randomUUID(),kind:"connector",x:0,y:0,w:0,h:0,color,fromId:connectionStart,toId:id};
