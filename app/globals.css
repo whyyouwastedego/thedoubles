@@ -1685,3 +1685,15 @@ html, body { margin: 0; min-height: 100%; }
 .app-main .app-shell{padding:0;min-height:calc(100vh - 66px)}
 .app-main .feed-author>a{display:inline-flex;align-items:center;gap:4px;line-height:1.25;vertical-align:middle}
 .app-main .feed-author>a .verified-badge{align-self:center;top:0}
+
+
+/* Compact community controls and Telegram-like message reactions */
+.feed-toolbar,.tool-library-create{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:12px 0}
+.tool-icon-button{width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line-hair);background:var(--bg-field);color:var(--ink-primary);font-size:22px;cursor:pointer;border-radius:50%;flex:0 0 auto}
+.tool-icon-button:hover{background:var(--bg-active);border-color:var(--line-strong)}
+.chat-reactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.chat-reaction{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid var(--line-hair);border-radius:14px;background:transparent;color:var(--ink-primary);font-size:13px;cursor:pointer}
+.chat-reaction.active{border-color:var(--brass);background:var(--bg-active)}
+.chat-reaction small{font-size:10px;color:var(--ink-secondary)}
+.post-share-chat{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.post-share-chat select,.book-share-row select{min-width:180px;max-width:100%}
