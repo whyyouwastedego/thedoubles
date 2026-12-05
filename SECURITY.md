@@ -78,3 +78,8 @@ Apply `202612050008_literature_pdf_reader.sql` after migration 007. It adds `lit
 ## Community fixes, message reactions and admin badge controls
 
 Apply `202612050009_community_fixes_reactions.sql` after migration 008. It removes the legacy direct-chat pair constraint that otherwise blocks group conversation inserts, while retaining a unique partial index for one-to-one chats. It adds owner-scoped board creation and a security-definer check for adding the creator as the first board member. It also creates member-only message reactions and the admin-only `admin_set_user_verified` RPC used to grant or revoke profile verification. Do not edit `profiles.is_verified` directly from client code.
+
+
+### Migration 010 — community chat and board hotfix
+
+Apply `202612050010_community_chat_board_hotfix.sql` after migration 009. It removes the unused `message_reactions` table, removes legacy pair-only uniqueness that blocks group chats, recreates the group-chat and shared-board RPCs with authenticated-only execution, and asks PostgREST to reload its schema cache. This migration is idempotent and should be applied once through the Supabase SQL Editor.
