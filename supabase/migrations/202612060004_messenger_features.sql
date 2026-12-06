@@ -269,6 +269,20 @@ $$;
 revoke all on function public.request_friend(uuid) from public, anon;
 grant execute on function public.request_friend(uuid) to authenticated;
 
+-- Ensure the reactions table exists even when the older community migration
+-- (202612050009_community_fixes_reactions.sql) was not applied separately.
+create table if not exists public.message_reactions (
+  id uuid primary key default gen_random_uuid(),
+  message_id uuid not null references public.messages(id) on delete cascade,
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  emoji text not null check (emoji in ('❤️','👍','👎','😂','🔥','😮','😢','🎉')),
+  created_at timestamptz not null default now(),
+  unique (message_id, user_id, emoji)
+);
+create index if not exists message_reactions_message_idx
+  on public.message_reactions(message_id);
+
 -- Reaction policies must work for new direct chats as well as group chats.
 alter table public.message_reactions enable row level security;
 drop policy if exists "Conversation members read message reactions" on public.message_reactions;
