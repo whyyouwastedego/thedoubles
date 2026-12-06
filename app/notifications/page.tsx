@@ -9,7 +9,8 @@ type Person = { username:string; display_name:string; avatar_url:string|null; is
 const labels:Record<string,string> = {
   post_like:"оценил вашу публикацию",
   post_comment:"оставил комментарий к вашей публикации",
-  friend_request:"отправил заявку в друзья",\n  friend_accepted:"принял вашу заявку в друзья",
+  friend_request:"отправил заявку в друзья",
+  friend_accepted:"принял вашу заявку в друзья",
   poll_vote:"проголосовал в вашем опросе"
 };
 
