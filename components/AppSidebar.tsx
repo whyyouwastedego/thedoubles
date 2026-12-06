@@ -67,7 +67,7 @@ export default function AppSidebar() {
             <p>{group}</p>
             {groupLinks.map((link) => {
               const href = link.label === "Мой профиль" ? profilePath : link.href;
-              const active = pathname === href || (link.label === "Мой профиль" && pathname.startsWith("/profile/"));
+              const active = pathname === href || (link.href === "/tools" && pathname.startsWith("/tools/")) || (link.label === "Мой профиль" && pathname.startsWith("/profile/"));
               return (
                 <a key={link.label} href={href} className={active ? "sidebar-link active" : "sidebar-link"}>
                   <span className="sidebar-icon"><SidebarIcon name={link.icon} /></span>
