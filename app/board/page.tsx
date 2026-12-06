@@ -57,10 +57,11 @@ function connectorBoundary(item:Item,ux:number,uy:number,padding:number){
  else distance=Math.min(Math.abs(ux)>0.0001?halfW/Math.abs(ux):Infinity,Math.abs(uy)>0.0001?halfH/Math.abs(uy):Infinity);
  return {x:item.x+item.w/2+ux*(distance+padding),y:item.y+item.h/2+uy*(distance+padding)};
 }
-function escapeMarkdown(value:string){return value.replace(/\\/g,"\\\\").replace(/([*_{}\\[\\]()#+.!|>])/g,"\\\\$1");}
-\nfunction BoardWorkspace() {
+function escapeMarkdown(value:string){
+ return value.replaceAll("\\\\","\\\\\\\\").replaceAll("*","\\\\*").replaceAll("_","\\\\_").replaceAll("[","\\\\[").replaceAll("]","\\\\]").replaceAll("#","\\\\#").replaceAll(">","\\\\>");
+}\nfunction BoardWorkspace() {
   const [boardAccess,setBoardAccess] = useState<"checking"|"allowed"|"denied">("checking");
-  const [mode,setMode] = useState<"offline"|"online">("offline");
+  const [mode,setMode] = useState<"offline"|"online">("offline");\n  useEffect(()=>{if(new URLSearchParams(window.location.search).get("mode")==="shared")setMode("online");},[]);
   const [items,setItems] = useState<Item[]>([]);
   const [tool,setTool] = useState<Tool>("select");
   const [color,setColor] = useState(COLORS[0]);
