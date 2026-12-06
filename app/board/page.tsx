@@ -58,10 +58,12 @@ function connectorBoundary(item:Item,ux:number,uy:number,padding:number){
  return {x:item.x+item.w/2+ux*(distance+padding),y:item.y+item.h/2+uy*(distance+padding)};
 }
 function escapeMarkdown(value:string){
- return value.replaceAll("\\\\","\\\\\\\\").replaceAll("*","\\\\*").replaceAll("_","\\\\_").replaceAll("[","\\\\[").replaceAll("]","\\\\]").replaceAll("#","\\\\#").replaceAll(">","\\\\>");
-}\nfunction BoardWorkspace() {
+ return value.split("\\").join("\\\\").split("*").join("\\*").split("_").join("\\_").split("[").join("\\[").split("]").join("\\]").split("#").join("\\#").split(">").join("\\>");
+}
+function BoardWorkspace() {
   const [boardAccess,setBoardAccess] = useState<"checking"|"allowed"|"denied">("checking");
-  const [mode,setMode] = useState<"offline"|"online">("offline");\n  useEffect(()=>{if(new URLSearchParams(window.location.search).get("mode")==="shared")setMode("online");},[]);
+  const [mode,setMode] = useState<"offline"|"online">("offline");
+  useEffect(()=>{if(new URLSearchParams(window.location.search).get("mode")==="shared")setMode("online");},[]);
   const [items,setItems] = useState<Item[]>([]);
   const [tool,setTool] = useState<Tool>("select");
   const [color,setColor] = useState(COLORS[0]);
@@ -497,7 +499,7 @@ function escapeMarkdown(value:string){
       const lines:string[]=["# "+title,"","> Отчёт расследования · THE DOUBLE","","| Параметр | Значение |","| --- | --- |","| Сформирован | "+new Date(stamp).toLocaleString("ru-RU")+" |","| Материалов | "+materialItems.length+" |","| Связей | "+connections.length+" |","","## Материалы",""];
       if(!materialItems.length)lines.push("_Материалы не добавлены._","");
       materialItems.forEach((item,index)=>{
-        const heading=(item.text||"Без названия").replace(/\\s+/g," ").slice(0,120);
+        const heading=(item.text||"Без названия").replace(/\s+/g," ").slice(0,120);
         lines.push("### "+(index+1)+". "+escapeMarkdown(heading),"");
         lines.push("- **Тип:** "+item.kind,"- **Координаты:** "+Math.round(item.x)+", "+Math.round(item.y),"- **Размер:** "+Math.round(item.w)+" × "+Math.round(item.h)+" px");
         if(item.color)lines.push("- **Цвет:** "+item.color);
@@ -514,7 +516,7 @@ function escapeMarkdown(value:string){
         const b=(to?.text||to?.kind||"Неизвестный объект").replace(/\\s+/g," ").trim();
         lines.push((index+1)+". **"+escapeMarkdown(a)+"** → **"+escapeMarkdown(b)+"**");
       });
-      lines.push("","---","_Конец отчёта._");return lines.join("\\n");
+      lines.push("","---","_Конец отчёта._");return lines.join("\n");
     })():"";
     const content=format==="json"?JSON.stringify(payload,null,2):report;
     const blob=new Blob([content],{type:format==="json"?"application/json":"text/markdown;charset=utf-8"});
