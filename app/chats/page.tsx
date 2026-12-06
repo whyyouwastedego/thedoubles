@@ -431,7 +431,7 @@ export default function ChatsPage() {
               return <button className={active?.id === c.id ? "chat-person chat-conversation active" : "chat-person chat-conversation"} key={c.id} onClick={() => { setActive(c); setMessageSearch(""); setShowPeople(false); }}>
                 <span className="chat-avatar">{c.is_group ? "◎" : person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}</span>
                 <span className="chat-conversation-copy">
-                  <strong>{c.is_group ? (c.group_name || "Групповой чат") : person?.display_name || "Участник"} {!c.is_group && person?.is_verified&&<span className="verified-badge">✓</span>}</strong>
+                  <strong>{c.is_group ? (c.group_name || "Групповой чат") : person?.display_name || "Участник"} {!c.is_group && person?.is_verified&&<span className="verified-badge" title="Официальный аккаунт">✓</span>}</strong>
                   <small>{preview ? (preview.sender_id === userId ? "Вы: " : "") + (preview.body || (preview.attachment_name ? "Фото" : "Вложение")) : c.is_group ? "Групповой чат" : "Начните общение"}</small>
                 </span>
                 {pinnedConversationIds.includes(c.id) && <span className="chat-pinned-mark" title="Закреплённый чат">◆</span>}{preview && <time className="chat-list-time">{new Date(preview.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</time>}
@@ -461,7 +461,7 @@ export default function ChatsPage() {
               <div className="chat-group-picks">
                 {profiles.map(person => <label key={person.user_id}>
                   <input type="checkbox" checked={selectedMembers.includes(person.user_id)} onChange={event => setSelectedMembers(current => event.target.checked ? [...current, person.user_id] : current.filter(id => id !== person.user_id))}/>
-                  <span>{person.display_name}{person.is_verified ? <span className="verified-badge" aria-label="Подтверждённый профиль"/> : null}</span>
+                  <span>{person.display_name}{person.is_verified ? <span className="verified-badge" title="Официальный аккаунт"/> : null}</span>
                 </label>)}
               </div>
               <button type="button" className="tool-primary" disabled={busy || selectedMembers.length < 2} onClick={createGroup}>Создать группу</button>
@@ -470,7 +470,7 @@ export default function ChatsPage() {
             <div className="chat-people">{filtered.map(person => <div className="chat-discover-person" key={person.user_id}>
               <a className="chat-discover-identity" href={"/profile/"+encodeURIComponent(person.username)}>
                 <span className="chat-avatar">{person.avatar_url ? <img src={person.avatar_url} alt=""/> : (person.display_name || "?").slice(0,1).toUpperCase()}</span>
-                <span><strong>{person.display_name} {person.is_verified&&<span className="verified-badge">✓</span>}</strong><small>@{person.username}{person.messages_friends_only ? " · сообщения для друзей" : ""}</small></span>
+                <span><strong>{person.display_name} {person.is_verified&&<span className="verified-badge" title="Официальный аккаунт">✓</span>}</strong><small>@{person.username}{person.messages_friends_only ? " · сообщения для друзей" : ""}</small></span>
               </a>
               <button type="button" className="tool-secondary" onClick={() => void openChat(person.user_id)} disabled={busy}>Написать</button>
             </div>)}</div>
@@ -481,7 +481,7 @@ export default function ChatsPage() {
             <div className="chat-window-head">
               <div className="chat-window-head-leading">
                 <button type="button" className="chat-back-button" onClick={() => setActive(null)} aria-label="Назад к списку чатов">←</button>
-                <div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div>
+                <div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge" title="Официальный аккаунт">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div>
               </div>
               <div className="chat-direct-actions"><button type="button" className="tool-secondary" onClick={() => void togglePin()}>{pinnedConversationIds.includes(active.id) ? "Открепить чат" : "Закрепить чат"}</button>{!active.is_group && <button type="button" className="tool-secondary" onClick={() => void toggleBlock()} disabled={activeBlocked && !blockedUserIds.includes(active.user_one === userId ? active.user_two : active.user_one)}>{blockedUserIds.includes(active.user_one === userId ? active.user_two : active.user_one) ? "Разблокировать" : activeBlocked ? "Вас заблокировали" : "Заблокировать"}</button>}</div>
                {active.is_group && <div className="chat-group-actions">{active.created_by === userId
