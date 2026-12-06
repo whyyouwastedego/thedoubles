@@ -110,7 +110,7 @@ export default function PublicProfilePage() {
      setViews(current=>({...current,[postId]:count}));
     });
    });
-  },{threshold:0.45});
+  },{threshold:0.15});
   document.querySelectorAll<HTMLElement>(".profile-view-post[data-post-id]").forEach(node=>observer.observe(node));
   return()=>observer.disconnect();
  },[posts,userId]);
