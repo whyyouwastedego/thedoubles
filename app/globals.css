@@ -1681,7 +1681,7 @@ html, body { margin: 0; min-height: 100%; }
 .book-pdf-reader iframe{display:block;width:100%;height:min(78vh,900px);min-height:520px;border:0;background:#fff}
 
 /* Legacy decryptor and all tool headers defer to the workspace sidebar. */
-.app-main .tool-topbar,.app-main .topbar{display:none!important}
+.app-main header[class*="topbar"],\n.app-main .tool-topbar,.app-main .topbar{display:none!important}
 .app-main .app-shell{padding:0;min-height:calc(100vh - 66px)}
 .app-main .feed-author>a{display:inline-flex;align-items:center;gap:4px;line-height:1.25;vertical-align:middle}
 .app-main .feed-author>a .verified-badge{align-self:center;top:0}
@@ -3298,3 +3298,26 @@ html, body { margin: 0; min-height: 100%; }
  .feature-bookmark-meta{display:grid;gap:4px}
  .feature-bookmark-actions{align-items:flex-start;flex-direction:column}
 }
+
+/* Refined decryptor console and updated public landing grid */
+.decrypt-legacy-shell{background:var(--bg-page);color:var(--ink-primary);min-height:100vh}
+.decrypt-legacy-shell .app-shell{padding:0;min-height:100vh;background:transparent}
+.decrypt-legacy-shell .instrument-panel{max-width:none;width:100%;border:0;background:transparent}
+.decrypt-legacy-shell .console-header{padding:24px clamp(16px,3vw,34px);background:var(--bg-pane);border-bottom:1px solid var(--line-hair)}
+.decrypt-legacy-shell .section-title{font-size:clamp(24px,3vw,34px);font-weight:600;letter-spacing:-.8px}
+.decrypt-legacy-shell .console-grid{grid-template-columns:minmax(0,1fr) 224px minmax(0,1fr);gap:12px;padding:14px;min-height:560px;background:var(--bg-page)}
+.decrypt-legacy-shell .pane,.decrypt-legacy-shell .toolbar,.decrypt-legacy-shell .enigma-machine-pane,.decrypt-legacy-shell .enigma-side-pane{background:var(--bg-pane);border:1px solid var(--line-hair);border-radius:10px}
+.decrypt-legacy-shell .pane{padding:18px}
+.decrypt-legacy-shell .toolbar{padding:16px;gap:14px}
+.decrypt-legacy-shell .pane-textarea{min-height:300px;background:var(--bg-field);border:1px solid var(--line-hair);border-radius:7px;color:var(--ink-primary);padding:14px;font:13px/1.7 var(--font-mono)}
+.decrypt-legacy-shell .field-select,.decrypt-legacy-shell .field-input,.decrypt-legacy-shell .btn-ghost,.decrypt-legacy-shell .mode-toggle,.decrypt-legacy-shell .tb-static{border-radius:7px}
+.decrypt-legacy-shell .btn-light{border-radius:7px;min-height:40px}
+.decrypt-legacy-shell .enigma-chassis{border-radius:10px}
+.decrypt-legacy-shell .enigma-machine-pane{padding:18px}
+.decrypt-legacy-shell .console-title-group{flex-wrap:wrap}
+.decrypt-legacy-shell .console-controls{justify-content:flex-end}
+.landing-refresh .landing-feature-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.landing-refresh .landing-feature-grid article{min-height:205px}
+@media(max-width:1100px){.landing-refresh .landing-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.decrypt-legacy-shell .console-grid{grid-template-columns:1fr;min-height:0}.decrypt-legacy-shell .toolbar{order:3}.decrypt-legacy-shell .pane-textarea{min-height:190px}}
+@media(max-width:600px){.landing-refresh .landing-feature-grid{grid-template-columns:1fr}.decrypt-legacy-shell .console-header{align-items:flex-start}.decrypt-legacy-shell .console-controls{justify-content:flex-start}.decrypt-legacy-shell .console-grid{padding:8px;gap:8px}.decrypt-legacy-shell .pane{padding:12px}}
