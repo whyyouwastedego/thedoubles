@@ -196,7 +196,7 @@ export default function PublicProfilePage() {
   <section className="tool-content feed-content">
    <div className="tool-eyebrow">THE DOUBLE / PROFILE</div>
    {profile&&<>
-    <div className="public-profile-card">
+    <div className={"public-profile-card"+(profile.banner_url?" has-banner":"")}>
      {profile.banner_url&&<div className="public-profile-banner" style={{backgroundImage:"url("+JSON.stringify(profile.banner_url)+")"}}/>}
      <div className="public-profile-main">
       <div className="public-profile-avatar">{profile.avatar_url?<img src={profile.avatar_url} alt="Аватар"/>:(profile.display_name||"?").slice(0,1).toUpperCase()}</div>
@@ -213,7 +213,7 @@ export default function PublicProfilePage() {
      </div>
      {profile.description&&<p className="public-profile-bio">{profile.description}</p>}
      <div className="profile-socials">{socials.map(([field,label])=>profile[field]?<a key={field} href={profile[field]!} target="_blank" rel="noopener noreferrer">{label} ↗</a>:null)}</div>
-     <div className="public-profile-stats" aria-label="Статистика профиля"><div><strong>{posts.length}</strong><span>Публикаций</span></div><div><strong>{friendsCount}</strong><span>Друзей</span></div><div><strong>{likes.length}</strong><span>Реакций</span></div></div>
+     <div className="public-profile-stats" aria-label="Статистика профиля"><div><strong>{posts.length}</strong><span>Публикаций</span></div><div><strong>{friendsCount}</strong><span>Друзей</span></div></div>
     </div>
     <h2 className="feed-section-title">Публикации</h2>
     <div className="feed-list">{posts.slice().sort((a,b)=>(a.id===pinnedPost?-1:0)-(b.id===pinnedPost?-1:0)||new Date(b.created_at).getTime()-new Date(a.created_at).getTime()).map(post=>{
