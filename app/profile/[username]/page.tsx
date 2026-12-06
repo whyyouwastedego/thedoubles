@@ -242,7 +242,7 @@ export default function PublicProfilePage() {
       {post.image_url&&<a className="feed-post-image-link" href={post.image_url} target="_blank" rel="noopener noreferrer"><img className="feed-post-image" src={post.image_url} alt="Изображение публикации" loading="lazy"/></a>}
       {poll&&<section className="feed-poll"><h3>{poll.question}</h3>{poll.poll_options.slice().sort((a,b)=>a.position-b.position).map(option=><div className="profile-poll-result" key={option.id}><span>{option.label}</span></div>)}</section>}
       <div className="post-actions">
-       <button type="button" className={postLikes.some(item=>item.user_id===userId)?"liked":""} onClick={()=>toggleLike(post.id)}>♥ Лайк · {postLikes.length}</button>
+       <button type="button" className={postLikes.some(item=>item.user_id===userId)?"liked":""} onClick={()=>toggleLike(post.id)}>♥ Лайк</button>
        <span>Комментарии · {postComments.length}</span>
        <button type="button" onClick={()=>sharePost(post)}>↗ Репост</button>
        <span>◉ {views[post.id]||0} просмотров</span>
