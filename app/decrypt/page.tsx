@@ -30,5 +30,5 @@ export default function DecryptPage() {
   }, []);
 
   if (error) return <main role="alert" style={{ padding: 24 }}>{error}</main>;
-  return <div ref={mountRef} />;
+  return <div ref={mountRef} className="decrypt-legacy-shell" />;
 }
