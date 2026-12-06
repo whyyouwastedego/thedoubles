@@ -107,9 +107,9 @@ export default function ChatsPage() {
       .select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_type,edited_at,deleted_at")
       .eq("conversation_id", conversationId);
     if (searchTerm.trim()) messageQuery = messageQuery.ilike("body", "%" + searchTerm.trim() + "%");
-    const { data, error } = await messageQuery.order("created_at", { ascending: true }).limit(searchTerm.trim() ? 100 : 300);
+    const { data, error } = await messageQuery.order("created_at", { ascending: false }).limit(searchTerm.trim() ? 100 : 300);
     if (error) { setNotice(error.message); return; }
-    const rows = (data || []) as Message[];
+    const rows = ((data || []) as Message[]).reverse();
     if (rows.length) {
       const [{ data: reactionRows }, { data: readRows }] = await Promise.all([
         supabase.from("message_reactions").select("id,message_id,conversation_id,user_id,emoji").in("message_id", rows.map(row => row.id)),
