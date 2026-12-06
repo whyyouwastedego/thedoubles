@@ -9,7 +9,8 @@ import ThemeToggle from "../../../components/ThemeToggle";
 type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null; is_verified:boolean; messages_friends_only?:boolean };
 type FriendRequestRow = {id:string;sender_id:string;receiver_id:string;status:"pending"|"accepted"|"declined"};
 type PollOption = { id:string; label:string; position:number };
-type PollVote = { option_id:string; user_id:string };\ntype Poll = { id:string; question:string; poll_options:PollOption[]; poll_votes:PollVote[] };
+type PollVote = { option_id:string; user_id:string };
+type Poll = { id:string; question:string; poll_options:PollOption[]; poll_votes:PollVote[] };
 type Post = { id:string; user_id:string; content:string; image_url:string|null; created_at:string; shared_post_id?:string|null; post_polls:Poll[]|Poll|null };
 type Like = {post_id:string;user_id:string};
 type Comment = {id:string;post_id:string;user_id:string;content:string;created_at:string};
@@ -164,7 +165,14 @@ export default function PublicProfilePage() {
   else await load();
  }
 
- async function vote(pollId:string,optionId:string){\n  if(!supabase||!userId)return;\n  const {error}=await supabase.from("poll_votes").insert({poll_id:pollId,option_id:optionId,user_id:userId});\n  if(error)setNotice(error.code==="23505"?"Вы уже голосовали в этом опросе.":"Не удалось проголосовать: "+error.message);\n  else await load();\n }\n\n async function addComment(postId:string){
+ async function vote(pollId:string,optionId:string){
+  if(!supabase||!userId)return;
+  const {error}=await supabase.from("poll_votes").insert({poll_id:pollId,option_id:optionId,user_id:userId});
+  if(error)setNotice(error.code==="23505"?"Вы уже голосовали в этом опросе.":"Не удалось проголосовать: "+error.message);
+  else await load();
+ }
+
+ async function addComment(postId:string){
   if(!supabase||!userId)return;
   const content=(drafts[postId]||"").trim();
   if(!content)return;
