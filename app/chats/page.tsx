@@ -101,11 +101,13 @@ export default function ChatsPage() {
     } else setFriendRequestPeople({});
   }, []);
 
-  const loadMessages = useCallback(async (conversationId: string) => {
+  const loadMessages = useCallback(async (conversationId: string, searchTerm = "") => {
     if (!supabase) return;
-    const { data, error } = await supabase.from("messages")
+    let messageQuery = supabase.from("messages")
       .select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_type,edited_at,deleted_at")
-      .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
+      .eq("conversation_id", conversationId);
+    if (searchTerm.trim()) messageQuery = messageQuery.ilike("body", "%" + searchTerm.trim() + "%");
+    const { data, error } = await messageQuery.order("created_at", { ascending: true }).limit(searchTerm.trim() ? 100 : 300);
     if (error) { setNotice(error.message); return; }
     const rows = (data || []) as Message[];
     if (rows.length) {
@@ -173,10 +175,10 @@ export default function ChatsPage() {
 
   useEffect(() => {
     if (!active || !supabase) return;
-    void (async () => { await markConversationRead(userId, active.id); await loadMessages(active.id); })();
-    const timer = window.setInterval(() => { void (async () => { await markConversationRead(userId, active.id); await loadMessages(active.id); })(); }, 3000);
+    void (async () => { await markConversationRead(userId, active.id); await loadMessages(active.id, messageSearch); })();
+    const timer = window.setInterval(() => { void (async () => { await markConversationRead(userId, active.id); await loadMessages(active.id, messageSearch); })(); }, 3000);
     return () => window.clearInterval(timer);
-  }, [active, loadMessages, markConversationRead, userId]);
+  }, [active, loadMessages, markConversationRead, userId, messageSearch]);
 
   async function openChat(otherId: string) {
     if (!supabase || !userId) return;
@@ -345,7 +347,12 @@ export default function ChatsPage() {
     if (!supabase || !window.confirm("Удалить это сообщение у всех участников?")) return;
     const { error } = await supabase.rpc("delete_chat_message", { p_message_id: message.id });
     if (error) setNotice("Не удалось удалить сообщение: " + error.message);
-    else if (active) await loadMessages(active.id);
+    else {
+      if (message.attachment_path) {
+        await supabase.storage.from("chat-attachments").remove([message.attachment_path]);
+      }
+      if (active) await loadMessages(active.id, messageSearch);
+    }
   }
 
   async function toggleBlock() {
@@ -470,7 +477,7 @@ export default function ChatsPage() {
                 : <button type="button" className="tool-secondary" onClick={() => void leaveGroup()} disabled={busy}>Выйти из группы</button>}</div>}
             </div>
             {!active.is_group && myBoards.length>0&&<div className="chat-board-invite"><select value={boardInviteId} onChange={e=>setBoardInviteId(e.target.value)}><option value="">Пригласить в свою доску…</option>{myBoards.map(board=><option key={board.id} value={board.id}>{board.name}</option>)}</select><button className="tool-secondary" type="button" disabled={!boardInviteId} onClick={sendBoardInvite}>Отправить приглашение</button></div>}
-            <div className="chat-message-search"><input value={messageSearch} onChange={e => setMessageSearch(e.target.value)} placeholder="Поиск по сообщениям в загруженной истории…"/>{messageSearch && <button type="button" className="tool-secondary" onClick={() => setMessageSearch("")}>Очистить</button>}</div>
+            <div className="chat-message-search"><input value={messageSearch} onChange={e => setMessageSearch(e.target.value)} placeholder="Поиск по всей переписке…"/>{messageSearch && <button type="button" className="tool-secondary" onClick={() => setMessageSearch("")}>Очистить</button>}</div>
             <div className="chat-messages">{visibleMessages.map(m => <div className={"chat-message-row"+(m.sender_id === userId ? " mine" : "")} key={m.id}>
               <span className="chat-message-avatar">{people[m.sender_id]?.avatar_url ? <img src={people[m.sender_id].avatar_url!} alt=""/> : (people[m.sender_id]?.display_name || "?").slice(0,1).toUpperCase()}</span>
               <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"}>
