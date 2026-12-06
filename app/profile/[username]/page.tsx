@@ -87,7 +87,7 @@ export default function PublicProfilePage() {
    (persons||[]).forEach(person=>{map[person.user_id]=person as Person;});
    setPeople(map);
   }
-  setNotice("");
+  setNotice(viewRows.error?"Счётчик просмотров ещё не настроен. Примените миграцию 202612060005_post_views_repair.sql в Supabase.":"");
  }
 
  useEffect(()=>{void load();},[username]);
@@ -100,7 +100,7 @@ export default function PublicProfilePage() {
     if(!postId)return;
     observer.unobserve(entry.target);
     void supabase!.rpc("record_post_views",{target_post_ids:[postId]}).then(({data,error})=>{
-     if(error)return;
+     if(error){setNotice("Не удалось записать просмотр. Проверьте миграцию 202612060005_post_views_repair.sql в Supabase.");return;}
      const count=Number((data||[]).find((row:{post_id:string;view_count:number})=>row.post_id===postId)?.view_count)||0;
      setViews(current=>({...current,[postId]:count}));
     });
