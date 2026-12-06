@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
 import DoubleLogo from "../../../components/brand/DoubleLogo";
+import ThemeToggle from "../../../components/ThemeToggle";
 
 type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null; is_verified:boolean; messages_friends_only?:boolean };
 type FriendRequestRow = {id:string;sender_id:string;receiver_id:string;status:"pending"|"accepted"|"declined"};
@@ -29,6 +30,7 @@ export default function PublicProfilePage() {
  const [people,setPeople]=useState<Record<string,Person>>({});
  const [drafts,setDrafts]=useState<Record<string,string>>({});
  const [views,setViews]=useState<Record<string,number>>({});
+ const [friendsCount,setFriendsCount]=useState(0);
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState("Загружаем профиль…");
  const [friendState,setFriendState]=useState<"none"|"sent"|"incoming"|"friends">("none");
@@ -47,6 +49,8 @@ export default function PublicProfilePage() {
   const {data:admin}=uid?await supabase.rpc("is_admin"):{data:false};
   setIsAdmin(admin===true);
   setProfile(data as Profile);
+  const {count:friendCount}=await supabase.from("friend_requests").select("id",{count:"exact",head:true}).eq("status","accepted").or("sender_id.eq."+data.user_id+",receiver_id.eq."+data.user_id);
+  setFriendsCount(friendCount||0);
   if(uid && uid!==data.user_id){
    const {data:friendResult}=await supabase.from("friend_requests").select("id,sender_id,receiver_id,status")
       .or("and(sender_id.eq."+uid+",receiver_id.eq."+data.user_id+"),and(sender_id.eq."+data.user_id+",receiver_id.eq."+uid+")")
@@ -93,6 +97,7 @@ export default function PublicProfilePage() {
  useEffect(()=>{void load();},[username]);
  useEffect(()=>{
   if(!supabase||!userId||!posts.length||typeof IntersectionObserver==="undefined")return;
+  const recording=new Set<string>();
   const observer=new IntersectionObserver(entries=>{
    entries.forEach(entry=>{
     if(!entry.isIntersecting)return;
@@ -184,7 +189,7 @@ export default function PublicProfilePage() {
  }
 
  return <main className="tool-page">
-  <header className="tool-topbar"><a className="tool-brand" href="/feed" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/feed">Лента</a><a href="/tools">Все разделы</a><a href="/account">Мой аккаунт</a></nav></header>
+  <header className="tool-topbar"><a className="tool-brand" href="/feed" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/feed">Лента</a><a href="/tools">Все разделы</a><a href="/account">Мой аккаунт</a></nav><ThemeToggle /></header>
   <section className="tool-content feed-content">
    <div className="tool-eyebrow">THE DOUBLE / PROFILE</div>
    {profile&&<>
@@ -205,7 +210,7 @@ export default function PublicProfilePage() {
      </div>
      {profile.description&&<p className="public-profile-bio">{profile.description}</p>}
      <div className="profile-socials">{socials.map(([field,label])=>profile[field]?<a key={field} href={profile[field]!} target="_blank" rel="noopener noreferrer">{label} ↗</a>:null)}</div>
-     <div className="public-profile-count">{posts.length} публикаций</div>
+     <div className="public-profile-stats" aria-label="Статистика профиля"><div><strong>{posts.length}</strong><span>Публикаций</span></div><div><strong>{friendsCount}</strong><span>Друзей</span></div><div><strong>{likes.length}</strong><span>Реакций</span></div></div>
     </div>
     <h2 className="feed-section-title">Публикации</h2>
     <div className="feed-list">{posts.slice().sort((a,b)=>(a.id===pinnedPost?-1:0)-(b.id===pinnedPost?-1:0)||new Date(b.created_at).getTime()-new Date(a.created_at).getTime()).map(post=>{
