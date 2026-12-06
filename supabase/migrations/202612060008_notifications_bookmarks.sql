@@ -117,14 +117,14 @@ for each row execute function public.notify_friend_request();
 
 create or replace function public.notify_friend_accepted()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if new.status = 'accepted' and old.status is distinct from new.status then
     perform public.create_social_notification(new.sender_id, new.receiver_id, 'friend_accepted', new.id);
   end if;
   return new;
 end;
-$;
+$$;
 drop trigger if exists friend_accepted_notification on public.friend_requests;
 create trigger friend_accepted_notification after update of status on public.friend_requests
 for each row execute function public.notify_friend_accepted();
