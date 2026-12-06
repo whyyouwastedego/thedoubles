@@ -3565,3 +3565,12 @@ input[type="checkbox"]:checked,.chat-group-picks input[type="checkbox"]:checked{
 }
 input[type="checkbox"]:checked::before,.chat-group-picks input[type="checkbox"]:checked::before{transform:rotate(-45deg) scale(1)}
 input[type="checkbox"]:focus-visible{outline:2px solid var(--chrome);outline-offset:3px}
+
+/* Remove atmospheric glow and dotted-noise backdrops from the product surfaces. */
+.landing-page,.landing-refresh,.games-hub-page,.tools-hub-page,.chat-window,.chat-placeholder{background:var(--bg-page)!important}
+.chat-messages{background-image:none!important}
+.tools-category-card{background:var(--bg-pane)!important;border:1px solid var(--line-hair)}
+.tools-category-art{background:transparent!important}
+.tools-crypto-orbit{display:none!important}
+.games-feature-piece{ text-shadow:none!important }
+.games-chess-card,.games-coming-card{background:var(--bg-pane)!important;border:1px solid var(--line-hair)}
