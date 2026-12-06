@@ -7,7 +7,11 @@ import DoubleLogo from "../../components/brand/DoubleLogo";
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean; messages_friends_only?: boolean };
 type FriendRequest = { id: string; sender_id: string; receiver_id: string; status: "pending" | "accepted" | "declined"; created_at?: string };
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string; is_group?: boolean; group_name?: string | null; created_by?: string | null };
-type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null };
+type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null; edited_at?: string | null; deleted_at?: string | null };
+type MessageReaction = { id: string; message_id: string; conversation_id: string; user_id: string; emoji: string };
+type ConversationRead = { conversation_id: string; user_id: string; last_read_at: string };
+type ChatNotification = { id: string; recipient_id: string; actor_id: string | null; event_type: "message" | "friend_request"; title: string; body: string | null; conversation_id: string | null; message_id: string | null; created_at: string; read_at: string | null };
+const REACTION_EMOJIS = ["❤️", "👍", "👎", "😂", "🔥", "😮", "😢", "🎉"];
 
 export default function ChatsPage() {
   const [userId, setUserId] = useState("");
@@ -31,11 +35,22 @@ export default function ChatsPage() {
   const [groupMode,setGroupMode]=useState(false);
   const [groupTitle,setGroupTitle]=useState("");
   const [selectedMembers,setSelectedMembers]=useState<string[]>([]);
+  const [messageReactions, setMessageReactions] = useState<MessageReaction[]>([]);
+  const [conversationReads, setConversationReads] = useState<ConversationRead[]>([]);
+  const [pinnedConversationIds, setPinnedConversationIds] = useState<string[]>([]);
+  const [messageSearch, setMessageSearch] = useState("");
+  const [notifications, setNotifications] = useState<ChatNotification[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
+  const [activeBlocked, setActiveBlocked] = useState(false);
 
   const loadConversations = useCallback(async (id: string) => {
     if (!supabase) return;
     const { data: memberships } = await supabase.from("conversation_members").select("conversation_id").eq("user_id", id);
     const memberIds = (memberships || []).map(x => x.conversation_id);
+    const { data: pinRows } = await supabase.from("chat_conversation_pins").select("conversation_id").eq("user_id", id);
+    const pinnedIds = (pinRows || []).map(row => row.conversation_id as string);
+    setPinnedConversationIds(pinnedIds);
     const { data, error } = await supabase.from("conversations").select("id,user_one,user_two,updated_at,is_group,group_name,created_by")
       .or("user_one.eq." + id + ",user_two.eq." + id).eq("is_group", false).order("updated_at", { ascending: false });
     const directRows = data || [];
@@ -43,7 +58,7 @@ export default function ChatsPage() {
       ? await supabase.from("conversations").select("id,user_one,user_two,updated_at,is_group,group_name,created_by").in("id", memberIds).eq("is_group", true).order("updated_at", { ascending: false })
       : { data: [] };
     const merged = [...directRows, ...(groupRows || [])].filter((row, index, all) => all.findIndex(x => x.id === row.id) === index)
-      .sort((a,b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+      .sort((a,b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id)) || new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
     if (error) { setNotice(error.message); return; }
     const rows = merged as Conversation[];
     setConversations(rows);
@@ -89,10 +104,18 @@ export default function ChatsPage() {
   const loadMessages = useCallback(async (conversationId: string) => {
     if (!supabase) return;
     const { data, error } = await supabase.from("messages")
-      .select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_type")
+      .select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_type,edited_at,deleted_at")
       .eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(300);
     if (error) { setNotice(error.message); return; }
     const rows = (data || []) as Message[];
+    if (rows.length) {
+      const [{ data: reactionRows }, { data: readRows }] = await Promise.all([
+        supabase.from("message_reactions").select("id,message_id,conversation_id,user_id,emoji").in("message_id", rows.map(row => row.id)),
+        supabase.from("chat_conversation_reads").select("conversation_id,user_id,last_read_at").eq("conversation_id", conversationId)
+      ]);
+      setMessageReactions((reactionRows || []) as MessageReaction[]);
+      setConversationReads((readRows || []) as ConversationRead[]);
+    } else { setMessageReactions([]); setConversationReads([]); }
     const senderIds = [...new Set(rows.map(message => message.sender_id))];
     if (senderIds.length) {
       const { data: senderProfiles } = await supabase.from("profiles")
@@ -112,6 +135,28 @@ export default function ChatsPage() {
     setMessages(withUrls);
   }, []);
 
+
+  const loadNotifications = useCallback(async (id: string) => {
+    if (!supabase) return;
+    const { data, error } = await supabase.from("chat_notifications")
+      .select("id,recipient_id,actor_id,event_type,title,body,conversation_id,message_id,created_at,read_at")
+      .eq("recipient_id", id).order("created_at", { ascending: false }).limit(40);
+    if (!error) setNotifications((data || []) as ChatNotification[]);
+  }, []);
+
+  const loadBlocks = useCallback(async (id: string) => {
+    if (!supabase) return;
+    const { data } = await supabase.from("chat_user_blocks").select("blocked_id").eq("blocker_id", id);
+    setBlockedUserIds((data || []).map(row => row.blocked_id as string));
+  }, []);
+
+  const markConversationRead = useCallback(async (id: string, conversationId: string) => {
+    if (!supabase || !id || !conversationId) return;
+    await supabase.from("chat_conversation_reads").upsert({
+      conversation_id: conversationId, user_id: id, last_read_at: new Date().toISOString()
+    }, { onConflict: "conversation_id,user_id" });
+  }, []);
+
   useEffect(() => {
     if (!supabase) { setNotice("Supabase не подключён."); return; }
     supabase.auth.getUser().then(async ({ data }) => {
@@ -121,17 +166,17 @@ export default function ChatsPage() {
         .select("user_id,username,display_name,avatar_url,is_verified,messages_friends_only").neq("user_id", data.user.id).order("display_name");
       if (error) setNotice(error.message);
       else setProfiles((rows || []) as Profile[]);
-      await Promise.all([loadConversations(data.user.id), loadFriendRequests(data.user.id)]);
+      await Promise.all([loadConversations(data.user.id), loadFriendRequests(data.user.id), loadNotifications(data.user.id), loadBlocks(data.user.id)]);
       const {data:ownedBoards}=await supabase!.from("boards").select("id,name").eq("owner_id",data.user.id).order("created_at",{ascending:false});setMyBoards((ownedBoards||[]) as {id:string;name:string}[]);
     });
-  }, [loadConversations, loadFriendRequests]);
+  }, [loadConversations, loadFriendRequests, loadNotifications, loadBlocks]);
 
   useEffect(() => {
     if (!active || !supabase) return;
-    loadMessages(active.id);
-    const timer = window.setInterval(() => loadMessages(active.id), 3000);
+    void (async () => { await markConversationRead(userId, active.id); await loadMessages(active.id); })();
+    const timer = window.setInterval(() => { void (async () => { await markConversationRead(userId, active.id); await loadMessages(active.id); })(); }, 3000);
     return () => window.clearInterval(timer);
-  }, [active, loadMessages]);
+  }, [active, loadMessages, markConversationRead, userId]);
 
   async function openChat(otherId: string) {
     if (!supabase || !userId) return;
@@ -252,10 +297,93 @@ export default function ChatsPage() {
     setBusy(false);
   }
 
+
+  useEffect(() => {
+    if (!userId) return;
+    void loadNotifications(userId);
+    const timer = window.setInterval(() => void loadNotifications(userId), 15000);
+    return () => window.clearInterval(timer);
+  }, [userId, loadNotifications]);
+
+  useEffect(() => {
+    if (!supabase || !active || active.is_group || !userId) { setActiveBlocked(false); return; }
+    const otherId = active.user_one === userId ? active.user_two : active.user_one;
+    void supabase.rpc("are_chat_users_blocked", { p_user_a: userId, p_user_b: otherId })
+      .then(({ data }) => setActiveBlocked(data === true));
+  }, [active, userId, blockedUserIds]);
+
+  async function toggleReaction(message: Message, emoji: string) {
+    if (!supabase || !userId || message.deleted_at) return;
+    const existing = messageReactions.find(row => row.message_id === message.id && row.user_id === userId && row.emoji === emoji);
+    const result = existing
+      ? await supabase.from("message_reactions").delete().eq("id", existing.id)
+      : await supabase.from("message_reactions").insert({ message_id: message.id, conversation_id: message.conversation_id, user_id: userId, emoji });
+    if (result.error) setNotice("Не удалось обновить реакцию: " + result.error.message);
+    else if (active) await loadMessages(active.id);
+  }
+
+  async function togglePin() {
+    if (!supabase || !active || !userId) return;
+    const pinned = pinnedConversationIds.includes(active.id);
+    const result = pinned
+      ? await supabase.from("chat_conversation_pins").delete().eq("conversation_id", active.id).eq("user_id", userId)
+      : await supabase.from("chat_conversation_pins").insert({ conversation_id: active.id, user_id: userId });
+    if (result.error) setNotice("Не удалось изменить закрепление: " + result.error.message);
+    else await loadConversations(userId);
+  }
+
+  async function editMessage(message: Message) {
+    if (!supabase || !message.body) return;
+    const next = window.prompt("Изменить сообщение", message.body);
+    if (next === null || next.trim() === message.body.trim()) return;
+    const { error } = await supabase.rpc("edit_chat_message", { p_message_id: message.id, p_body: next.trim() });
+    if (error) setNotice("Не удалось изменить сообщение: " + error.message);
+    else if (active) await loadMessages(active.id);
+  }
+
+  async function deleteMessage(message: Message) {
+    if (!supabase || !window.confirm("Удалить это сообщение у всех участников?")) return;
+    const { error } = await supabase.rpc("delete_chat_message", { p_message_id: message.id });
+    if (error) setNotice("Не удалось удалить сообщение: " + error.message);
+    else if (active) await loadMessages(active.id);
+  }
+
+  async function toggleBlock() {
+    if (!supabase || !active || active.is_group || !userId) return;
+    const otherId = active.user_one === userId ? active.user_two : active.user_one;
+    const blockedByMe = blockedUserIds.includes(otherId);
+    if (!blockedByMe && activeBlocked) { setNotice("Этот пользователь ограничил общение с вами."); return; }
+    if (!blockedByMe && !window.confirm("Заблокировать пользователя? Он не сможет отправлять вам сообщения, а вы — ему.")) return;
+    const result = blockedByMe
+      ? await supabase.from("chat_user_blocks").delete().eq("blocker_id", userId).eq("blocked_id", otherId)
+      : await supabase.from("chat_user_blocks").insert({ blocker_id: userId, blocked_id: otherId });
+    if (result.error) setNotice("Не удалось обновить блокировку: " + result.error.message);
+    else { await loadBlocks(userId); setNotice(blockedByMe ? "Пользователь разблокирован." : "Пользователь заблокирован."); }
+  }
+
+  async function openNotification(notification: ChatNotification) {
+    if (!supabase || !userId) return;
+    await supabase.rpc("mark_chat_notification_read", { p_notification_id: notification.id });
+    await loadNotifications(userId);
+    setShowNotifications(false);
+    if (notification.conversation_id) {
+      const existing = conversations.find(row => row.id === notification.conversation_id);
+      if (existing) setActive(existing);
+      else {
+        const { data } = await supabase.from("conversations").select("id,user_one,user_two,updated_at,is_group,group_name,created_by").eq("id", notification.conversation_id).maybeSingle();
+        if (data) setActive(data as Conversation);
+      }
+    } else if (notification.event_type === "friend_request") {
+      setNotice("Новая заявка в друзья — откройте блок заявок слева.");
+    }
+  }
+
   async function sendBoardInvite(){if(!supabase||!active||!userId||!boardInviteId)return;const board=myBoards.find(x=>x.id===boardInviteId);if(!board)return;const otherId=active.user_one===userId?active.user_two:active.user_one;const {data:invite,error:inviteError}=await supabase.from("board_invitations").insert({board_id:board.id,inviter_id:userId,invitee_id:otherId,status:"pending"}).select("id").single();if(inviteError||!invite){setNotice("Не удалось создать приглашение: "+(inviteError?.message||"ошибка"));return;}const body="[[BOARD_INVITE:"+invite.id+"]] "+board.name+" — приглашение присоединиться к доске";const {error}=await supabase.from("messages").insert({conversation_id:active.id,sender_id:userId,body,attachment_path:null,attachment_name:null,attachment_type:null});if(error)setNotice("Не удалось отправить приглашение: "+error.message);else{setBoardInviteId("");await loadMessages(active.id);setNotice("Приглашение в доску отправлено.");}}
   async function acceptBoardInvite(message:Message){if(!supabase||!userId||!message.body)return;const match=message.body.match(/BOARD_INVITE:([0-9a-f-]+)/i);if(!match)return;const {error}=await supabase.rpc("accept_board_invitation",{invitation_id:match[1]});if(error)setNotice("Не удалось присоединиться: "+error.message);else setNotice("Вы присоединились к доске. Откройте раздел «Общая доска».")}
 
   const filtered = profiles.filter(p => (p.display_name + " " + p.username).toLowerCase().includes(search.toLowerCase()));
+  const visibleMessages = messages.filter(message => !messageSearch.trim() || (message.body || "").toLowerCase().includes(messageSearch.trim().toLowerCase()));
+  const unreadNotifications = notifications.filter(notification => !notification.read_at).length;
   const filteredConversations = conversations.filter(c => {
     const otherId = c.user_one === userId ? c.user_two : c.user_one;
     const label = c.is_group ? (c.group_name || "Групповой чат") : (people[otherId]?.display_name || people[otherId]?.username || "");
@@ -269,8 +397,9 @@ export default function ChatsPage() {
       <div className="tool-eyebrow">THE DOUBLE / COMMUNITY</div>
       <div className="chats-page-heading">
         <div><h1>Сообщения</h1><p className="tool-intro">Личные и групповые переписки в одном месте.</p></div>
-        <button type="button" className="tool-primary chats-new-chat" onClick={() => { setShowPeople(value => !value); setSearch(""); }}>{showPeople ? "Закрыть создание" : "＋ Новый чат"}</button>
+        <div className="chats-heading-actions"><button type="button" className="tool-secondary" onClick={() => setShowNotifications(value => !value)}>Уведомления{unreadNotifications ? " · " + unreadNotifications : ""}</button><button type="button" className="tool-primary chats-new-chat" onClick={() => { setShowPeople(value => !value); setSearch(""); }}>{showPeople ? "Закрыть создание" : "＋ Новый чат"}</button></div>
       </div>
+      {showNotifications && <section className="chat-notification-panel"><div className="chat-sidebar-heading"><h2>Уведомления</h2><button type="button" className="tool-secondary" onClick={() => setShowNotifications(false)}>Закрыть</button></div>{notifications.length ? notifications.map(notification => <button type="button" key={notification.id} className={"chat-notification-item" + (!notification.read_at ? " unread" : "")} onClick={() => void openNotification(notification)}><strong>{notification.title}</strong><span>{notification.body || "Откройте уведомление"}</span><time>{new Date(notification.created_at).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}</time></button>) : <p className="chat-list-empty">Пока нет уведомлений.</p>}</section>}
       <div className={"chat-layout" + (active ? " has-active" : "")}>
         <aside className="chat-sidebar">
           <div className="chat-sidebar-heading"><h2>Ваши чаты</h2><span>{conversations.length}</span></div>
@@ -286,7 +415,7 @@ export default function ChatsPage() {
                   <strong>{c.is_group ? (c.group_name || "Групповой чат") : person?.display_name || "Участник"} {!c.is_group && person?.is_verified&&<span className="verified-badge">✓</span>}</strong>
                   <small>{preview ? (preview.sender_id === userId ? "Вы: " : "") + (preview.body || (preview.attachment_name ? "Фото" : "Вложение")) : c.is_group ? "Групповой чат" : "Начните общение"}</small>
                 </span>
-                {preview && <time className="chat-list-time">{new Date(preview.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</time>}
+                {pinnedConversationIds.includes(c.id) && <span className="chat-pinned-mark" title="Закреплённый чат">◆</span>}{preview && <time className="chat-list-time">{new Date(preview.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</time>}
               </button>;
             })}
             {filteredConversations.length === 0 && <p className="chat-list-empty">{chatFilter ? "Ничего не найдено." : "Пока нет переписок. Создайте новый чат."}</p>}
@@ -335,27 +464,33 @@ export default function ChatsPage() {
                 <button type="button" className="chat-back-button" onClick={() => setActive(null)} aria-label="Назад к списку чатов">←</button>
                 <div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div>
               </div>
-              {active.is_group && <div className="chat-group-actions">{active.created_by === userId
+              <div className="chat-direct-actions"><button type="button" className="tool-secondary" onClick={() => void togglePin()}>{pinnedConversationIds.includes(active.id) ? "Открепить чат" : "Закрепить чат"}</button>{!active.is_group && <button type="button" className="tool-secondary" onClick={() => void toggleBlock()} disabled={activeBlocked && !blockedUserIds.includes(active.user_one === userId ? active.user_two : active.user_one)}>{blockedUserIds.includes(active.user_one === userId ? active.user_two : active.user_one) ? "Разблокировать" : activeBlocked ? "Вас заблокировали" : "Заблокировать"}</button>}</div>
+               {active.is_group && <div className="chat-group-actions">{active.created_by === userId
                 ? <button type="button" className="chat-group-delete" onClick={() => void deleteGroup()} disabled={busy}>Удалить группу</button>
                 : <button type="button" className="tool-secondary" onClick={() => void leaveGroup()} disabled={busy}>Выйти из группы</button>}</div>}
             </div>
             {!active.is_group && myBoards.length>0&&<div className="chat-board-invite"><select value={boardInviteId} onChange={e=>setBoardInviteId(e.target.value)}><option value="">Пригласить в свою доску…</option>{myBoards.map(board=><option key={board.id} value={board.id}>{board.name}</option>)}</select><button className="tool-secondary" type="button" disabled={!boardInviteId} onClick={sendBoardInvite}>Отправить приглашение</button></div>}
-            <div className="chat-messages">{messages.map(m => <div className={"chat-message-row"+(m.sender_id === userId ? " mine" : "")} key={m.id}>
+            <div className="chat-message-search"><input value={messageSearch} onChange={e => setMessageSearch(e.target.value)} placeholder="Поиск по сообщениям в загруженной истории…"/>{messageSearch && <button type="button" className="tool-secondary" onClick={() => setMessageSearch("")}>Очистить</button>}</div>
+            <div className="chat-messages">{visibleMessages.map(m => <div className={"chat-message-row"+(m.sender_id === userId ? " mine" : "")} key={m.id}>
               <span className="chat-message-avatar">{people[m.sender_id]?.avatar_url ? <img src={people[m.sender_id].avatar_url!} alt=""/> : (people[m.sender_id]?.display_name || "?").slice(0,1).toUpperCase()}</span>
               <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"}>
-              {m.body && <p>{(m.body.startsWith("[[BOARD_INVITE:")?m.body.slice(m.body.indexOf("]]" )+2).trim():m.body)}</p>}{m.body?.startsWith("[[BOARD_INVITE:")&&m.sender_id!==userId&&<button className="tool-secondary" type="button" onClick={()=>acceptBoardInvite(m)}>Принять приглашение в доску</button>}
-              {m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
+              {m.deleted_at ? <p className="chat-deleted-message">Сообщение удалено</p> : m.body && <p>{(m.body.startsWith("[[BOARD_INVITE:")?m.body.slice(m.body.indexOf("]]" )+2).trim():m.body)}{m.edited_at && <small className="chat-edited-mark"> · изменено</small>}</p>}{!m.deleted_at && m.body?.startsWith("[[BOARD_INVITE:")&&m.sender_id!==userId&&<button className="tool-secondary" type="button" onClick={()=>acceptBoardInvite(m)}>Принять приглашение в доску</button>}
+              {!m.deleted_at && m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
               {m.attachment_name && <small className="chat-attachment-name">{m.attachment_name}</small>}
               <time>{new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</time>
+               {!m.deleted_at && <div className="chat-message-reactions">{REACTION_EMOJIS.map(emoji => { const matches = messageReactions.filter(reaction => reaction.message_id === m.id && reaction.emoji === emoji); const mine = matches.some(reaction => reaction.user_id === userId); return <button type="button" key={emoji} className={mine ? "active" : ""} title={matches.map(reaction => people[reaction.user_id]?.display_name || "Участник").join(", ") || "Поставить реакцию"} onClick={() => void toggleReaction(m, emoji)}>{emoji}{matches.length > 0 && <small>{matches.length}</small>}</button>; })}</div>}
+               {m.sender_id === userId && !m.deleted_at && !m.body?.startsWith("[[BOARD_INVITE:") && Date.now() - new Date(m.created_at).getTime() <= 15 * 60 * 1000 && <div className="chat-message-tools"><button type="button" onClick={() => void editMessage(m)}>Изменить</button><button type="button" onClick={() => void deleteMessage(m)}>Удалить</button></div>}
+               {m.sender_id === userId && !m.deleted_at && conversationReads.some(read => read.user_id !== userId && new Date(read.last_read_at).getTime() >= new Date(m.created_at).getTime()) && <small className="chat-read-status">Прочитано</small>}
               </div>
-            </div>)}{messages.length === 0 && <p className="chat-empty">Это начало вашей переписки.</p>}</div>
+            </div>)}{visibleMessages.length === 0 && <p className="chat-empty">{messageSearch ? "Совпадений в загруженных сообщениях нет." : "Это начало вашей переписки."}</p>}</div>
+            {activeBlocked && <p className="chat-blocked-notice">{blockedUserIds.includes(active.user_one === userId ? active.user_two : active.user_one) ? "Вы заблокировали этого пользователя. Разблокируйте его, чтобы продолжить общение." : "Этот пользователь ограничил общение с вами."}</p>}
             <form className="chat-compose chat-compose-stack" onSubmit={sendMessage}>
               {photo && <div className="chat-photo-preview"><img src={URL.createObjectURL(photo)} alt="Предпросмотр"/><span>{photo.name}</span><button type="button" onClick={() => setPhoto(null)}>Убрать</button></div>}
               <div className="chat-compose-row">
                 <label className="chat-attach-button" htmlFor="chat-photo" title="Прикрепить изображение">＋ Фото</label>
-                <input id="chat-photo" className="chat-file-input" type="file" accept="image/*" onChange={e => setPhoto(e.target.files?.[0] || null)}/>
-                <input value={draft} onChange={e => setDraft(e.target.value)} maxLength={5000} placeholder="Напишите сообщение…"/>
-                <button className="tool-primary" disabled={busy || (!draft.trim() && !photo)}>Отправить</button>
+                <input id="chat-photo" className="chat-file-input" type="file" accept="image/*" disabled={activeBlocked} onChange={e => setPhoto(e.target.files?.[0] || null)}/>
+                <input value={draft} onChange={e => setDraft(e.target.value)} maxLength={5000} disabled={activeBlocked} placeholder={activeBlocked ? "Отправка сообщений недоступна" : "Напишите сообщение…"}/>
+                <button className="tool-primary" disabled={busy || activeBlocked || (!draft.trim() && !photo)}>Отправить</button>
               </div>
             </form>
           </> : <div className="chat-placeholder"><span>✉</span><h2>Выберите переписку</h2><p>Ваши диалоги находятся слева. Новый чат можно создать в любой момент.</p></div>}
