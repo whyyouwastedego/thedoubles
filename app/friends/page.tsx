@@ -34,12 +34,12 @@ export default function FriendsPage() {
 
   return <main className="tool-page">
     <header className="tool-topbar"><a className="tool-brand" href="/feed">THE DOUBLE</a><nav><a href="/feed">Лента</a><a href="/chats">Сообщения</a><a href="/friends" aria-current="page">Друзья</a></nav></header>
-    <section className="tool-content">
+    <section className="tool-content friends-content">
       <div className="tool-eyebrow">THE DOUBLE / COMMUNITY</div>
-      <div className="feed-title-row"><div><h1>Друзья</h1><p className="tool-intro">Люди, с которыми вы связаны.</p></div><a className="tool-secondary" href="/chats">Открыть сообщения</a></div>
+      <div className="friends-heading"><div><h1>Друзья</h1><p className="tool-intro">Люди, с которыми вы связаны.</p></div><span>{friends.length}</span></div>
       {loading ? <p className="tool-status">Загружаем…</p> : friends.length ? <div className="friends-grid">{friends.map(friend => <a className="friend-card" href={"/profile/" + encodeURIComponent(friend.username)} key={friend.user_id}>
-        <span className="chat-avatar">{friend.avatar_url ? <img src={friend.avatar_url} alt="" /> : (friend.display_name || "?").slice(0,1).toUpperCase()}</span>
-        <span><strong>{friend.display_name} {friend.is_verified && <span className="verified-badge">✓</span>}</strong><small>@{friend.username}</small></span><span className="friend-card-arrow">↗</span>
+        <span className="friend-card-avatar">{friend.avatar_url ? <img src={friend.avatar_url} alt="" /> : (friend.display_name || "?").slice(0,1).toUpperCase()}</span>
+        <span className="friend-card-person"><span><strong>{friend.display_name} {friend.is_verified && <span className="verified-badge">✓</span>}</strong><small>@{friend.username}</small></span></span><span className="friend-card-arrow">↗</span>
       </a>)}</div> : <p className="tool-empty">{notice}</p>}
       <p className="tool-status" aria-live="polite">{friends.length ? notice : ""}</p>
     </section>
