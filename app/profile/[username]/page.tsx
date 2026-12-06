@@ -192,7 +192,7 @@ export default function PublicProfilePage() {
       <div className="public-profile-identity"><h1>{profile.display_name} {profile.is_verified&&<span className="verified-badge" title="Подтверждённый профиль">✓</span>}</h1><p>@{profile.username}</p></div>
       {isOwner&&<a className="tool-secondary profile-edit-link" href="/account/settings">Настроить профиль</a>}
       {userId&&!isOwner&&<div className="public-profile-social-actions">
-       {friendState==="none"&&<button type="button" className="tool-primary" disabled={busy} onClick={async()=>{await toggleFollow();await sendFriendRequest();}}>＋ Добавить в друзья</button>}
+       {friendState==="none"&&<button type="button" className="tool-primary" disabled={busy} onClick={()=>void sendFriendRequest()}>＋ Добавить в друзья</button>}
        {friendState==="sent"&&<button type="button" className="tool-secondary" disabled>Заявка отправлена</button>}
        {friendState==="incoming"&&<button type="button" className="tool-primary" disabled={busy} onClick={()=>void answerFriendRequest(true)}>Принять заявку</button>}
        {friendState==="friends"&&<><span className="profile-friends-pill">✓ Вы друзья</span><button type="button" className="tool-secondary" disabled={busy} onClick={()=>void removeFriend()}>Убрать из друзей</button></>}
