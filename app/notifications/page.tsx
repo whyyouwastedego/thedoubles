@@ -31,11 +31,11 @@ export default function NotificationsPage(){
   async function markRead(id:string){
     if(!supabase)return;const {error}=await supabase.from("notifications").update({read_at:new Date().toISOString()}).eq("id",id);
     if(error){setNotice("Не удалось отметить уведомление: "+error.message);return;}
-    setItems(current=>current.map(x=>x.id===id?{...x,read_at:new Date().toISOString()}:x));
+    setItems(current=>current.map(x=>x.id===id?{...x,read_at:new Date().toISOString()}:x));window.dispatchEvent(new Event("notifications-updated"));
   }
   async function markAll(){
     if(!supabase)return;setBusy(true);const {error}=await supabase.from("notifications").update({read_at:new Date().toISOString()}).is("read_at",null);
-    if(error)setNotice("Не удалось отметить уведомления: "+error.message);else await load();setBusy(false);
+    if(error)setNotice("Не удалось отметить уведомления: "+error.message);else{await load();window.dispatchEvent(new Event("notifications-updated"));}setBusy(false);
   }
   const unread=items.filter(x=>!x.read_at).length;
   return <main className="tool-page feature-page"><section className="tool-content feature-content">
