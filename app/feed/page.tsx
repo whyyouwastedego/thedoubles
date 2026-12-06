@@ -33,15 +33,33 @@ export default function FeedPage(){
   const rows=(p.data||[]) as unknown as Post[];setPosts(rows);setLikes((l.data||[]) as Like[]);setComments((c.data||[]) as Comment[]);setPeople((allPeople.data||[]) as Profile[]);
   const postIds=rows.map(post=>post.id);
   if(postIds.length){
-   const {data:viewRows,error:viewError}=await supabase.rpc("record_post_views",{target_post_ids:postIds});
-   if(viewError){setNotice("Не удалось обновить просмотры: "+viewError.message);}
-   else{const viewCounts:Record<string,number>={};(viewRows||[]).forEach((view:{post_id:string;view_count:number})=>viewCounts[view.post_id]=Number(view.view_count)||0);setViews(viewCounts);}
+   const {data:viewRows,error:viewError}=await supabase.rpc("get_post_view_counts",{target_post_ids:postIds});
+   if(!viewError){const viewCounts:Record<string,number>={};(viewRows||[]).forEach((view:{post_id:string;view_count:number})=>viewCounts[view.post_id]=Number(view.view_count)||0);setViews(viewCounts);}
+   else setViews({});
   }else setViews({});
   const ids=[...new Set([...rows.map(x=>x.user_id),(c.data||[]).map(x=>x.user_id)].flat())];
   if(ids.length){const {data:peopleRows}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",ids);const map:Record<string,Profile>={};(peopleRows||[]).forEach(x=>map[x.user_id]=x as Profile);setProfiles(map);}
   setNotice("");
  },[]);
  useEffect(()=>{load();},[load]);
+ useEffect(()=>{
+  if(!supabase||!userId||!posts.length||typeof IntersectionObserver==="undefined")return;
+  const observer=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{
+    if(!entry.isIntersecting)return;
+    const postId=(entry.target as HTMLElement).dataset.postId;
+    if(!postId)return;
+    observer.unobserve(entry.target);
+    void supabase!.rpc("record_post_views",{target_post_ids:[postId]}).then(({data,error})=>{
+     if(error)return;
+     const count=Number((data||[]).find((row:{post_id:string;view_count:number})=>row.post_id===postId)?.view_count)||0;
+     setViews(current=>({...current,[postId]:count}));
+    });
+   });
+  },{threshold:0.45});
+  document.querySelectorAll<HTMLElement>(".feed-post[data-post-id]").forEach(node=>observer.observe(node));
+  return()=>observer.disconnect();
+ },[posts,userId]);
  async function publish(e:React.FormEvent){e.preventDefault();const content=draft.trim();if(!supabase||!userId||!content||busy)return;
   if(pollEnabled&&(!pollQuestion.trim()||pollOptions.filter(x=>x.trim()).length<2)){setNotice("Для опроса нужны вопрос и минимум два варианта.");return;}
   if(photo&&(!imageTypes.includes(photo.type)||photo.size>8*1024*1024)){setNotice("Фото должно быть JPG, PNG, WebP или GIF и не больше 8 МБ.");return;}
@@ -75,7 +93,7 @@ export default function FeedPage(){
  {pollEnabled&&<div className="post-poll-editor"><label className="tool-field"><span>Вопрос</span><input maxLength={240} value={pollQuestion} onChange={e=>setPollQuestion(e.target.value)} placeholder="Задайте вопрос"/></label>{pollOptions.map((option,index)=><div className="poll-option-edit" key={index}><input maxLength={120} value={option} onChange={e=>setPollOptions(items=>items.map((item,i)=>i===index?e.target.value:item))} placeholder={"Вариант "+(index+1)}/>{pollOptions.length>2&&<button type="button" onClick={()=>setPollOptions(items=>items.filter((_,i)=>i!==index))}>×</button>}</div>)}{pollOptions.length<10&&<button type="button" className="tool-secondary" onClick={()=>setPollOptions(items=>[...items,""])}>＋ Добавить вариант</button>}</div>}
  <div className="post-compose-footer"><span>{draft.length}/5000</span><button className="tool-primary" disabled={busy||!draft.trim()}>{busy?"Публикуем…":"Опубликовать"}</button></div></form>}
  <div className="feed-list">{posts.map(post=>{const author=profiles[post.user_id],poll=Array.isArray(post.post_polls)?post.post_polls[0]:post.post_polls,votes=poll?.poll_votes||[],myVote=votes.some(v=>v.user_id===userId),totalVotes=votes.length,postLikes=likes.filter(x=>x.post_id===post.id),myLike=postLikes.some(x=>x.user_id===userId),postComments=comments.filter(x=>x.post_id===post.id);
- return <article className="feed-post" key={post.id} id={"post-"+post.id}><div className="feed-post-head"><a className="feed-author-avatar" href={author?.username?"/profile/"+encodeURIComponent(author.username):"#"}>{author?.avatar_url?<img src={author.avatar_url} alt=""/>:(author?.display_name||"У").slice(0,1).toUpperCase()}</a><div className="feed-author"><a href={author?.username?"/profile/"+encodeURIComponent(author.username):"#"}>{author?.display_name||"Участник"} {author?.is_verified&&<span className="verified-badge" title="Подтверждённый профиль">✓</span>}</a><span>@{author?.username||"user"} · {new Date(post.created_at).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"})}</span></div>{(post.user_id===userId||isAdmin)&&<button className="post-delete" type="button" disabled={busy} onClick={()=>deletePost(post)}>Удалить</button>}</div>
+ return <article className="feed-post" key={post.id} id={"post-"+post.id} data-post-id={post.id}><div className="feed-post-head"><a className="feed-author-avatar" href={author?.username?"/profile/"+encodeURIComponent(author.username):"#"}>{author?.avatar_url?<img src={author.avatar_url} alt=""/>:(author?.display_name||"У").slice(0,1).toUpperCase()}</a><div className="feed-author"><a href={author?.username?"/profile/"+encodeURIComponent(author.username):"#"}>{author?.display_name||"Участник"} {author?.is_verified&&<span className="verified-badge" title="Подтверждённый профиль">✓</span>}</a><span>@{author?.username||"user"} · {new Date(post.created_at).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"})}</span></div>{(post.user_id===userId||isAdmin)&&<button className="post-delete" type="button" disabled={busy} onClick={()=>deletePost(post)}>Удалить</button>}</div>
  <p className="feed-post-content">{post.content}</p>{post.image_url&&<a className="feed-post-image-link" href={post.image_url} target="_blank" rel="noopener noreferrer"><img className="feed-post-image" src={post.image_url} alt="Изображение публикации" loading="lazy"/></a>}
  {poll&&<section className="feed-poll"><h3>{poll.question}</h3>{poll.poll_options.slice().sort((a,b)=>a.position-b.position).map(option=>{const count=votes.filter(v=>v.option_id===option.id).length,percent=totalVotes?Math.round(count/totalVotes*100):0;return <button type="button" className={"feed-poll-option"+(votes.some(v=>v.user_id===userId&&v.option_id===option.id)?" chosen":"")} key={option.id} disabled={myVote} onClick={()=>vote(poll.id,option.id)}><span className="poll-option-label">{option.label}</span><span className="poll-option-result" style={{width:myVote?percent+"%":"0%"}}/><small>{myVote?percent+"% · "+count:"Голосовать"}</small></button>;})}<div className="poll-total">{totalVotes} голосов {myVote?"· Вы проголосовали":"· Выберите вариант"}</div></section>}
  <div className="post-actions"><button type="button" className={myLike?"liked":""} onClick={()=>toggleLike(post.id)}>♥ {myLike?"Нравится":"Лайк"} · {postLikes.length}</button><a href="#comments">Комментарии · {postComments.length}</a><button type="button" onClick={()=>reportPost(post)}>Пожаловаться</button><span className="post-view-count">◉ {views[post.id]||0} просмотров</span></div>
