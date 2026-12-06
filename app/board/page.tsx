@@ -28,6 +28,7 @@ const TOOL_LIST: {id:Tool;icon:string;label:string;hint:string}[] = [
   {id:"checklist",icon:"☷",label:"Список",hint:"C"},
   {id:"pen",icon:"／",label:"Рисование",hint:"P"},
   {id:"frame",icon:"▣",label:"Рамка",hint:"F"},
+  {id:"connector",icon:"↗",label:"Связь",hint:"G"},
   {id:"erase",icon:"⌫",label:"Ластик",hint:"E"}
 ];
 
@@ -154,10 +155,7 @@ function BoardWorkspace() {
       const {data}=await supabase.auth.getUser();
       if(!active)return;
       if(!data.user){setBoardAccess("denied");return;}
-      const {data:admin,error}=await supabase.rpc("is_admin");
-      if(!active)return;
-      if(!error&&admin===true){setUserId(data.user.id);setBoardAccess("allowed");}
-      else setBoardAccess("denied");
+      setUserId(data.user.id);setBoardAccess("allowed");
     };
     void verifyAccess();
     return()=>{active=false;};
@@ -479,6 +477,38 @@ function BoardWorkspace() {
     setZoom(nextZoom);
     setOrigin({x:(minX+maxX)/2-1200/nextZoom,y:(minY+maxY)/2-750/nextZoom});
   };
+  const exportInvestigation=(format:"json"|"md")=>{
+    const title=mode==="online"?(boards.find(board=>board.id===boardId)?.name||"Расследование"):"Личное расследование";
+    const stamp=new Date().toISOString();
+    const payload={format:"thedouble-investigation",version:1,title,exportedAt:stamp,items:itemsRef.current};
+    const content=format==="json"?JSON.stringify(payload,null,2):[
+      `# ${title}`,
+      `Экспортировано: ${new Date(stamp).toLocaleString("ru-RU")}`,
+      "",
+      "## Материалы доски",
+      ...itemsRef.current.filter(item=>item.kind!=="connector"&&item.kind!=="line").map((item,index)=>`${index+1}. **${item.kind}** — ${(item.text||"Без подписи").replace(/\\s+/g," ").slice(0,500)} (x: ${Math.round(item.x)}, y: ${Math.round(item.y)})`),
+      "",
+      "## Связи",
+      ...itemsRef.current.filter(item=>item.kind==="connector"||item.kind==="line").map(item=>{const from=itemsRef.current.find(x=>x.id===item.fromId);const to=itemsRef.current.find(x=>x.id===item.toId);return `- ${(from?.text||from?.kind||item.fromId)} → ${(to?.text||to?.kind||item.toId)}`;})
+    ].join("\\n");
+    const blob=new Blob([content],{type:format==="json"?"application/json":"text/markdown;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`thedouble-investigation-${Date.now()}.${format}`;a.click();URL.revokeObjectURL(url);
+    setNotice(format==="json"?"Расследование экспортировано в JSON":"Отчёт Markdown создан");
+  };
+  const importInvestigation=async(file?:File)=>{
+    if(!file)return;
+    try{
+      if(file.size>5*1024*1024)throw new Error("Файл больше 5 МБ");
+      const parsed=JSON.parse(await file.text());
+      const source=Array.isArray(parsed)?parsed:parsed?.items;
+      if(!Array.isArray(source)||source.length>5000)throw new Error("Неподдерживаемый формат или слишком много объектов");
+      const valid=source.filter((item:any)=>item&&typeof item.id==="string"&&["stroke","note","text","rect","ellipse","diamond","checklist","line","connector","image","frame"].includes(item.kind)&&[item.x,item.y,item.w,item.h].every((n:any)=>typeof n==="number"&&Number.isFinite(n))&&typeof item.color==="string").map((item:any)=>({...item,id:crypto.randomUUID(),imageUrl:undefined} as Item));
+      if(!valid.length)throw new Error("В файле нет поддерживаемых объектов доски");
+      if(!window.confirm(`Импортировать ${valid.length} объектов? Они будут добавлены к текущему содержимому, ничего не удаляя.`))return;
+      await commit([...itemsRef.current,...valid]);setNotice(`Импортировано объектов: ${valid.length}`);
+    }catch(error){setNotice("Не удалось импортировать: "+(error instanceof Error?error.message:"ошибка файла"));}
+  };
+
   const shareLink=async()=>{
     if(!boardId)return;
     const link=window.location.origin+"/board?board="+boardId;
@@ -492,7 +522,7 @@ function BoardWorkspace() {
         <section className="tool-content">
           <div className="tool-eyebrow">THE DOUBLE / WORKSPACE</div>
           <h1>Общая доска</h1>
-          <p className="tool-intro">{boardAccess==="checking"?"Проверяем доступ…":"Доска временно находится в разработке и пока доступна только администраторам."}</p>
+          <p className="tool-intro">{boardAccess==="checking"?"Проверяем доступ…":"Войди в аккаунт, чтобы открыть личную доску или создать совместное расследование."}</p>
           <a className="tool-secondary" href="/feed">← Вернуться в ленту</a>
         </section>
       </main>
@@ -547,6 +577,11 @@ function BoardWorkspace() {
               <span className="miro-toolbar-divider"/>
               <button onClick={duplicateSelected} disabled={!selectedItem} title="Дублировать · Ctrl+D">▣</button>
               <button onClick={removeSelected} disabled={!selectedItem} title="Удалить · Delete">⌫</button>
+            </div>
+            <div className="miro-toolbar-group">
+              <button onClick={()=>exportInvestigation("json")} title="Экспортировать расследование">Экспорт JSON</button>
+              <button onClick={()=>exportInvestigation("md")} title="Сформировать отчёт">Отчёт</button>
+              <label className="miro-import-button" title="Импортировать ранее сохранённое расследование">Импорт<input type="file" accept="application/json,.json" onChange={event=>{void importInvestigation(event.target.files?.[0]);event.currentTarget.value="";}}/></label>
             </div>
             <div className="miro-toolbar-group miro-zoom-controls">
               <button onClick={()=>setZoom(value=>Math.max(.25,Math.round((value-.1)*100)/100))}>−</button>
@@ -615,39 +650,17 @@ function BoardWorkspace() {
 
 export default function BoardPage() {
   const [access, setAccess] = useState<"checking" | "allowed" | "blocked">("checking");
-
   useEffect(() => {
     let active = true;
     const checkAccess = async () => {
-      if (!supabase) {
-        if (active) setAccess("blocked");
-        return;
-      }
-      const { data, error } = await supabase.rpc("is_admin");
-      if (active) setAccess(!error && data === true ? "allowed" : "blocked");
+      if (!supabase) { if (active) setAccess("blocked"); return; }
+      const { data } = await supabase.auth.getUser();
+      if (active) setAccess(data.user ? "allowed" : "blocked");
     };
     void checkAccess();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
-
-  if (access === "checking") {
-    return <main className="tool-page"><section className="tool-content board-access-state"><p>Проверяем доступ…</p></section></main>;
-  }
-
-  if (access === "blocked") {
-    return (
-      <main className="tool-page">
-        <section className="tool-content board-access-state">
-          <div className="tool-eyebrow">THE DOUBLE / WORKSPACE</div>
-          <h1>Общая доска временно скрыта</h1>
-          <p className="tool-intro">Мы дорабатываем доску и вернём её, когда она будет работать стабильно.</p>
-          <a className="tool-secondary" href="/feed">Вернуться в ленту</a>
-        </section>
-      </main>
-    );
-  }
-
+  if (access === "checking") return <main className="tool-page"><section className="tool-content board-access-state"><p>Проверяем доступ…</p></section></main>;
+  if (access === "blocked") return <main className="tool-page"><section className="tool-content board-access-state"><div className="tool-eyebrow">THE DOUBLE / WORKSPACE</div><h1>Войди, чтобы открыть доску</h1><p className="tool-intro">Личная доска и совместные расследования доступны авторизованным пользователям.</p><a className="tool-secondary" href="/feed">Вернуться в ленту</a></section></main>;
   return <BoardWorkspace />;
 }
