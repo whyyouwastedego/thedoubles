@@ -221,14 +221,19 @@ export default function ChessPage() {
 
   useEffect(() => {
     if (mode !== "computer" || current.turn() !== "b" || current.isGameOver() || !engineReady || engineBusy.current || !worker.current) return;
-    engineBusy.current = true;
-    setEngineThinking(true);
-    setEngineError("");
-    engineFen.current = fen;
-    const selectedLevel = levels[level];
-    worker.current.postMessage("setoption name Skill Level value " + selectedLevel.skill);
-    worker.current.postMessage("position fen " + fen);
-    worker.current.postMessage("go depth " + selectedLevel.depth);
+    // A short pause makes the engine's reply feel like a deliberate move, not an instant jump.
+    const replyTimer = window.setTimeout(() => {
+      if (modeRef.current !== "computer" || game.current.fen() !== fen || !worker.current || engineBusy.current) return;
+      engineBusy.current = true;
+      setEngineThinking(true);
+      setEngineError("");
+      engineFen.current = fen;
+      const selectedLevel = levels[level];
+      worker.current.postMessage("setoption name Skill Level value " + selectedLevel.skill);
+      worker.current.postMessage("position fen " + fen);
+      worker.current.postMessage("go depth " + selectedLevel.depth);
+    }, 750);
+    return () => window.clearTimeout(replyTimer);
   }, [mode, fen, current, engineReady, level, engineWake]);
 
   const loadOnlineGame = useCallback(async (id: string) => {
