@@ -3509,3 +3509,40 @@ html, body { margin: 0; min-height: 100%; }
 .chat-anonymous-inbox{margin:0 0 18px;padding:16px;border:1px solid var(--line-hair);background:var(--bg-pane)}
 .chat-anonymous-inbox .chat-sidebar-heading{align-items:center}
 .chat-anonymous-inbox .anonymous-question-list{margin-top:12px}
+
+/* THE DOUBLE — restrained editorial interface refresh */
+:root{--bg-page:#171816;--bg-pane:#1d1f1c;--bg-field:#242621;--bg-active:#2a2c26;--bg-key:#30322b;--bg-raised:#363830;--line-hair:#34362f;--line-strong:#4b4e43;--line-steel:#686b5e;--chrome:#c7c8bd;--ink-primary:#eeeee7;--ink-secondary:#c4c5ba;--ink-muted:#929487;--ink-dim:#66695e;--brass:#b99a62;--radius:3px}
+html,body{background:var(--bg-page);color:var(--ink-primary)}
+.app-shell{padding:0}.instrument-panel{border:0}.topbar,.tool-topbar,.app-sidebar,.app-main{box-shadow:none}
+.nav-cell:hover,.nav-cell.active{background:#292b25}
+.field-select:focus,.field-input:focus,.tool-input:focus,.tool-textarea:focus{box-shadow:none;border-color:var(--chrome)}
+.btn-ghost,.tool-secondary,.tool-panel,.feed-post,.public-profile-card,.friend-card,.user-card,.feature-notification,.feature-bookmark,.feature-person,.note-card,.personal-tool-editor,.tools-category-card,.tools-extra-card,.chat-anonymous-inbox{border-radius:3px;box-shadow:none}
+.btn-light,.tool-primary{border-radius:3px;box-shadow:none}
+.btn-ghost:hover,.tool-secondary:hover,.tool-panel:hover,.feed-post:hover,.tools-category-card:hover,.tools-extra-card:hover{box-shadow:none;transform:none}
+.enigma-chassis,.enigma-machine-pane,.enigma-key,.keycap,.tools-category-art,.games-chess-card,.games-coming-card{background-image:none;box-shadow:none}
+.enigma-chassis{background:#20221e;border-top:1px solid var(--line-strong)}
+.enigma-key,.keycap{background:#30322b;border-radius:2px;box-shadow:0 1px 0 #111}
+.lamp.lit{box-shadow:none}
+.public-profile-card,.feed-post,.tool-panel,.personal-tool-editor,.note-card,.chat-anonymous-inbox{background:var(--bg-pane);border:1px solid var(--line-hair)}
+.profile-builder-panel{background:#22241f;border:1px solid var(--line-strong);border-radius:3px;box-shadow:none}
+.profile-inline-builder-toggle{margin-top:16px;border-top:1px solid var(--line-hair);padding-top:12px}
+.profile-inline-builder-toggle>summary{cursor:pointer;color:var(--ink-secondary);font-size:12px;letter-spacing:.02em;list-style-position:inside}
+.profile-inline-builder-toggle[open]>summary{margin-bottom:14px;color:var(--ink-primary)}
+.profile-inline-page-builder{min-height:0;background:transparent}
+.profile-inline-page-builder .personal-tool-content{width:100%;max-width:none;padding:8px 0 18px}
+.profile-inline-page-builder .tool-eyebrow,.profile-inline-page-builder .personal-tool-heading>div>p{display:none}
+.profile-inline-page-builder .personal-tool-heading{margin:0 0 12px}
+.profile-inline-page-builder .personal-tool-heading h1{font-size:17px}
+.profile-inline-page-builder .personal-tool-editor{padding:14px;background:#191b18}
+.profile-inline-page-builder .personal-tool-list-heading{margin-top:18px}
+.profile-inline-page-builder .builder-link-list{margin-top:10px}
+.profile-page-edit-action{box-shadow:none}
+.chat-anonymous-inbox{background:var(--bg-pane)}
+/* Compact native checkbox: no halo, glow or oversized custom tick. */
+input[type="checkbox"],.chat-group-picks input[type="checkbox"]{appearance:auto!important;-webkit-appearance:checkbox!important;width:16px!important;height:16px!important;min-width:16px!important;accent-color:var(--brass);border-radius:2px!important;background:initial!important;border:initial!important;box-shadow:none!important;display:inline-block!important;vertical-align:middle;cursor:pointer}
+.chat-group-picks input[type="checkbox"]::before{content:none!important;display:none!important}
+input[type="checkbox"]:focus-visible{outline:2px solid var(--chrome);outline-offset:2px;box-shadow:none!important}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline-offset:2px}
+:root[data-theme="light"]{--bg-page:#f1f0eb;--bg-pane:#faf9f5;--bg-field:#fff;--bg-active:#e9e7df;--bg-key:#e4e2d9;--bg-raised:#dedcd2;--line-hair:#dedbd1;--line-strong:#c5c1b5;--line-steel:#969285;--chrome:#55574e;--ink-primary:#24251f;--ink-secondary:#55574e;--ink-muted:#77796f;--ink-dim:#a1a195;--brass:#947541}
+:root[data-theme="light"] .public-profile-card,:root[data-theme="light"] .feed-post,:root[data-theme="light"] .tool-panel,:root[data-theme="light"] .personal-tool-editor,:root[data-theme="light"] .note-card,:root[data-theme="light"] .chat-anonymous-inbox{background:var(--bg-pane);box-shadow:none}
+@media(max-width:700px){.profile-inline-page-builder .personal-tool-content{width:100%;padding:8px 0 12px}.profile-inline-page-builder .personal-tool-heading{align-items:flex-start}}
