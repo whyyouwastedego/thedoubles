@@ -3486,3 +3486,10 @@ html, body { margin: 0; min-height: 100%; }
 @media(max-width:820px){.sidebar-group:nth-of-type(3) .sidebar-link:nth-of-type(n+5){display:none}}
 
 .chat-window-head .chat-online-label{color:#65d5a0!important}
+
+
+/* Investigation workspace import controls */
+.miro-import-button{position:relative;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;min-height:32px;border:1px solid var(--line-strong);border-radius:var(--radius);color:var(--ink-secondary);font:inherit;cursor:pointer;white-space:nowrap}
+.miro-import-button:hover{background:var(--bg-active);color:var(--ink-primary)}
+.miro-import-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.tools-investigation-category .tools-category-art svg{width:88px;height:88px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
