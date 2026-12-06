@@ -2617,3 +2617,62 @@ html, body { margin: 0; min-height: 100%; }
  .chat-compose-row{gap:6px}
  .chat-compose-row input{min-width:0}
 }
+
+ 
+/* Light theme polish: chats and games */
+:root[data-theme="light"] .chat-layout,
+:root[data-theme="light"] .chat-sidebar,
+:root[data-theme="light"] .chat-window { background:var(--bg-pane); color:var(--ink-primary); }
+:root[data-theme="light"] .chat-window-head,
+:root[data-theme="light"] .chat-message-search,
+:root[data-theme="light"] .chat-board-invite { background:var(--bg-field); border-color:var(--line-hair); }
+:root[data-theme="light"] .chat-discover { background:#f7f8f6; border-color:var(--line-hair); }
+:root[data-theme="light"] .chat-discover-person { border-bottom-color:var(--line-hair); }
+:root[data-theme="light"] .chat-bubble { background:#f0f2ef; border-color:#d9dedb; color:#202722; }
+:root[data-theme="light"] .chat-bubble.mine { background:#e3eee7; border-color:#bfd1c5; color:#202722; }
+:root[data-theme="light"] .chat-bubble time,
+:root[data-theme="light"] .chat-message-author { color:#68746c; }
+:root[data-theme="light"] .chat-bubble .chat-message-reactions button,
+:root[data-theme="light"] .chat-message-reactions button { background:#fff; border-color:#d3dad5; color:#46514a; }
+:root[data-theme="light"] .chat-bubble .chat-message-reactions button.active,
+:root[data-theme="light"] .chat-message-reactions button.active { background:#f3ead8; border-color:#b99a62; color:#332b1e; }
+:root[data-theme="light"] .chat-reaction-picker { background:#fff; border-color:#cbd3cd; box-shadow:0 12px 30px #26352b24; }
+:root[data-theme="light"] .chat-blocked-notice { background:#fff1eb; border-color:#e5b9a7; color:#8b3824; }
+:root[data-theme="light"] .chat-read-status { color:#397454; }
+:root[data-theme="light"] .chat-attach-button { background:#fff; }
+:root[data-theme="light"] .chat-placeholder { background:var(--bg-pane); }
+:root[data-theme="light"] .chat-conversation-list { scrollbar-color:#c5cec8 transparent; }
+:root[data-theme="light"] .games-hub-page { background:radial-gradient(ellipse at 78% 2%,#c8a96e18 0,transparent 34%),var(--bg-page); }
+:root[data-theme="light"] .games-chess-card { background:linear-gradient(125deg,#fff 0%,#f0f3ef 58%,#e7ece7 100%); border-color:#cbd4cd; }
+:root[data-theme="light"] .games-chess-card .games-card-topline { color:#806333; }
+:root[data-theme="light"] .games-chess-card .games-card-topline i { color:#a69a83; }
+:root[data-theme="light"] .games-chess-card .games-card-topline small { color:#77827a; }
+:root[data-theme="light"] .games-chess-card .games-feature-copy strong { color:#202722; }
+:root[data-theme="light"] .games-chess-card .games-feature-copy>span { color:#59665e; }
+:root[data-theme="light"] .games-chess-card .games-feature-copy em { color:#705324; border-color:#b99a62; }
+:root[data-theme="light"] .games-chess-card:hover .games-feature-copy em { background:#c8a96e; color:#211d16; }
+:root[data-theme="light"] .games-chess-card .games-feature-board { border-color:#8c75452e; background-color:#8c754508; background-image:linear-gradient(45deg,#8c75451a 25%,transparent 25%,transparent 75%,#8c75451a 75%),linear-gradient(45deg,#8c75451a 25%,transparent 25%,transparent 75%,#8c75451a 75%); box-shadow:0 20px 50px #34453612; }
+:root[data-theme="light"] .games-chess-card .games-feature-piece { color:#68746b; text-shadow:0 8px 18px #26352b24,0 1px 0 #fff; }
+:root[data-theme="light"] .games-chess-card .games-feature-art>small { color:#78847b99; }
+:root[data-theme="light"] .games-coming-card { background:linear-gradient(145deg,#fff,#f3f5f2); border-color:#cbd4cd; }
+:root[data-theme="light"] .games-coming-symbol { background:#c8a96e18; border-color:#c9b78f; color:#806333; }
+:root[data-theme="light"] .games-coming-copy>small { color:#806333; }
+:root[data-theme="light"] .games-coming-copy strong { color:#202722; }
+:root[data-theme="light"] .games-coming-copy>span { color:#68746c; }
+:root[data-theme="light"] .games-coming-status { color:#68746c; border-color:#d9dedb; }
+:root[data-theme="light"] .chess-panel,
+:root[data-theme="light"] .chess-player,
+:root[data-theme="light"] .chess-player-strip,
+:root[data-theme="light"] .chess-engine-settings,
+:root[data-theme="light"] .chess-online-tools,
+:root[data-theme="light"] .chess-invite-box,
+:root[data-theme="light"] .game-card { background:var(--bg-pane); color:var(--ink-primary); border-color:var(--line-hair); }
+:root[data-theme="light"] .chess-history,
+:root[data-theme="light"] .game-card-art { background:var(--bg-field); border-color:var(--line-hair); color:var(--ink-primary); }
+:root[data-theme="light"] .chess-mode-tabs button { background:#fff; color:#354139; border-color:#cbd4cd; }
+:root[data-theme="light"] .chess-mode-tabs button.active { background:#e8dcc2; border-color:#b99a62; color:#382d1c; }
+:root[data-theme="light"] .chess-controls button { color:#354139; }
+@media(max-width:760px) {
+ :root[data-theme="light"] .chat-layout { background:var(--bg-pane); border-color:var(--line-hair); }
+ :root[data-theme="light"] .chat-sidebar { background:var(--bg-pane); }
+}
