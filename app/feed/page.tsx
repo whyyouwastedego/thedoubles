@@ -45,6 +45,7 @@ export default function FeedPage(){
  useEffect(()=>{load();},[load]);
  useEffect(()=>{
   if(!supabase||!userId||!posts.length||typeof IntersectionObserver==="undefined")return;
+  const recording=new Set<string>();
   const observer=new IntersectionObserver(entries=>{
    entries.forEach(entry=>{
     if(!entry.isIntersecting)return;
