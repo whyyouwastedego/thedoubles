@@ -39,6 +39,7 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
+#variable_conflict use_column
 declare
   viewer uuid := auth.uid();
 begin
