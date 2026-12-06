@@ -82,6 +82,31 @@ $$;
 revoke all on function public.unblock_chat_user(uuid) from public, anon;
 grant execute on function public.unblock_chat_user(uuid) to authenticated;
 
+-- Apply block checks to the existing friend-only messaging gate as well.
+create or replace function public.can_message_user(p_receiver_id uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $
+  select coalesce(
+    auth.uid() is not null
+    and auth.uid() <> p_receiver_id
+    and not public.are_chat_users_blocked(auth.uid(), p_receiver_id)
+    and (not p.messages_friends_only or public.are_friends(auth.uid(), p_receiver_id)),
+    false
+  )
+  from public.profiles p
+  where p.user_id = p_receiver_id;
+$;
+revoke all on function public.can_message_user(uuid) from public, anon;
+grant execute on function public.can_message_user(uuid) to authenticated;
+
+-- The follow table is also protected so a blocked user cannot recreate a follow.
+drop policy if exists "Blocked users cannot follow each other" on public.user_follows;
+create policy "Blocked users cannot follow each other" on public.user_follows
+  as restrictive for insert to authenticated with check (
+    not public.are_chat_users_blocked(follower_id, following_id)
+  );
+
 create or replace function public.can_access_chat_conversation(p_conversation_id uuid)
 returns boolean
 language sql stable security definer set search_path = ''
