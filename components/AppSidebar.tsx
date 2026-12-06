@@ -27,6 +27,7 @@ const links: { href: string; label: string; icon: IconName; group: string }[] = 
   { href: "/feed", label: "Лента", icon: "feed", group: "СООБЩЕСТВО" },
   { href: "/chats", label: "Сообщения", icon: "chat", group: "СООБЩЕСТВО" },
   { href: "/friends", label: "Друзья", icon: "profile", group: "СООБЩЕСТВО" },
+  { href: "/friends", label: "Друзья", icon: "profile", group: "СООБЩЕСТВО" },
   { href: "/account/settings", label: "Мой профиль", icon: "profile", group: "СООБЩЕСТВО" },
   { href: "/board", label: "Общая доска", icon: "board", group: "РАБОТА" },
   { href: "/library", label: "Библиотека", icon: "library", group: "РАБОТА" },
@@ -39,6 +40,7 @@ export default function AppSidebar() {
   const pathname = usePathname();
   const [profilePath, setProfilePath] = useState("/account/settings");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     if (!supabase) return;
@@ -70,7 +72,7 @@ export default function AppSidebar() {
               const href = link.label === "Мой профиль" ? profilePath : link.href;
               const active = pathname === href || (link.href === "/tools" && pathname.startsWith("/tools/")) || (link.label === "Мой профиль" && pathname.startsWith("/profile/"));
               return (
-                <a key={link.label} href={href} className={active ? "sidebar-link active" : "sidebar-link"}>
+                <a key={link.label} href={href} onClick={() => setMobileOpen(false)} className={active ? "sidebar-link active" : "sidebar-link"}>
                   <span className="sidebar-icon"><SidebarIcon name={link.icon} /></span>
                   <span>{link.label}</span>
                 </a>
@@ -79,7 +81,7 @@ export default function AppSidebar() {
           </section>
         );
       })}
-      <a className="sidebar-account" href="/account/settings">Настройки аккаунта <span>↗</span></a>
+      <a className="sidebar-account" href="/account/settings" onClick={() => setMobileOpen(false)}>Настройки аккаунта <span>↗</span></a>
       <ThemeToggle />
     </aside>
   );
