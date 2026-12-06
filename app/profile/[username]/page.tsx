@@ -9,7 +9,7 @@ import ThemeToggle from "../../../components/ThemeToggle";
 type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null; is_verified:boolean; messages_friends_only?:boolean };
 type FriendRequestRow = {id:string;sender_id:string;receiver_id:string;status:"pending"|"accepted"|"declined"};
 type PollOption = { id:string; label:string; position:number };
-type Poll = { id:string; question:string; poll_options:PollOption[] };
+type PollVote = { option_id:string; user_id:string };\ntype Poll = { id:string; question:string; poll_options:PollOption[]; poll_votes:PollVote[] };
 type Post = { id:string; user_id:string; content:string; image_url:string|null; created_at:string; shared_post_id?:string|null; post_polls:Poll[]|Poll|null };
 type Like = {post_id:string;user_id:string};
 type Comment = {id:string;post_id:string;user_id:string;content:string;created_at:string};
@@ -66,7 +66,7 @@ export default function PublicProfilePage() {
   }else{setFriendState("none");setFriendRequestId(null);}
   const [{data:pin},{data:rows,error:postError}]=await Promise.all([
    supabase.from("pinned_posts").select("post_id").eq("user_id",data.user_id).maybeSingle(),
-   supabase.from("posts").select("id,user_id,content,image_url,created_at,shared_post_id,post_polls(id,question,poll_options(id,label,position))").eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(100)
+   supabase.from("posts").select("id,user_id,content,image_url,created_at,shared_post_id,post_polls(id,question,poll_options(id,label,position),poll_votes(option_id,user_id))").eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(100)
   ]);
   setPinnedPost(pin?.post_id||null);
   if(postError){setNotice("Не удалось загрузить публикации: "+postError.message);return;}
@@ -164,7 +164,7 @@ export default function PublicProfilePage() {
   else await load();
  }
 
- async function addComment(postId:string){
+ async function vote(pollId:string,optionId:string){\n  if(!supabase||!userId)return;\n  const {error}=await supabase.from("poll_votes").insert({poll_id:pollId,option_id:optionId,user_id:userId});\n  if(error)setNotice(error.code==="23505"?"Вы уже голосовали в этом опросе.":"Не удалось проголосовать: "+error.message);\n  else await load();\n }\n\n async function addComment(postId:string){
   if(!supabase||!userId)return;
   const content=(drafts[postId]||"").trim();
   if(!content)return;
@@ -240,7 +240,7 @@ export default function PublicProfilePage() {
       </div>
       <p className="feed-post-content">{post.content}</p>
       {post.image_url&&<a className="feed-post-image-link" href={post.image_url} target="_blank" rel="noopener noreferrer"><img className="feed-post-image" src={post.image_url} alt="Изображение публикации" loading="lazy"/></a>}
-      {poll&&<section className="feed-poll"><h3>{poll.question}</h3>{poll.poll_options.slice().sort((a,b)=>a.position-b.position).map(option=><div className="profile-poll-result" key={option.id}><span>{option.label}</span></div>)}</section>}
+      {poll&&<section className="feed-poll profile-feed-poll"><h3>{poll.question}</h3>{poll.poll_options.slice().sort((a,b)=>a.position-b.position).map(option=>{const votes=poll.poll_votes||[],total=votes.length,count=votes.filter(v=>v.option_id===option.id).length,percent=total?Math.round(count/total*100):0,myVote=votes.some(v=>v.user_id===userId);return <button type="button" className={"profile-poll-result"+(votes.some(v=>v.user_id===userId&&v.option_id===option.id)?" chosen":"")} key={option.id} disabled={!userId||myVote} onClick={()=>void vote(poll.id,option.id)}><span>{option.label}</span><i style={{width:myVote?percent+"%":"0%"}}/><small>{myVote?percent+"% · "+count:"Голосовать"}</small></button>;})}<div className="poll-total">{(poll.poll_votes||[]).length} голосов</div></section>}
       <div className="post-actions">
        <button type="button" className={postLikes.some(item=>item.user_id===userId)?"liked":""} onClick={()=>toggleLike(post.id)}>♥ Лайк</button>
        <span>Комментарии · {postComments.length}</span>
