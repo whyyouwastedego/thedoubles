@@ -57,6 +57,33 @@ export default function AppSidebar() {
   useEffect(() => {
     if (!supabase) return;
     let active = true;
+    let channel: ReturnType<NonNullable<typeof supabase>["channel"]> | null = null;
+    const startPresence = async () => {
+      const { data } = await supabase!.auth.getUser();
+      if (!active || !data.user) return;
+      channel = supabase!.channel("global-online-users", { config: { presence: { key: data.user.id } } });
+      channel.on("presence", { event: "sync" }, () => {
+        if (!active || !channel) return;
+        window.dispatchEvent(new CustomEvent("online-users-updated", {
+          detail: { userIds: Object.keys(channel.presenceState()) }
+        }));
+      });
+      channel.subscribe(async status => {
+        if (status === "SUBSCRIBED" && active) {
+          await channel?.track({ online_at: new Date().toISOString() });
+        }
+      });
+    };
+    void startPresence();
+    return () => {
+      active = false;
+      if (channel) void supabase!.removeChannel(channel);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
     const refreshUnread = () => {
       void supabase!.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null)
         .then(({ count }) => { if (active) setUnreadCount(count || 0); });
