@@ -51,7 +51,7 @@ export default function PublicProfilePage() {
    const {data:friendResult}=await supabase.from("friend_requests").select("id,sender_id,receiver_id,status")
       .or("and(sender_id.eq."+uid+",receiver_id.eq."+data.user_id+"),and(sender_id.eq."+data.user_id+",receiver_id.eq."+uid+")")
       .order("created_at",{ascending:false}).limit(10);
-   const relations=(friendResult.data||[]) as FriendRequestRow[];
+   const relations=(friendResult?.data||[]) as FriendRequestRow[];
    const accepted=relations.find(item=>item.status==="accepted");
    const pendingIncoming=relations.find(item=>item.status==="pending"&&item.receiver_id===uid);
    const pendingOutgoing=relations.find(item=>item.status==="pending"&&item.sender_id===uid);
