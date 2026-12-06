@@ -10,7 +10,7 @@ export function useOnlineUsers() {
   useEffect(() => {
     if (!supabase) return;
     const channel = supabase.channel("global-online-users", {
-      config: { presence: { key: "observer-" + Math.random().toString(36).slice(2) } }
+      config: { presence: { key: "observer } }
     });
     const sync = () => {
       const state = channel.presenceState();
