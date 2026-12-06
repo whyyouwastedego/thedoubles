@@ -31,15 +31,16 @@ export default function FeedPage(){
   ]);
   if(p.error){setNotice("Не удалось загрузить публикации: "+p.error.message);return;}
   const rows=(p.data||[]) as unknown as Post[];setPosts(rows);setLikes((l.data||[]) as Like[]);setComments((c.data||[]) as Comment[]);setPeople((allPeople.data||[]) as Profile[]);
+  let viewNotice="";
   const postIds=rows.map(post=>post.id);
   if(postIds.length){
    const {data:viewRows,error:viewError}=await supabase.rpc("get_post_view_counts",{target_post_ids:postIds});
    if(!viewError){const viewCounts:Record<string,number>={};(viewRows||[]).forEach((view:{post_id:string;view_count:number})=>viewCounts[view.post_id]=Number(view.view_count)||0);setViews(viewCounts);}
-   else setViews({});
+   else {setViews({});viewNotice="Счётчик просмотров ещё не настроен. Примените миграцию 202612060005_post_views_repair.sql в Supabase.";}
   }else setViews({});
   const ids=[...new Set([...rows.map(x=>x.user_id),(c.data||[]).map(x=>x.user_id)].flat())];
   if(ids.length){const {data:peopleRows}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",ids);const map:Record<string,Profile>={};(peopleRows||[]).forEach(x=>map[x.user_id]=x as Profile);setProfiles(map);}
-  setNotice("");
+  setNotice(viewNotice);
  },[]);
  useEffect(()=>{load();},[load]);
  useEffect(()=>{
@@ -51,7 +52,7 @@ export default function FeedPage(){
     if(!postId)return;
     observer.unobserve(entry.target);
     void supabase!.rpc("record_post_views",{target_post_ids:[postId]}).then(({data,error})=>{
-     if(error)return;
+     if(error){setNotice("Не удалось записать просмотр. Проверьте миграцию 202612060005_post_views_repair.sql в Supabase.");return;}
      const count=Number((data||[]).find((row:{post_id:string;view_count:number})=>row.post_id===postId)?.view_count)||0;
      setViews(current=>({...current,[postId]:count}));
     });
