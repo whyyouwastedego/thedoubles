@@ -21,7 +21,9 @@ export default function SearchPage(){
       supabase.from("posts").select("id,user_id,content,image_url,created_at").ilike("content","%"+q+"%").order("created_at",{ascending:false}).limit(50)
     ]);
     if(p.error||postsResult.error){setNotice("Поиск не выполнен: "+(p.error?.message||postsResult.error?.message));setBusy(false);return;}
-    const [nameMatches]=await Promise.all([supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").ilike("display_name","%"+q+"%").limit(30)]);\n    const peopleById=new Map<string,Person>();[...(p.data||[]),...(nameMatches.data||[])].forEach(person=>peopleById.set(person.user_id,person as Person));\n    const foundPeople=[...peopleById.values()],foundPosts=(postsResult.data||[]) as Post[];
+    const [nameMatches]=await Promise.all([supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").ilike("display_name","%"+q+"%").limit(30)]);
+    const peopleById=new Map<string,Person>();[...(p.data||[]),...(nameMatches.data||[])].forEach(person=>peopleById.set(person.user_id,person as Person));
+    const foundPeople=[...peopleById.values()],foundPosts=(postsResult.data||[]) as Post[];
     setPeople(foundPeople);setPosts(foundPosts);
     const ids=[...new Set(foundPosts.map(x=>x.user_id))];
     if(ids.length){const {data}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",ids);const map:Record<string,Person>={};(data||[]).forEach(x=>map[x.user_id]=x as Person);setAuthors(map);}
