@@ -208,7 +208,7 @@ export default function PublicProfilePage() {
      {profile.banner_url&&<div className="public-profile-banner" style={{backgroundImage:"url("+JSON.stringify(profile.banner_url)+")"}}/>}
      <div className="public-profile-main">
       <div className="public-profile-avatar">{profile.avatar_url?<img src={profile.avatar_url} alt="Аватар"/>:(profile.display_name||"?").slice(0,1).toUpperCase()}</div>
-      <div className="public-profile-identity"><h1>{profile.display_name} {profile.is_verified&&<span className="verified-badge" title="Подтверждённый профиль">✓</span>}</h1><p>@{profile.username}</p></div>
+      <div className="public-profile-identity"><h1>{profile.display_name} {profile.is_verified&&<span className="verified-badge" title="Официальный аккаунт">✓</span>}</h1><p>@{profile.username}</p></div>
       {isOwner&&<a className="tool-secondary profile-edit-link" href="/account/settings">Настроить профиль</a>}
       {userId&&!isOwner&&<div className="public-profile-social-actions">
        {friendState==="none"&&<button type="button" className="tool-primary" disabled={busy} onClick={()=>void sendFriendRequest()}>＋ Добавить в друзья</button>}
