@@ -48,7 +48,7 @@ export default function PasswordPage() {
   }
 
   return <main className="tool-page">
-    <header className="tool-topbar"><a className="tool-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/">← Шифратор</a><a href="/keys">Генератор ключей</a></nav></header>
+    <header className="tool-topbar"><a className="tool-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/tools/cryptography">← Криптография</a><a href="/keys">Генератор ключей</a></nav></header>
     <section className="tool-content">
       <div className="tool-eyebrow">ИНСТРУМЕНТЫ / ДОСТУП</div>
       <h1>Генератор паролей</h1>
