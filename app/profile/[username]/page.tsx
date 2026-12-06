@@ -5,7 +5,8 @@ import { useParams } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
 import DoubleLogo from "../../../components/brand/DoubleLogo";
 
-type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null; is_verified:boolean };
+type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null; is_verified:boolean; messages_friends_only?:boolean };
+type FriendRequestRow = {id:string;sender_id:string;receiver_id:string;status:"pending"|"accepted"|"declined"};
 type PollOption = { id:string; label:string; position:number };
 type Poll = { id:string; question:string; poll_options:PollOption[] };
 type Post = { id:string; user_id:string; content:string; image_url:string|null; created_at:string; shared_post_id?:string|null; post_polls:Poll[]|Poll|null };
@@ -30,6 +31,9 @@ export default function PublicProfilePage() {
  const [views,setViews]=useState<Record<string,number>>({});
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState("Загружаем профиль…");
+ const [isFollowing,setIsFollowing]=useState(false);
+ const [friendState,setFriendState]=useState<"none"|"sent"|"incoming"|"friends">("none");
+ const [friendRequestId,setFriendRequestId]=useState<string|null>(null);
 
  async function load() {
   if(!supabase)return;
@@ -44,6 +48,23 @@ export default function PublicProfilePage() {
   const {data:admin}=uid?await supabase.rpc("is_admin"):{data:false};
   setIsAdmin(admin===true);
   setProfile(data as Profile);
+  if(uid && uid!==data.user_id){
+   const [followResult,friendResult]=await Promise.all([
+    supabase.from("user_follows").select("follower_id").eq("follower_id",uid).eq("following_id",data.user_id).maybeSingle(),
+    supabase.from("friend_requests").select("id,sender_id,receiver_id,status")
+      .or("and(sender_id.eq."+uid+",receiver_id.eq."+data.user_id+"),and(sender_id.eq."+data.user_id+",receiver_id.eq."+uid+")")
+      .order("created_at",{ascending:false}).limit(10)
+   ]);
+   setIsFollowing(!!followResult.data);
+   const relations=(friendResult.data||[]) as FriendRequestRow[];
+   const accepted=relations.find(item=>item.status==="accepted");
+   const pendingIncoming=relations.find(item=>item.status==="pending"&&item.receiver_id===uid);
+   const pendingOutgoing=relations.find(item=>item.status==="pending"&&item.sender_id===uid);
+   if(accepted){setFriendState("friends");setFriendRequestId(accepted.id);}
+   else if(pendingIncoming){setFriendState("incoming");setFriendRequestId(pendingIncoming.id);}
+   else if(pendingOutgoing){setFriendState("sent");setFriendRequestId(pendingOutgoing.id);}
+   else{setFriendState("none");setFriendRequestId(null);}
+  }else{setIsFollowing(false);setFriendState("none");setFriendRequestId(null);}
   const [{data:pin},{data:rows,error:postError}]=await Promise.all([
    supabase.from("pinned_posts").select("post_id").eq("user_id",data.user_id).maybeSingle(),
    supabase.from("posts").select("id,user_id,content,image_url,created_at,shared_post_id,post_polls(id,question,poll_options(id,label,position))").eq("user_id",data.user_id).order("created_at",{ascending:false}).limit(100)
@@ -75,6 +96,52 @@ export default function PublicProfilePage() {
  }
 
  useEffect(()=>{void load();},[username]);
+
+ async function toggleFollow(){
+  if(!supabase||!userId||!profile||isOwner)return;
+  setBusy(true);
+  const result=isFollowing
+   ?await supabase.from("user_follows").delete().eq("follower_id",userId).eq("following_id",profile.user_id)
+   :await supabase.from("user_follows").insert({follower_id:userId,following_id:profile.user_id});
+  if(result.error)setNotice("Не удалось изменить подписку: "+result.error.message);
+  else{setIsFollowing(!isFollowing);setNotice(isFollowing?"Вы отписались от пользователя.":"Вы подписались на пользователя.");}
+  setBusy(false);
+ }
+
+ async function sendFriendRequest(){
+  if(!supabase||!userId||!profile||isOwner)return;
+  setBusy(true);
+  const {data,error}=await supabase.rpc("request_friend",{p_user_id:profile.user_id});
+  if(error)setNotice("Не удалось отправить заявку: "+error.message);
+  else{
+   if(data==="accepted"){setFriendState("friends");setNotice("Заявки совпали — теперь вы друзья.");}
+   else{setFriendState("sent");setNotice("Заявка в друзья отправлена.");}
+  }
+  setBusy(false);
+ }
+
+ async function answerFriendRequest(accept:boolean){
+  if(!supabase||!friendRequestId)return;
+  setBusy(true);
+  const {data,error}=await supabase.rpc("respond_friend_request",{p_request_id:friendRequestId,p_accept:accept});
+  if(error)setNotice("Не удалось обработать заявку: "+error.message);
+  else{
+   setFriendState(accept&&data==="accepted"?"friends":"none");
+   setFriendRequestId(null);
+   setNotice(accept?"Заявка принята. Теперь вы друзья.":"Заявка отклонена.");
+  }
+  setBusy(false);
+ }
+
+ async function removeFriend(){
+  if(!supabase||!profile)return;
+  if(!window.confirm("Убрать этого пользователя из друзей?"))return;
+  setBusy(true);
+  const {error}=await supabase.rpc("remove_friend",{p_user_id:profile.user_id});
+  if(error)setNotice("Не удалось удалить из друзей: "+error.message);
+  else{setFriendState("none");setFriendRequestId(null);setNotice("Пользователь удалён из друзей.");}
+  setBusy(false);
+ }
 
  async function toggleLike(postId:string){
   if(!supabase||!userId)return;
@@ -124,6 +191,15 @@ export default function PublicProfilePage() {
       <div className="public-profile-avatar">{profile.avatar_url?<img src={profile.avatar_url} alt="Аватар"/>:(profile.display_name||"?").slice(0,1).toUpperCase()}</div>
       <div className="public-profile-identity"><h1>{profile.display_name} {profile.is_verified&&<span className="verified-badge" title="Подтверждённый профиль">✓</span>}</h1><p>@{profile.username}</p></div>
       {isOwner&&<a className="tool-secondary profile-edit-link" href="/account/settings">Настроить профиль</a>}
+      {userId&&!isOwner&&<div className="public-profile-social-actions">
+       <button type="button" className="tool-secondary" disabled={busy} onClick={()=>void toggleFollow()}>{isFollowing?"✓ Вы подписаны":"＋ Подписаться"}</button>
+       {friendState==="none"&&<button type="button" className="tool-primary" disabled={busy} onClick={()=>void sendFriendRequest()}>Добавить в друзья</button>}
+       {friendState==="sent"&&<button type="button" className="tool-secondary" disabled>{ "Заявка отправлена" }</button>}
+       {friendState==="incoming"&&<><button type="button" className="tool-primary" disabled={busy} onClick={()=>void answerFriendRequest(true)}>Принять в друзья</button><button type="button" className="tool-secondary" disabled={busy} onClick={()=>void answerFriendRequest(false)}>Отклонить</button></>}
+       {friendState==="friends"&&<><span className="profile-friends-pill">✓ Вы друзья</span><button type="button" className="tool-secondary" disabled={busy} onClick={()=>void removeFriend()}>Убрать из друзей</button></>}
+       {(!profile.messages_friends_only||friendState==="friends")&&<a className="tool-secondary" href="/chats">Написать</a>}
+       {profile.messages_friends_only&&friendState!=="friends"&&<small className="profile-private-message-note">Личные сообщения доступны только друзьям.</small>}
+      </div>}
      </div>
      {profile.description&&<p className="public-profile-bio">{profile.description}</p>}
      <div className="profile-socials">{socials.map(([field,label])=>profile[field]?<a key={field} href={profile[field]!} target="_blank" rel="noopener noreferrer">{label} ↗</a>:null)}</div>
