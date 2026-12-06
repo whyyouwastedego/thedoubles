@@ -70,3 +70,6 @@ drop policy if exists "Profile links are public" on public.profile_links;
 create policy "Profile links are public" on public.profile_links for select to anon, authenticated using (true);
 drop policy if exists "Users manage own profile links" on public.profile_links;
 create policy "Users manage own profile links" on public.profile_links for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "Recipients can delete their questions" on public.anonymous_questions;
+create policy "Recipients can delete their questions" on public.anonymous_questions for delete to authenticated using (auth.uid() = recipient_id);
