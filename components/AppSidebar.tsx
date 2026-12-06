@@ -26,6 +26,7 @@ function SidebarIcon({ name }: { name: IconName }) {
 const links: { href: string; label: string; icon: IconName; group: string }[] = [
   { href: "/feed", label: "Лента", icon: "feed", group: "СООБЩЕСТВО" },
   { href: "/chats", label: "Сообщения", icon: "chat", group: "СООБЩЕСТВО" },
+  { href: "/friends", label: "Друзья", icon: "profile", group: "СООБЩЕСТВО" },
   { href: "/account/settings", label: "Мой профиль", icon: "profile", group: "СООБЩЕСТВО" },
   { href: "/board", label: "Общая доска", icon: "board", group: "РАБОТА" },
   { href: "/library", label: "Библиотека", icon: "library", group: "РАБОТА" },
