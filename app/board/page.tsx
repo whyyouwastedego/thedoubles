@@ -492,20 +492,20 @@ function BoardWorkspace() {
       "",
       "## Материалы",
       ...(materialItems.length?materialItems.map((item,index)=>[
-        `### ${index+1}. ${(item.text||"Без названия").replace(/\\s+/g," ").slice(0,160)}`,
+        `### ${index+1}. ${(item.text||"Без названия").replace(/\s+/g," ").slice(0,160)}`,
         `- Тип: ${item.kind}`,
         `- Координаты: ${Math.round(item.x)}, ${Math.round(item.y)}`,
         `- Размер: ${Math.round(item.w)} × ${Math.round(item.h)} px`,
         item.kind==="image"?"- Вложение: изображение (сам файл не включён в Markdown-отчёт)":null,
         ""
-      ].filter(Boolean).join("\\n")):["Материалы не добавлены."].join("\\n")),
+      ].filter(Boolean).join("\n")):["Материалы не добавлены."].join("\n")),
       "## Граф связей",
       ...(connections.length?connections.map(item=>{
         const from=itemsRef.current.find(x=>x.id===item.fromId);
         const to=itemsRef.current.find(x=>x.id===item.toId);
         return `- ${(from?.text||from?.kind||"Неизвестный объект")} → ${(to?.text||to?.kind||"Неизвестный объект")}`;
       }):["Связи не заданы."])
-    ].join("\\n");
+    ].join("\n");
     const blob=new Blob([content],{type:format==="json"?"application/json":"text/markdown;charset=utf-8"});
     const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`thedouble-investigation-${Date.now()}.${format}`;a.click();URL.revokeObjectURL(url);
     setNotice(format==="json"?"Расследование экспортировано в JSON":"Отчёт Markdown создан");
