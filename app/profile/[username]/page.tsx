@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
 import DoubleLogo from "../../../components/brand/DoubleLogo";
 import ThemeToggle from "../../../components/ThemeToggle";
+import { useOnlineUsers } from "../../../lib/useOnlineUsers";
 
 type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null; is_verified:boolean; messages_friends_only?:boolean };
 type FriendRequestRow = {id:string;sender_id:string;receiver_id:string;status:"pending"|"accepted"|"declined"};
@@ -14,6 +15,9 @@ type Poll = { id:string; question:string; poll_options:PollOption[]; poll_votes:
 type Post = { id:string; user_id:string; content:string; image_url:string|null; created_at:string; shared_post_id?:string|null; post_polls:Poll[]|Poll|null };
 type Like = {post_id:string;user_id:string};
 type Comment = {id:string;post_id:string;user_id:string;content:string;created_at:string};
+type PublicQuestion = {id:string;question:string;answer:string;created_at:string};
+type ProfilePageSettings = {headline:string;intro:string;accent_color:"brass"|"mint"|"blue"};
+type ProfileLink = {id:string;label:string;url:string;position:number};
 type Person = {user_id:string;username:string;display_name:string;avatar_url:string|null;is_verified:boolean};
 const socials = [["telegram_url","Telegram"],["github_url","GitHub"],["discord_url","Discord"],["max_url","MAX"]] as const;
 
@@ -21,6 +25,10 @@ export default function PublicProfilePage() {
  const params=useParams<{username:string}>();
  const username=params.username||"";
  const [profile,setProfile]=useState<Profile|null>(null);
+ const onlineUsers=useOnlineUsers();
+ const [pageSettings,setPageSettings]=useState<ProfilePageSettings|null>(null);
+ const [profileLinks,setProfileLinks]=useState<ProfileLink[]>([]);
+ const [publishedQuestions,setPublishedQuestions]=useState<PublicQuestion[]>([]);
  const [posts,setPosts]=useState<Post[]>([]);
  const [isOwner,setIsOwner]=useState(false);
  const [isAdmin,setIsAdmin]=useState(false);
@@ -50,6 +58,14 @@ export default function PublicProfilePage() {
   const {data:admin}=uid?await supabase.rpc("is_admin"):{data:false};
   setIsAdmin(admin===true);
   setProfile(data as Profile);
+  const [pageRow,linkRows,questionRows]=await Promise.all([
+   supabase.from("profile_pages").select("headline,intro,accent_color").eq("user_id",data.user_id).maybeSingle(),
+   supabase.from("profile_links").select("id,label,url,position").eq("user_id",data.user_id).order("position"),
+   supabase.from("anonymous_questions").select("id,question,answer,created_at").eq("recipient_id",data.user_id).eq("is_published",true).not("answer","is",null).order("created_at",{ascending:false}).limit(20)
+  ]);
+  setPageSettings((pageRow.data||null) as ProfilePageSettings|null);
+  setProfileLinks((linkRows.data||[]) as ProfileLink[]);
+  setPublishedQuestions((questionRows.data||[]) as PublicQuestion[]);
   const {count:friendCount}=await supabase.from("friend_requests").select("id",{count:"exact",head:true}).eq("status","accepted").or("sender_id.eq."+data.user_id+",receiver_id.eq."+data.user_id);
   setFriendsCount(friendCount||0);
   if(uid && uid!==data.user_id){
@@ -207,8 +223,8 @@ export default function PublicProfilePage() {
     <div className={"public-profile-card"+(profile.banner_url?" has-banner":"")}>
      {profile.banner_url&&<div className="public-profile-banner" style={{backgroundImage:"url("+JSON.stringify(profile.banner_url)+")"}}/>}
      <div className="public-profile-main">
-      <div className="public-profile-avatar">{profile.avatar_url?<img src={profile.avatar_url} alt="Аватар"/>:(profile.display_name||"?").slice(0,1).toUpperCase()}</div>
-      <div className="public-profile-identity"><h1>{profile.display_name} {profile.is_verified&&<span className="verified-badge" title="Официальный аккаунт">✓</span>}</h1><p>@{profile.username}</p></div>
+      <div className="public-profile-avatar">{profile.avatar_url?<img src={profile.avatar_url} alt="Аватар"/>:(profile.display_name||"?").slice(0,1).toUpperCase()}<i className={"presence-dot profile-presence-dot"+(onlineUsers.has(profile.user_id)?" online":"")} title={onlineUsers.has(profile.user_id)?"В сети":"Не в сети"}/></div>
+      <div className="public-profile-identity"><h1>{profile.display_name} {profile.is_verified&&<span className="verified-badge" title="Официальный аккаунт">✓</span>}</h1><p>@{profile.username}</p><small className={"profile-online-label"+(onlineUsers.has(profile.user_id)?" online":"")}>{onlineUsers.has(profile.user_id)?"● В сети":"Не в сети"}</small></div>
       {isOwner&&<a className="tool-secondary profile-edit-link" href="/account/settings">Настроить профиль</a>}
       {userId&&!isOwner&&<div className="public-profile-social-actions">
        {friendState==="none"&&<button type="button" className="tool-primary" disabled={busy} onClick={()=>void sendFriendRequest()}>＋ Добавить в друзья</button>}
@@ -221,6 +237,9 @@ export default function PublicProfilePage() {
      </div>
      {profile.description&&<p className="public-profile-bio">{profile.description}</p>}
      <div className="profile-socials">{socials.map(([field,label])=>profile[field]?<a key={field} href={profile[field]!} target="_blank" rel="noopener noreferrer">{label} ↗</a>:null)}</div>
+     {pageSettings&&(pageSettings.headline||pageSettings.intro)&&<section className={"profile-builder-panel accent-"+pageSettings.accent_color}><div className="tool-eyebrow">PERSONAL PAGE</div>{pageSettings.headline&&<h2>{pageSettings.headline}</h2>}{pageSettings.intro&&<p>{pageSettings.intro}</p>}{profileLinks.length>0&&<div className="profile-builder-links">{profileLinks.map(link=><a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer">{link.label} ↗</a>)}</div>}</section>}
+     {!isOwner&&<a className="profile-anonymous-link" href={"/tools/anonymous?to="+encodeURIComponent(profile.username)}>Задать анонимный вопрос ↗</a>}
+     {publishedQuestions.length>0&&<section className="profile-public-answers"><h2>Ответы на анонимные вопросы</h2>{publishedQuestions.map(item=><article key={item.id}><p className="profile-question-label">Анонимный вопрос</p><p>{item.question}</p><p className="profile-answer-label">Ответ</p><p>{item.answer}</p></article>)}</section>}
      <div className="public-profile-stats" aria-label="Статистика профиля"><div><strong>{posts.length}</strong><span>Публикаций</span></div><div><strong>{friendsCount}</strong><span>Друзей</span></div></div>
     </div>
     <h2 className="feed-section-title">Публикации</h2>
