@@ -2491,3 +2491,44 @@ html, body { margin: 0; min-height: 100%; }
  .tools-tool-card{padding:18px;min-height:220px}
  .tools-section-heading h2{font-size:18px}
 }
+
+
+/* Messenger feature controls */
+.chats-heading-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chat-notification-panel{margin:-8px 0 18px;border:1px solid var(--line-hair);border-radius:10px;background:var(--bg-pane);overflow:hidden}
+.chat-notification-panel>.chat-sidebar-heading{padding:12px 15px;border-bottom:1px solid var(--line-hair)}
+.chat-notification-panel>.chat-sidebar-heading button{min-height:29px;padding:4px 9px;font-size:10px}
+.chat-notification-item{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:11px 15px;border:0;border-bottom:1px solid var(--line-hair);background:transparent;color:var(--ink-primary);text-align:left;cursor:pointer}
+.chat-notification-item:last-child{border-bottom:0}
+.chat-notification-item:hover,.chat-notification-item.unread{background:var(--bg-active)}
+.chat-notification-item strong{font-size:12px;font-weight:600}
+.chat-notification-item span{grid-column:1/-1;color:var(--ink-muted);font-size:11px}
+.chat-notification-item time{grid-column:2;grid-row:1;color:var(--ink-dim);font-size:10px;white-space:nowrap}
+.chat-pinned-mark{color:var(--brass);font-size:10px;padding:3px}
+.chat-direct-actions{display:flex;align-items:center;gap:7px;margin-left:auto}
+.chat-direct-actions button{min-height:31px;padding:4px 9px;font-size:10px;white-space:nowrap}
+.chat-message-search{display:flex;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line-hair);background:#141817}
+.chat-message-search input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line-hair);border-radius:7px;background:var(--bg-field);color:var(--ink-primary);font:inherit;font-size:11px}
+.chat-message-search button{min-height:32px;padding:4px 9px;font-size:10px}
+.chat-bubble .chat-message-reactions{display:flex;flex-wrap:wrap;gap:3px;margin-top:8px}
+.chat-bubble .chat-message-reactions button{min-width:27px;min-height:25px;padding:2px 6px;border-radius:20px;background:#0f1312;border:1px solid var(--line-hair);font-size:12px}
+.chat-bubble .chat-message-reactions button.active{border-color:var(--brass);background:#c8a96e20;color:var(--ink-primary)}
+.chat-bubble .chat-message-reactions small{margin-left:4px;color:var(--ink-muted);font-size:9px}
+.chat-message-tools{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
+.chat-message-tools button{padding:0;border:0;background:transparent;color:var(--ink-muted);font-size:10px;cursor:pointer}
+.chat-message-tools button:hover{color:var(--brass)}
+.chat-read-status{display:block;margin-top:5px;color:#b5c69c;font-size:10px;text-align:right}
+.chat-edited-mark{color:var(--ink-dim);font-size:10px}
+.chat-deleted-message{color:var(--ink-muted);font-style:italic}
+.chat-blocked-notice{padding:9px 14px;border-top:1px solid #8b5c4b55;background:#39251e;color:#f0c2a7;font-size:11px;line-height:1.5}
+@media(max-width:760px){
+ .chats-page-heading{align-items:flex-start;flex-wrap:wrap;gap:12px}
+ .chats-heading-actions{width:100%}
+ .chats-heading-actions button{flex:1}
+ .chat-direct-actions{width:100%;margin:4px 0 0}
+ .chat-direct-actions button{flex:1}
+ .chat-notification-item{grid-template-columns:1fr}
+ .chat-notification-item time{grid-column:1;grid-row:auto}
+ .chat-message-search{padding:7px}
+ .chat-bubble .chat-message-reactions button{min-width:25px;padding:2px 5px}
+}
