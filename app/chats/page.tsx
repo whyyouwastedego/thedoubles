@@ -17,6 +17,7 @@ const REACTION_EMOJIS = ["❤️", "👍", "😂", "🔥", "😮", "😢", "🎉
 
 export default function ChatsPage() {
   const [userId, setUserId] = useState("");
+  const [ownUsername,setOwnUsername]=useState("");
   const onlineUsers = useOnlineUsers();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -196,6 +197,8 @@ export default function ChatsPage() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { setNotice("Войдите в аккаунт."); return; }
       setUserId(data.user.id);
+      const {data:ownProfile}=await supabase!.from("profiles").select("username").eq("user_id",data.user.id).maybeSingle();
+      setOwnUsername(ownProfile?.username||"");
       const { data: relations, error: relationError } = await supabase!.from("friend_requests")
         .select("sender_id,receiver_id").eq("status", "accepted")
         .or("sender_id.eq." + data.user.id + ",receiver_id.eq." + data.user.id);
@@ -452,7 +455,7 @@ export default function ChatsPage() {
       {showNotifications && <section className="chat-notification-panel"><div className="chat-sidebar-heading"><h2>Уведомления</h2><button type="button" className="tool-secondary" onClick={() => setShowNotifications(false)}>Закрыть</button></div>{notifications.length ? notifications.map(notification => <button type="button" key={notification.id} className={"chat-notification-item" + (!notification.read_at ? " unread" : "")} onClick={() => void openNotification(notification)}><strong>{notification.title}</strong><span>{notification.body || "Откройте уведомление"}</span><time>{new Date(notification.created_at).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}</time></button>) : <p className="chat-list-empty">Пока нет уведомлений.</p>}</section>}
       <section className="chat-anonymous-inbox">
         <div className="chat-sidebar-heading"><div><h2>Анонимные вопросы</h2><small>Входящие вопросы и ответы в профиле</small></div><button type="button" className="tool-secondary" onClick={()=>setShowAnonymousInbox(value=>!value)}>{showAnonymousInbox?"Свернуть":"Открыть"}{anonymousQuestions.length?" · "+anonymousQuestions.length:""}</button></div>
-        {showAnonymousInbox&&<><p className="anonymous-share-link">Ссылка для вопросов: <a href={"/tools/anonymous?to="+encodeURIComponent(people[userId]?.username||"")}>отправить анонимный вопрос ↗</a></p>
+        {showAnonymousInbox&&<><p className="anonymous-share-link">Ссылка для вопросов: <a href={"/tools/anonymous?to="+encodeURIComponent(ownUsername)}>отправить анонимный вопрос ↗</a></p>
           {anonymousNotice&&<p className="tool-status">{anonymousNotice}</p>}
           <div className="anonymous-question-list">{anonymousQuestions.map(item=><article className="anonymous-question-card" key={item.id}><time>{new Date(item.created_at).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"})}</time><p className="anonymous-question-text">{item.question}</p><textarea className="tool-textarea" value={anonymousAnswers[item.id]??item.answer??""} onChange={event=>setAnonymousAnswers(current=>({...current,[item.id]:event.target.value}))} maxLength={4000} placeholder="Ваш ответ…"/><div className="personal-tool-actions"><button type="button" className="tool-primary" onClick={()=>void saveAnonymousAnswer(item)}>Сохранить ответ</button>{item.answer&&<button type="button" className="tool-secondary" onClick={()=>void toggleAnonymousPublished(item)}>{item.is_published?"Скрыть в профиле":"Опубликовать в профиле"}</button>}<button type="button" className="tool-danger" onClick={()=>void deleteAnonymousQuestion(item.id)}>Удалить</button></div></article>)}</div>
           {!anonymousQuestions.length&&!anonymousNotice&&<p className="chat-list-empty">Пока нет входящих вопросов.</p>}
