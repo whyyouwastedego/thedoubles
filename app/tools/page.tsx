@@ -22,7 +22,7 @@ export default function ToolsPage() {
         </div>
         <div className="tools-section-heading">
           <div><span>КАТЕГОРИИ</span><h2>Все направления</h2></div>
-          <small>1 категория доступна</small>
+          <small>4 направления · 7 инструментов</small>
         </div>
         <div className="tools-category-grid">
           <a className="tools-category-card tools-crypto-category" href="/tools/cryptography">
@@ -43,6 +43,11 @@ export default function ToolsPage() {
             <div><small>СКОРО</small><h2>Новые категории</h2><p>Другие направления появятся здесь по мере развития The Double.</p></div>
             <span className="tools-coming-status">В разработке</span>
           </div>
+        </div>
+        <div className="tools-extra-grid">
+          <a className="tools-extra-card" href="/tools/notes"><small>02 / PERSONAL</small><strong>Личные заметки</strong><span>Приватные записи, черновики и идеи в одном месте.</span></a>
+          <a className="tools-extra-card" href="/tools/anonymous"><small>03 / COMMUNITY</small><strong>Анонимные вопросы</strong><span>Получайте вопросы, отвечайте и публикуйте лучшие ответы.</span></a>
+          <a className="tools-extra-card" href="/tools/page-builder"><small>04 / PROFILE STUDIO</small><strong>Конструктор страницы</strong><span>Соберите персональную страницу со ссылками и описанием.</span></a>
         </div>
       </section>
     </main>
