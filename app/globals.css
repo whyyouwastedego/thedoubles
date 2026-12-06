@@ -3546,3 +3546,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 :root[data-theme="light"]{--bg-page:#f1f0eb;--bg-pane:#faf9f5;--bg-field:#fff;--bg-active:#e9e7df;--bg-key:#e4e2d9;--bg-raised:#dedcd2;--line-hair:#dedbd1;--line-strong:#c5c1b5;--line-steel:#969285;--chrome:#55574e;--ink-primary:#24251f;--ink-secondary:#55574e;--ink-muted:#77796f;--ink-dim:#a1a195;--brass:#947541}
 :root[data-theme="light"] .public-profile-card,:root[data-theme="light"] .feed-post,:root[data-theme="light"] .tool-panel,:root[data-theme="light"] .personal-tool-editor,:root[data-theme="light"] .note-card,:root[data-theme="light"] .chat-anonymous-inbox{background:var(--bg-pane);box-shadow:none}
 @media(max-width:700px){.profile-inline-page-builder .personal-tool-content{width:100%;padding:8px 0 12px}.profile-inline-page-builder .personal-tool-heading{align-items:flex-start}}
+
+/* Original square checkbox language, restored consistently across the app. */
+input[type="checkbox"],.chat-group-picks input[type="checkbox"]{
+ appearance:none!important;-webkit-appearance:none!important;
+ width:17px!important;height:17px!important;min-width:17px!important;flex:0 0 17px;
+ margin:0;border:1px solid var(--line-steel)!important;border-radius:2px!important;
+ background:var(--bg-pane)!important;display:inline-grid!important;place-content:center;
+ cursor:pointer;box-shadow:none!important;vertical-align:middle;
+}
+input[type="checkbox"]::before,.chat-group-picks input[type="checkbox"]::before{
+ content:"";width:8px;height:4px;border-left:2px solid var(--bg-page);
+ border-bottom:2px solid var(--bg-page);transform:rotate(-45deg) scale(0);
+ transition:transform .1s ease;
+}
+input[type="checkbox"]:checked,.chat-group-picks input[type="checkbox"]:checked{
+ background:var(--brass)!important;border-color:var(--brass)!important;box-shadow:none!important;
+}
+input[type="checkbox"]:checked::before,.chat-group-picks input[type="checkbox"]:checked::before{transform:rotate(-45deg) scale(1)}
+input[type="checkbox"]:focus-visible{outline:2px solid var(--chrome);outline-offset:3px}
