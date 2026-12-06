@@ -481,15 +481,30 @@ function BoardWorkspace() {
     const title=mode==="online"?(boards.find(board=>board.id===boardId)?.name||"Расследование"):"Личное расследование";
     const stamp=new Date().toISOString();
     const payload={format:"thedouble-investigation",version:1,title,exportedAt:stamp,items:itemsRef.current};
+    const materialItems=itemsRef.current.filter(item=>item.kind!=="connector"&&item.kind!=="line");
+    const connections=itemsRef.current.filter(item=>item.kind==="connector"||item.kind==="line");
     const content=format==="json"?JSON.stringify(payload,null,2):[
       `# ${title}`,
-      `Экспортировано: ${new Date(stamp).toLocaleString("ru-RU")}`,
       "",
-      "## Материалы доски",
-      ...itemsRef.current.filter(item=>item.kind!=="connector"&&item.kind!=="line").map((item,index)=>`${index+1}. **${item.kind}** — ${(item.text||"Без подписи").replace(/\\s+/g," ").slice(0,500)} (x: ${Math.round(item.x)}, y: ${Math.round(item.y)})`),
+      `- Дата формирования: ${new Date(stamp).toLocaleString("ru-RU")}`,
+      `- Материалов: ${materialItems.length}`,
+      `- Связей: ${connections.length}`,
       "",
-      "## Связи",
-      ...itemsRef.current.filter(item=>item.kind==="connector"||item.kind==="line").map(item=>{const from=itemsRef.current.find(x=>x.id===item.fromId);const to=itemsRef.current.find(x=>x.id===item.toId);return `- ${(from?.text||from?.kind||item.fromId)} → ${(to?.text||to?.kind||item.toId)}`;})
+      "## Материалы",
+      ...(materialItems.length?materialItems.map((item,index)=>[
+        `### ${index+1}. ${(item.text||"Без названия").replace(/\\s+/g," ").slice(0,160)}`,
+        `- Тип: ${item.kind}`,
+        `- Координаты: ${Math.round(item.x)}, ${Math.round(item.y)}`,
+        `- Размер: ${Math.round(item.w)} × ${Math.round(item.h)} px`,
+        item.kind==="image"?"- Вложение: изображение (сам файл не включён в Markdown-отчёт)":null,
+        ""
+      ].filter(Boolean).join("\\n")):["Материалы не добавлены."].join("\\n")),
+      "## Граф связей",
+      ...(connections.length?connections.map(item=>{
+        const from=itemsRef.current.find(x=>x.id===item.fromId);
+        const to=itemsRef.current.find(x=>x.id===item.toId);
+        return `- ${(from?.text||from?.kind||"Неизвестный объект")} → ${(to?.text||to?.kind||"Неизвестный объект")}`;
+      }):["Связи не заданы."])
     ].join("\\n");
     const blob=new Blob([content],{type:format==="json"?"application/json":"text/markdown;charset=utf-8"});
     const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`thedouble-investigation-${Date.now()}.${format}`;a.click();URL.revokeObjectURL(url);
