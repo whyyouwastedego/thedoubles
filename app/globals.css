@@ -3710,3 +3710,49 @@ input[type="checkbox"]:focus-visible{outline:2px solid var(--line-steel);outline
 
 .board-note-actions>.board-note-template{flex:0 0 auto;padding-inline:9px;background:transparent;color:var(--ink-secondary);font-weight:400;border-color:var(--line-hair)}
 .board-note-actions>.board-note-template:hover,.board-note-photo:hover{border-color:var(--line-steel);color:var(--ink-primary)}
+
+
+/* Board notes: isolate the panel from legacy inspector styles. */
+.board-notes-panel{
+ display:flex;flex:1 1 auto;flex-direction:column;gap:10px;
+ min-width:0;min-height:0;overflow:auto;padding:14px;
+ border-bottom:1px solid var(--line-hair);
+ background:var(--bg-pane);color:var(--ink-primary);
+}
+.board-notes-panel .miro-panel-heading{flex:0 0 auto;margin:0 0 4px}
+.board-notes-panel .miro-panel-heading strong{color:var(--ink-primary);font-size:13px}
+.board-notes-panel .miro-panel-heading button{color:var(--ink-muted)}
+.board-notes-panel .board-notes-intro{margin:0}
+.board-notes-panel .board-note-editor{display:flex;flex:0 0 auto;flex-direction:column;gap:9px}
+.board-notes-panel .board-note-editor>input,
+.board-notes-panel .board-note-editor textarea,
+.board-notes-panel .board-notes-search{
+ box-sizing:border-box;max-width:100%;font-family:inherit;
+}
+.board-notes-panel .board-note-photo{
+ display:inline-flex;align-items:center;justify-content:center;
+ margin:0;padding:7px 11px;border:1px solid var(--line-strong);
+ border-radius:5px;background:var(--bg-active);color:var(--ink-primary);
+ font-size:12px;line-height:18px;cursor:pointer;
+}
+.board-notes-panel .board-note-photo input{display:none!important}
+.board-notes-panel .board-note-actions{display:flex;flex-wrap:wrap;align-items:center}
+.board-notes-panel .board-note-actions>.board-note-template{flex:0 0 auto}
+.board-notes-panel .board-notes-list-head{flex:0 0 auto}
+.board-notes-panel .board-notes-list{flex:1 1 auto;min-height:90px}
+@media(max-width:760px){
+ .board-notes-panel{flex:1 1 auto;max-height:none;min-height:0;padding:12px}
+ .board-notes-panel .board-note-editor textarea{min-height:150px}
+}
+
+/* Native square checkbox keeps a visible, reliable browser checkmark. */
+input[type="checkbox"],.chat-group-picks input[type="checkbox"]{
+ appearance:auto!important;-webkit-appearance:checkbox!important;
+ width:16px!important;height:16px!important;min-width:16px!important;
+ flex:0 0 16px;margin:0!important;padding:0!important;
+ accent-color:var(--chrome)!important;border-radius:2px!important;
+ background:transparent!important;box-shadow:none!important;
+ display:inline-block!important;vertical-align:middle;cursor:pointer;
+}
+.chat-group-picks input[type="checkbox"]::before,
+input[type="checkbox"]::before{content:none!important;display:none!important}
