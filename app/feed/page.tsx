@@ -44,6 +44,7 @@ export default function FeedPage(){
   setNotice(viewNotice);
  },[]);
  useEffect(()=>{load();},[load]);
+ useEffect(()=>{const postId=new URLSearchParams(window.location.search).get("post");if(!postId||!posts.length)return;const target=document.getElementById("post-"+postId);if(target)window.requestAnimationFrame(()=>target.scrollIntoView({behavior:"smooth",block:"center"}));},[posts]);
  useEffect(()=>{
   if(!supabase||!userId||!posts.length||typeof IntersectionObserver==="undefined")return;
   const recording=new Set<string>();
