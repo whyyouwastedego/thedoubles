@@ -52,7 +52,6 @@ export default function ToolsPage() {
           </a>
         </div>
         <div className="tools-extra-grid">
-          <a className="tools-extra-card" href="/tools/notes"><small>02 / PERSONAL</small><strong>Личные заметки</strong><span>Приватные записи, черновики и идеи в одном месте.</span></a>
         </div>
       </section>
     </main>
