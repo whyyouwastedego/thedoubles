@@ -167,6 +167,40 @@ $$;
 revoke all on function public.delete_chat_message(uuid) from public, anon;
 grant execute on function public.delete_chat_message(uuid) to authenticated;
 
+-- Prevent sending friend requests across an active block, including calls through SECURITY DEFINER RPCs.
+create or replace function public.request_friend(p_user_id uuid)
+returns text
+language plpgsql security definer set search_path = ''
+as $
+declare reverse_request public.friend_requests%rowtype;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if p_user_id is null or p_user_id = auth.uid() then raise exception 'Invalid friend'; end if;
+  if not exists (select 1 from auth.users where id = p_user_id) then raise exception 'User not found'; end if;
+  if public.are_chat_users_blocked(auth.uid(), p_user_id) then
+    raise exception 'Friend requests are unavailable for this user';
+  end if;
+  if public.are_friends(auth.uid(), p_user_id) then return 'already_friends'; end if;
+  select * into reverse_request from public.friend_requests
+  where sender_id = p_user_id and receiver_id = auth.uid() and status = 'pending'
+  for update;
+  if found then
+    update public.friend_requests set status = 'accepted', updated_at = now()
+    where id = reverse_request.id;
+    return 'accepted';
+  end if;
+  if exists (
+    select 1 from public.friend_requests
+    where sender_id = auth.uid() and receiver_id = p_user_id and status = 'pending'
+  ) then return 'pending'; end if;
+  insert into public.friend_requests(sender_id, receiver_id)
+  values (auth.uid(), p_user_id);
+  return 'requested';
+end;
+$;
+revoke all on function public.request_friend(uuid) from public, anon;
+grant execute on function public.request_friend(uuid) to authenticated;
+
 -- Reaction policies must work for new direct chats as well as group chats.
 alter table public.message_reactions enable row level security;
 drop policy if exists "Conversation members read message reactions" on public.message_reactions;
