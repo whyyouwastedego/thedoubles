@@ -50,9 +50,12 @@ export default function FeedPage(){
     if(!entry.isIntersecting)return;
     const postId=(entry.target as HTMLElement).dataset.postId;
     if(!postId)return;
-    observer.unobserve(entry.target);
+    if(recording.has(postId))return;
+    recording.add(postId);
     void supabase!.rpc("record_post_views",{target_post_ids:[postId]}).then(({data,error})=>{
-     if(error){setNotice("Не удалось записать просмотр. Проверьте миграцию 202612060005_post_views_repair.sql в Supabase.");return;}
+     recording.delete(postId);
+     if(error){setNotice("Не удалось записать просмотр: "+error.message+" (проверьте миграцию 202612060005_post_views_repair.sql).");return;}
+     observer.unobserve(entry.target);
      const count=Number((data||[]).find((row:{post_id:string;view_count:number})=>row.post_id===postId)?.view_count)||0;
      setViews(current=>({...current,[postId]:count}));
     });
