@@ -68,8 +68,8 @@ export default function KeysPage() {
   return (
     <main className="keys-page">
       <header className="keys-topbar">
-        <a className="keys-brand" href="/" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a>
-        <nav aria-label="Навигация"><a href="/">← Вернуться к шифратору</a></nav>
+        <a className="keys-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a>
+        <nav aria-label="Навигация"><a href="/tools/cryptography">← Криптография</a></nav>
       </header>
 
       <section className="keys-content">
