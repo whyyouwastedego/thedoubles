@@ -18,6 +18,7 @@ create or replace function public.record_post_views(target_post_ids uuid[])
 returns table(post_id uuid, view_count bigint)
 language plpgsql security definer set search_path = ''
 as $function$
+#variable_conflict use_column
 declare viewer uuid := auth.uid();
 begin
   if viewer is null then raise exception 'Authentication required'; end if;
