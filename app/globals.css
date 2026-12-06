@@ -3097,3 +3097,46 @@ html, body { margin: 0; min-height: 100%; }
   border-color:#d7e2ed;
 }
 :root[data-theme="light"] .miro-danger { color:#a32d2d; }
+
+
+/* Public profile: light theme and profile header polish */
+.public-profile-stats{display:flex;gap:0;margin:18px 20px 0;border-top:1px solid var(--line-hair)}
+.public-profile-stats>div{display:flex;flex-direction:column;gap:4px;min-width:104px;padding:15px 20px 17px 0}
+.public-profile-stats strong{font-size:20px;line-height:1.1;font-weight:600;color:var(--ink-primary);font-variant-numeric:tabular-nums}
+.public-profile-stats span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-muted)}
+.public-profile-card{border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.07)}
+.public-profile-banner{background-image:linear-gradient(115deg,rgba(26,39,31,.08),rgba(26,39,31,.22))}
+.public-profile-main .public-profile-avatar{border-radius:14px;box-shadow:0 5px 18px rgba(0,0,0,.12)}
+.public-profile-identity h1{margin:0;color:var(--ink-primary);font-weight:650;letter-spacing:-.035em}
+.public-profile-identity p{font-size:13px}
+.public-profile-bio{max-width:680px}
+.profile-socials a{border-radius:7px}
+.public-profile-social-actions .tool-secondary{border-radius:7px}
+@media(max-width:600px){
+ .public-profile-stats{margin-left:12px;margin-right:12px}
+ .public-profile-stats>div{min-width:0;flex:1;padding:14px 8px 15px 0}
+ .public-profile-stats strong{font-size:18px}
+}
+:root[data-theme="light"] .public-profile-card,
+:root[data-theme="light"] .public-profile-card .public-profile-main,
+:root[data-theme="light"] .public-profile-card .public-profile-bio,
+:root[data-theme="light"] .public-profile-card .profile-socials,
+:root[data-theme="light"] .public-profile-stats{
+ background-color:#fff;
+ color:#202722;
+}
+:root[data-theme="light"] .public-profile-identity h1,
+:root[data-theme="light"] .public-profile-stats strong{color:#202722}
+:root[data-theme="light"] .public-profile-identity p,
+:root[data-theme="light"] .public-profile-bio,
+:root[data-theme="light"] .public-profile-stats span{color:#647168}
+:root[data-theme="light"] .public-profile-card{border-color:#d7ded8;box-shadow:0 12px 34px rgba(35,48,39,.08)}
+:root[data-theme="light"] .public-profile-main .public-profile-avatar{border-color:#fff;background:#e9eee9;color:#34483c}
+:root[data-theme="light"] .profile-socials a{background:#f7f9f7;border-color:#d9e0da;color:#435248}
+:root[data-theme="light"] .profile-socials a:hover{background:#edf3ee;color:#263b2e}
+:root[data-theme="light"] .profile-friends-pill{background:#edf6ef;border-color:#c8ddce;color:#315d40}
+:root[data-theme="light"] .profile-private-message-note{color:#647168}
+:root[data-theme="light"] .profile-post-toolbar,
+:root[data-theme="light"] .profile-post-actions{color:#59665e}
+:root[data-theme="light"] .pinned-label{color:#806333}
+:root[data-theme="light"] .profile-poll-result{color:#435248;border-color:#e0e6e1}
