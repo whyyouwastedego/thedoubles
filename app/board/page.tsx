@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import { supabase } from "../../lib/supabase";
 import DoubleLogo from "../../components/brand/DoubleLogo";
 
@@ -14,6 +14,35 @@ type Item = {
 type Board = { id: string; name: string; owner_id: string };
 type Person = { user_id:string; username:string; display_name:string; avatar_url:string|null; is_verified:boolean };
 type BoardMessage = { id:string; user_id:string; content:string; created_at:string };
+type BoardNote = {id:string;title:string;content:string;updated_at:string};
+function renderInlineMarkdown(source:string):ReactNode[]{
+ const tick=String.fromCharCode(96);
+ const parts=source.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+ return parts.map((part,index)=>{
+  if(part.startsWith("**")&&part.endsWith("**"))return <strong key={index}>{part.slice(2,-2)}</strong>;
+  if(part.startsWith("*")&&part.endsWith("*"))return <em key={index}>{part.slice(1,-1)}</em>;
+  if(part.includes(tick)){const pieces=part.split(tick);return <span key={index}>{pieces.map((piece,i)=>i%2?<code key={i}>{piece}</code>:piece)}</span>;}
+  return <span key={index}>{part}</span>;
+ });
+}
+function MarkdownPreview({source}:{source:string}){
+ const blocks:ReactNode[]=[];let code:string[]=[];let inCode=false;
+ source.split("\n").forEach((line,index)=>{
+  if(line.startsWith("```")||line.startsWith("~~~")){if(inCode){blocks.push(<pre key={"code"+index}><code>{code.join("\n")}</code></pre>);code=[];inCode=false;}else inCode=true;return;}
+  if(inCode){code.push(line);return;} if(!line.trim())return;
+  const image=line.match(/^!\[([^\]]*)\]\((data:image\/[^)]+)\)$/);
+  if(image){blocks.push(<figure key={index}><img src={image[2]} alt={image[1]}/><figcaption>{image[1]}</figcaption></figure>);return;}
+  const heading=line.match(/^(#{1,3})\s+(.+)$/);if(heading){const Tag=heading[1].length===1?"h2":heading[1].length===2?"h3":"h4";blocks.push(<Tag key={index}>{renderInlineMarkdown(heading[2])}</Tag>);return;}
+  if(line.startsWith("> ")){blocks.push(<blockquote key={index}>{renderInlineMarkdown(line.slice(2))}</blockquote>);return;}
+  if(/^---+$/.test(line)){blocks.push(<hr key={index}/>);return;}
+  const check=line.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);if(check){blocks.push(<div className="board-note-check" key={index}><span>{check[1].trim()?"✓":""}</span>{renderInlineMarkdown(check[2])}</div>);return;}
+  if(/^[-*]\s+/.test(line)){blocks.push(<div className="board-note-list" key={index}><span>•</span>{renderInlineMarkdown(line.replace(/^[-*]\s+/,""))}</div>);return;}
+  if(/^\d+\.\s+/.test(line)){blocks.push(<div className="board-note-list" key={index}><span>{line.match(/^\d+/)?.[0]}.</span>{renderInlineMarkdown(line.replace(/^\d+\.\s+/,""))}</div>);return;}
+  blocks.push(<p key={index}>{renderInlineMarkdown(line)}</p>);
+ });
+ if(inCode)blocks.push(<pre key="code-end"><code>{code.join("\n")}</code></pre>);
+ return <div className="board-markdown-preview">{blocks.length?blocks:<p className="board-note-placeholder">Предпросмотр появится здесь…</p>}</div>;
+}
 
 const COLORS = ["#f7df78","#ffadad","#ffd6a5","#caffbf","#9bf6ff","#bdb2ff","#ffc6ff","#f2f4f6","#293241"];
 const LOCAL_KEY = "the-double-miro-board-v2";
@@ -80,6 +109,13 @@ function BoardWorkspace() {
   const [connectionPreview,setConnectionPreview] = useState<{x:number;y:number}|null>(null);
   const connectionDragRef = useRef<string|null>(null);
   const [showChat,setShowChat] = useState(false);
+  const [showNotes,setShowNotes] = useState(false);
+  const [boardNotes,setBoardNotes] = useState<BoardNote[]>([]);
+  const [noteTitle,setNoteTitle] = useState("");
+  const [noteContent,setNoteContent] = useState("");
+  const [editingNoteId,setEditingNoteId] = useState<string|null>(null);
+  const [notesSearch,setNotesSearch] = useState("");
+  const [notesPreview,setNotesPreview] = useState(true);
   const [showInspector,setShowInspector] = useState(true);
   const [gridVisible,setGridVisible] = useState(true);
   const [userId,setUserId] = useState<string|null>(null);
@@ -106,6 +142,18 @@ function BoardWorkspace() {
   const isOwner = boards.find(board=>board.id===boardId)?.owner_id===userId;
 
   useEffect(()=>{itemsRef.current=items;},[items]);
+  const loadBoardNotes=useCallback(async()=>{
+    if(!supabase||!userId)return;
+    const {data,error}=await supabase.from("private_notes").select("id,title,content,updated_at").eq("user_id",userId).order("updated_at",{ascending:false});
+    if(error){setNotice("Не удалось загрузить заметки: "+error.message);return;} setBoardNotes((data||[]) as BoardNote[]);
+  },[userId]);
+  useEffect(()=>{if(userId)void loadBoardNotes();},[userId,loadBoardNotes]);
+  const saveBoardNote=async()=>{if(!supabase||!userId||(!noteTitle.trim()&&!noteContent.trim())||busy)return;setBusy(true);const values={title:noteTitle.trim().slice(0,160),content:noteContent.trim(),updated_at:new Date().toISOString()};const result=editingNoteId?await supabase.from("private_notes").update(values).eq("id",editingNoteId).eq("user_id",userId):await supabase.from("private_notes").insert({...values,user_id:userId});if(result.error)setNotice("Не удалось сохранить заметку: "+result.error.message);else{setNoteTitle("");setNoteContent("");setEditingNoteId(null);await loadBoardNotes();setNotice("Заметка сохранена");}setBusy(false);};
+  const removeBoardNote=async(id:string)=>{if(!supabase||!userId||!window.confirm("Удалить заметку?"))return;const {error}=await supabase.from("private_notes").delete().eq("id",id).eq("user_id",userId);if(error)setNotice(error.message);else{await loadBoardNotes();if(editingNoteId===id){setEditingNoteId(null);setNoteTitle("");setNoteContent("");}}};
+  const exportBoardNote=(note:BoardNote)=>{const body="# "+(note.title||"Без названия")+"\n\n"+note.content+"\n";const url=URL.createObjectURL(new Blob([body],{type:"text/markdown;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=(note.title||"note").replace(/[^\p{L}\p{N}-]+/gu,"-")+".md";a.click();URL.revokeObjectURL(url);};
+  const exportAllBoardNotes=()=>{const payload={format:"thedouble-notes",version:1,exportedAt:new Date().toISOString(),notes:boardNotes};const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="thedouble-notes-backup.json";a.click();URL.revokeObjectURL(url);};
+  const addPhotoToNote=(file?:File)=>{if(!file)return;if(!file.type.startsWith("image/")){setNotice("Выберите изображение");return;}if(file.size>1024*1024){setNotice("Размер изображения — до 1 МБ");return;}const reader=new FileReader();reader.onload=()=>setNoteContent(value=>value+"\n\n!["+file.name.replace(/[\]\n]/g," ")+"]("+String(reader.result||"")+")\n");reader.onerror=()=>setNotice("Не удалось прочитать изображение");reader.readAsDataURL(file);};
+  const pinNoteToBoard=async(note:BoardNote)=>{const item:Item={id:crypto.randomUUID(),kind:"note",x:80+(itemsRef.current.length%5)*34,y:80+(itemsRef.current.length%5)*30,w:310,h:230,text:(note.title?"# "+note.title+"\n\n":"")+note.content.slice(0,1600),color:"#f7df78"};await commit([...itemsRef.current,item]);setShowNotes(false);setSelected(item.id);setNotice("Заметка добавлена на холст");};
 
   const persist = useCallback(async (next:Item[],removedIds:string[]=[] )=>{
     if(mode==="offline"){
@@ -593,6 +641,7 @@ function BoardWorkspace() {
               <span>▧</span><small>Фото</small>
               <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" disabled={imageBusy} onChange={event=>{void addImage(event.target.files?.[0]);event.currentTarget.value="";}}/>
             </label>
+            <button className={"miro-tool "+(showNotes?"active":"")} onClick={()=>{setShowNotes(value=>!value);setShowChat(false);setShowInspector(false);}} title="Заметки"><span>▤</span><small>Заметки</small></button>
             <button className="miro-tool" onClick={()=>setShowChat(value=>!value)} title="Чат доски"><span>☷</span><small>Чат</small></button>
             <button className="miro-tool" onClick={()=>setShowInspector(value=>!value)} title="Настройки объекта"><span>⚙</span><small>Свойства</small></button>
           </div>
@@ -656,7 +705,20 @@ function BoardWorkspace() {
             <div className="miro-canvas-tip">Двойной щелчок — редактировать текст · Потяни за синюю точку объекта, чтобы соединить · Ctrl+D — дублировать</div>
           </div>
         </section>
-        {(showInspector||showChat)&&<aside className="miro-right-panel">
+        {(showInspector||showChat||showNotes)&&<aside className="miro-right-panel">
+          {showNotes&&<section className="miro-inspector board-notes-panel">
+            <div className="miro-panel-heading"><strong>Заметки</strong><button onClick={()=>setShowNotes(false)}>×</button></div>
+            <p className="board-notes-intro">Личные записи · Markdown · фото · экспорт</p>
+            <input className="board-notes-search" value={notesSearch} onChange={event=>setNotesSearch(event.target.value)} placeholder="Найти заметку…"/>
+            <div className="board-note-editor"><input value={noteTitle} onChange={event=>setNoteTitle(event.target.value)} placeholder="Заголовок заметки"/>
+              <div className="board-note-editor-tabs"><button className={!notesPreview?"active":""} onClick={()=>setNotesPreview(false)}>Редактор</button><button className={notesPreview?"active":""} onClick={()=>setNotesPreview(true)}>Предпросмотр</button></div>
+              {notesPreview?<MarkdownPreview source={noteContent}/>:<textarea value={noteContent} onChange={event=>setNoteContent(event.target.value)} placeholder={"# Заголовок\n\n**Важное** выделяй жирным.\n\n- [ ] Задача\n- [x] Готово\n\n> Цитата\n\n```js\nconst idea = true;\n```"} maxLength={100000}/ >}
+              <div className="board-note-actions"><label className="board-note-photo">＋ Фото<input type="file" accept="image/*" onChange={event=>{addPhotoToNote(event.target.files?.[0]);event.currentTarget.value="";}}/></label><button onClick={()=>void saveBoardNote()} disabled={busy||(!noteTitle.trim()&&!noteContent.trim())}>{busy?"Сохраняем…":editingNoteId?"Сохранить":"Добавить заметку"}</button></div>
+              {editingNoteId&&<button className="board-note-cancel" onClick={()=>{setEditingNoteId(null);setNoteTitle("");setNoteContent("");}}>Отменить редактирование</button>}
+            </div>
+            <div className="board-notes-list-head"><strong>Мои заметки</strong><button onClick={exportAllBoardNotes} disabled={!boardNotes.length}>Экспорт всех ↧</button></div>
+            <div className="board-notes-list">{boardNotes.filter(note=>(note.title+" "+note.content).toLocaleLowerCase().includes(notesSearch.toLocaleLowerCase())).map(note=><article className="board-note-card" key={note.id}><div><strong>{note.title||"Без названия"}</strong><time>{new Date(note.updated_at).toLocaleDateString("ru-RU")}</time></div><p>{note.content.replace(/!\[[^\]]*\]\(data:image\/[^)]+\)/g,"[фото]").slice(0,180)}</p><footer><button onClick={()=>{setEditingNoteId(note.id);setNoteTitle(note.title);setNoteContent(note.content);setNotesPreview(false);}}>Открыть</button><button onClick={()=>exportBoardNote(note)}>MD ↧</button><button onClick={()=>void pinNoteToBoard(note)}>На холст ↗</button><button onClick={()=>void removeBoardNote(note.id)}>Удалить</button></footer></article>)}{!boardNotes.length&&<p className="board-note-placeholder">Здесь появятся твои записи. Можно писать Markdown и добавлять фото.</p>}</div>
+          </section>}
           {showInspector&&<section className="miro-inspector">
             <div className="miro-panel-heading"><strong>Свойства</strong><button onClick={()=>setShowInspector(false)}>×</button></div>
             {selectedItem?<><span className="miro-inspector-type">{({note:"СТИКЕР",text:"ТЕКСТ",rect:"ПРЯМОУГОЛЬНИК",ellipse:"ЭЛЛИПС",diamond:"РОМБ",checklist:"СПИСОК",frame:"РАМКА",image:"ИЗОБРАЖЕНИЕ",stroke:"РИСУНОК",connector:"СОЕДИНИТЕЛЬ",line:"ЛИНИЯ"})[selectedItem.kind]}</span>
