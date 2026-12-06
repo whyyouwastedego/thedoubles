@@ -30,7 +30,7 @@ create policy "Users delete their own notifications"
   on public.notifications for delete to authenticated
   using (recipient_id = auth.uid());
 revoke all on public.notifications from anon;
-grant select, update, delete on public.notifications to authenticated;
+revoke update on public.notifications from authenticated;\ngrant select, delete on public.notifications to authenticated;\ngrant update (read_at) on public.notifications to authenticated;
 
 create table if not exists public.post_bookmarks (
   user_id uuid not null references auth.users(id) on delete cascade,
