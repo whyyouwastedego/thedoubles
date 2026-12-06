@@ -11,7 +11,7 @@ type Message = { id: string; conversation_id: string; sender_id: string; body: s
 type MessageReaction = { id: string; message_id: string; conversation_id: string; user_id: string; emoji: string };
 type ConversationRead = { conversation_id: string; user_id: string; last_read_at: string };
 type ChatNotification = { id: string; recipient_id: string; actor_id: string | null; event_type: "message" | "friend_request"; title: string; body: string | null; conversation_id: string | null; message_id: string | null; created_at: string; read_at: string | null };
-const REACTION_EMOJIS = ["❤️", "👍", "👎", "😂", "🔥", "😮", "😢", "🎉"];
+const REACTION_EMOJIS = ["❤️", "👍", "😂", "🔥", "😮", "😢", "🎉", "🙏", "🥰", "👏", "🤔", "😭", "💯", "👀"];
 
 export default function ChatsPage() {
   const [userId, setUserId] = useState("");
@@ -36,6 +36,7 @@ export default function ChatsPage() {
   const [groupTitle,setGroupTitle]=useState("");
   const [selectedMembers,setSelectedMembers]=useState<string[]>([]);
   const [messageReactions, setMessageReactions] = useState<MessageReaction[]>([]);
+  const [reactionPickerFor, setReactionPickerFor] = useState<string | null>(null);
   const [conversationReads, setConversationReads] = useState<ConversationRead[]>([]);
   const [pinnedConversationIds, setPinnedConversationIds] = useState<string[]>([]);
   const [messageSearch, setMessageSearch] = useState("");
@@ -164,10 +165,18 @@ export default function ChatsPage() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) { setNotice("Войдите в аккаунт."); return; }
       setUserId(data.user.id);
-      const { data: rows, error } = await supabase!.from("profiles")
-        .select("user_id,username,display_name,avatar_url,is_verified,messages_friends_only").neq("user_id", data.user.id).order("display_name");
-      if (error) setNotice(error.message);
-      else setProfiles((rows || []) as Profile[]);
+      const { data: relations, error: relationError } = await supabase!.from("friend_requests")
+        .select("sender_id,receiver_id").eq("status", "accepted")
+        .or("sender_id.eq." + data.user.id + ",receiver_id.eq." + data.user.id);
+      if (relationError) setNotice(relationError.message);
+      const friendIds = [...new Set((relations || []).map(row => row.sender_id === data.user.id ? row.receiver_id : row.sender_id))];
+      if (friendIds.length) {
+        const { data: rows, error } = await supabase!.from("profiles")
+          .select("user_id,username,display_name,avatar_url,is_verified,messages_friends_only")
+          .in("user_id", friendIds).order("display_name");
+        if (error) setNotice(error.message);
+        else setProfiles((rows || []) as Profile[]);
+      } else setProfiles([]);
       await Promise.all([loadConversations(data.user.id), loadFriendRequests(data.user.id), loadNotifications(data.user.id), loadBlocks(data.user.id)]);
       const {data:ownedBoards}=await supabase!.from("boards").select("id,name").eq("owner_id",data.user.id).order("created_at",{ascending:false});setMyBoards((ownedBoards||[]) as {id:string;name:string}[]);
     });
@@ -483,14 +492,27 @@ export default function ChatsPage() {
             <div className="chat-message-search"><input value={messageSearch} onChange={e => setMessageSearch(e.target.value)} placeholder="Поиск по всей переписке…"/>{messageSearch && <button type="button" className="tool-secondary" onClick={() => setMessageSearch("")}>Очистить</button>}</div>
             <div className="chat-messages">{visibleMessages.map(m => <div className={"chat-message-row"+(m.sender_id === userId ? " mine" : "")} key={m.id}>
               <span className="chat-message-avatar">{people[m.sender_id]?.avatar_url ? <img src={people[m.sender_id].avatar_url!} alt=""/> : (people[m.sender_id]?.display_name || "?").slice(0,1).toUpperCase()}</span>
+              <div className="chat-message-content">
+              <small className="chat-message-author">{m.sender_id === userId ? "Вы" : (people[m.sender_id]?.display_name || people[m.sender_id]?.username || "Участник")}</small>
               <div className={m.sender_id === userId ? "chat-bubble mine" : "chat-bubble"}>
               {m.deleted_at ? <p className="chat-deleted-message">Сообщение удалено</p> : m.body && <p>{(m.body.startsWith("[[BOARD_INVITE:")?m.body.slice(m.body.indexOf("]]" )+2).trim():m.body)}{m.edited_at && <small className="chat-edited-mark"> · изменено</small>}</p>}{!m.deleted_at && m.body?.startsWith("[[BOARD_INVITE:")&&m.sender_id!==userId&&<button className="tool-secondary" type="button" onClick={()=>acceptBoardInvite(m)}>Принять приглашение в доску</button>}
               {!m.deleted_at && m.attachment_url && m.attachment_type?.startsWith("image/") && <a className="chat-image-link" href={m.attachment_url} target="_blank" rel="noreferrer"><img className="chat-image" src={m.attachment_url} alt={m.attachment_name || "Изображение в чате"}/></a>}
               {m.attachment_name && <small className="chat-attachment-name">{m.attachment_name}</small>}
               <time>{new Date(m.created_at).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}</time>
-               {!m.deleted_at && <div className="chat-message-reactions">{REACTION_EMOJIS.map(emoji => { const matches = messageReactions.filter(reaction => reaction.message_id === m.id && reaction.emoji === emoji); const mine = matches.some(reaction => reaction.user_id === userId); return <button type="button" key={emoji} className={mine ? "active" : ""} title={matches.map(reaction => people[reaction.user_id]?.display_name || "Участник").join(", ") || "Поставить реакцию"} onClick={() => void toggleReaction(m, emoji)}>{emoji}{matches.length > 0 && <small>{matches.length}</small>}</button>; })}</div>}
+               {!m.deleted_at && <div className="chat-message-reactions">
+                 {Array.from(new Set(messageReactions.filter(reaction => reaction.message_id === m.id).map(reaction => reaction.emoji))).map(emoji => {
+                   const matches = messageReactions.filter(reaction => reaction.message_id === m.id && reaction.emoji === emoji);
+                   return <button type="button" key={emoji} className={matches.some(reaction => reaction.user_id === userId) ? "active" : ""} title={matches.map(reaction => people[reaction.user_id]?.display_name || "Участник").join(", ")} onClick={() => void toggleReaction(m, emoji)}>{emoji}<small>{matches.length}</small></button>;
+                 })}
+                 <div className="chat-reaction-picker-wrap">
+                   <button type="button" className="chat-reaction-add" aria-label="Добавить реакцию" title="Добавить реакцию" onClick={() => setReactionPickerFor(current => current === m.id ? null : m.id)}>＋</button>
+                   {reactionPickerFor === m.id && <div className="chat-reaction-picker">{REACTION_EMOJIS.map(emoji => <button type="button" key={emoji} onClick={() => { void toggleReaction(m, emoji); setReactionPickerFor(null); }}>{emoji}</button>)}</div>}
+                 </div>
+               </div>}
+
                {m.sender_id === userId && !m.deleted_at && !m.body?.startsWith("[[BOARD_INVITE:") && Date.now() - new Date(m.created_at).getTime() <= 15 * 60 * 1000 && <div className="chat-message-tools"><button type="button" onClick={() => void editMessage(m)}>Изменить</button><button type="button" onClick={() => void deleteMessage(m)}>Удалить</button></div>}
                {m.sender_id === userId && !m.deleted_at && conversationReads.some(read => read.user_id !== userId && new Date(read.last_read_at).getTime() >= new Date(m.created_at).getTime()) && <small className="chat-read-status">Прочитано</small>}
+              </div>
               </div>
             </div>)}{visibleMessages.length === 0 && <p className="chat-empty">{messageSearch ? "Совпадений в загруженных сообщениях нет." : "Это начало вашей переписки."}</p>}</div>
             {activeBlocked && <p className="chat-blocked-notice">{blockedUserIds.includes(active.user_one === userId ? active.user_two : active.user_one) ? "Вы заблокировали этого пользователя. Разблокируйте его, чтобы продолжить общение." : "Этот пользователь ограничил общение с вами."}</p>}
