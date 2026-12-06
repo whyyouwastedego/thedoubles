@@ -6,6 +6,7 @@ import { supabase } from "../../../lib/supabase";
 import DoubleLogo from "../../../components/brand/DoubleLogo";
 import ThemeToggle from "../../../components/ThemeToggle";
 import { useOnlineUsers } from "../../../lib/useOnlineUsers";
+import ProfilePageBuilder from "../../tools/page-builder/page";
 
 type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; banner_url:string|null; description:string|null; telegram_url:string|null; github_url:string|null; discord_url:string|null; max_url:string|null; is_verified:boolean; messages_friends_only?:boolean };
 type FriendRequestRow = {id:string;sender_id:string;receiver_id:string;status:"pending"|"accepted"|"declined"};
@@ -237,7 +238,7 @@ export default function PublicProfilePage() {
      </div>
      {profile.description&&<p className="public-profile-bio">{profile.description}</p>}
      <div className="profile-socials">{socials.map(([field,label])=>profile[field]?<a key={field} href={profile[field]!} target="_blank" rel="noopener noreferrer">{label} ↗</a>:null)}</div>
-     {(isOwner||((pageSettings&&(pageSettings.headline||pageSettings.intro))||profileLinks.length>0))&&<section className={"profile-builder-panel accent-"+(pageSettings?.accent_color||"brass")}><div className="tool-eyebrow">PERSONAL PAGE</div>{pageSettings?.headline&&<h2>{pageSettings.headline}</h2>}{pageSettings?.intro&&<p>{pageSettings.intro}</p>}{profileLinks.length>0&&<div className="profile-builder-links">{profileLinks.map(link=><a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer">{link.label} ↗</a>)}</div>}{isOwner&&<a className="tool-secondary profile-page-edit-action" href="/tools/page-builder">Редактировать личную страницу ↗</a>}</section>}
+     {(isOwner||((pageSettings&&(pageSettings.headline||pageSettings.intro))||profileLinks.length>0))&&<section className={"profile-builder-panel accent-"+(pageSettings?.accent_color||"brass")}><div className="tool-eyebrow">PERSONAL PAGE</div>{pageSettings?.headline&&<h2>{pageSettings.headline}</h2>}{pageSettings?.intro&&<p>{pageSettings.intro}</p>}{profileLinks.length>0&&<div className="profile-builder-links">{profileLinks.map(link=><a key={link.id} href={link.url} target="_blank" rel="noopener noreferrer">{link.label} ↗</a>)}</div>}{isOwner&&<details className="profile-inline-builder-toggle"><summary>Редактировать личную страницу</summary><ProfilePageBuilder /></details>}</section>}
      {!isOwner&&<a className="profile-anonymous-link" href={"/tools/anonymous?to="+encodeURIComponent(profile.username)}>Задать анонимный вопрос ↗</a>}
      {publishedQuestions.length>0&&<section className="profile-public-answers"><h2>Ответы на анонимные вопросы</h2>{publishedQuestions.map(item=><article key={item.id}><p className="profile-question-label">Анонимный вопрос</p><p>{item.question}</p><p className="profile-answer-label">Ответ</p><p>{item.answer}</p></article>)}</section>}
      <div className="public-profile-stats" aria-label="Статистика профиля"><div><strong>{posts.length}</strong><span>Публикаций</span></div><div><strong>{friendsCount}</strong><span>Друзей</span></div></div>
