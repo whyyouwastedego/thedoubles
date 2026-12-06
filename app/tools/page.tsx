@@ -38,11 +38,18 @@ export default function ToolsPage() {
               <div className="tools-category-footer"><span>4 ИНСТРУМЕНТА</span><strong>Открыть категорию <b>↗</b></strong></div>
             </div>
           </a>
-          <div className="tools-category-coming">
-            <span className="tools-coming-mark">＋</span>
-            <div><small>СКОРО</small><h2>Новые категории</h2><p>Другие направления появятся здесь по мере развития The Double.</p></div>
-            <span className="tools-coming-status">В разработке</span>
-          </div>
+          <a className="tools-category-card tools-crypto-category tools-investigation-category" href="/board">
+            <div className="tools-category-top"><span>АНАЛИЗ · СВЯЗИ · ДОКУМЕНТЫ</span><small>02</small></div>
+            <div className="tools-category-art" aria-hidden="true">
+              <div className="tools-crypto-orbit tools-orbit-one"></div><div className="tools-crypto-orbit tools-orbit-two"></div>
+              <svg viewBox="0 0 100 100" role="presentation"><circle cx="23" cy="27" r="9"/><circle cx="75" cy="25" r="9"/><circle cx="50" cy="75" r="9"/><path d="m31 31 32-2M28 35l17 31m28-32L55 66" /></svg>
+            </div>
+            <div className="tools-category-copy">
+              <h2>Расследования</h2>
+              <p>Единая доска, граф связей, материалы дела и создание отчётов с импортом и экспортом.</p>
+              <div className="tools-category-footer"><span>ДОСКА · ГРАФ · ОТЧЁТЫ</span><strong>Открыть категорию <b>↗</b></strong></div>
+            </div>
+          </a>
         </div>
         <div className="tools-extra-grid">
           <a className="tools-extra-card" href="/tools/notes"><small>02 / PERSONAL</small><strong>Личные заметки</strong><span>Приватные записи, черновики и идеи в одном месте.</span></a>
