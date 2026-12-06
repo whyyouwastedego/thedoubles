@@ -1,29 +1,27 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 
 type Person={user_id:string;username:string;display_name:string;avatar_url:string|null;is_verified:boolean};
 type Post={id:string;user_id:string;content:string;image_url:string|null;created_at:string};
 export default function SearchPage(){
-  const params=useSearchParams();
-  const [query,setQuery]=useState(params.get("q")||"");
+  const [query,setQuery]=useState("");
   const [people,setPeople]=useState<Person[]>([]);
   const [posts,setPosts]=useState<Post[]>([]);
   const [authors,setAuthors]=useState<Record<string,Person>>({});
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("Найдите людей и публикации в сообществе.");
-  useEffect(()=>{const q=params.get("q")||"";setQuery(q);if(q.trim())void search(q);},[params]);
+  useEffect(()=>{const q=new URLSearchParams(window.location.search).get("q")||"";setQuery(q);if(q.trim())void search(q);},[]);
   async function search(value:string){
     const q=value.trim();if(!supabase||!q)return;
     setBusy(true);setNotice("Ищем…");
     const [p,postsResult]=await Promise.all([
-      supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").or("username.ilike.%"+q+"%,display_name.ilike.%"+q+"%").limit(30),
+      supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").ilike("username","%"+q+"%").limit(30),
       supabase.from("posts").select("id,user_id,content,image_url,created_at").ilike("content","%"+q+"%").order("created_at",{ascending:false}).limit(50)
     ]);
     if(p.error||postsResult.error){setNotice("Поиск не выполнен: "+(p.error?.message||postsResult.error?.message));setBusy(false);return;}
-    const foundPeople=(p.data||[]) as Person[],foundPosts=(postsResult.data||[]) as Post[];
+    const [nameMatches]=await Promise.all([supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").ilike("display_name","%"+q+"%").limit(30)]);\n    const peopleById=new Map<string,Person>();[...(p.data||[]),...(nameMatches.data||[])].forEach(person=>peopleById.set(person.user_id,person as Person));\n    const foundPeople=[...peopleById.values()],foundPosts=(postsResult.data||[]) as Post[];
     setPeople(foundPeople);setPosts(foundPosts);
     const ids=[...new Set(foundPosts.map(x=>x.user_id))];
     if(ids.length){const {data}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",ids);const map:Record<string,Person>={};(data||[]).forEach(x=>map[x.user_id]=x as Person);setAuthors(map);}
