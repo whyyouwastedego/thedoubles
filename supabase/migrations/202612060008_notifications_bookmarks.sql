@@ -5,7 +5,7 @@ create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
   recipient_id uuid not null references auth.users(id) on delete cascade,
   actor_id uuid references auth.users(id) on delete set null,
-  kind text not null check (kind in ('post_like','post_comment','friend_request','poll_vote')),
+  kind text not null check (kind in ('post_like','post_comment','friend_request','friend_accepted','poll_vote')),
   entity_id uuid,
   created_at timestamptz not null default now(),
   read_at timestamptz
@@ -114,6 +114,20 @@ $$;
 drop trigger if exists friend_request_notification on public.friend_requests;
 create trigger friend_request_notification after insert on public.friend_requests
 for each row execute function public.notify_friend_request();
+
+create or replace function public.notify_friend_accepted()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+  if new.status = 'accepted' and old.status is distinct from new.status then
+    perform public.create_social_notification(new.sender_id, new.receiver_id, 'friend_accepted', new.id);
+  end if;
+  return new;
+end;
+$;
+drop trigger if exists friend_accepted_notification on public.friend_requests;
+create trigger friend_accepted_notification after update of status on public.friend_requests
+for each row execute function public.notify_friend_accepted();
 
 create or replace function public.notify_poll_vote()
 returns trigger language plpgsql security definer set search_path = ''
