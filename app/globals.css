@@ -2608,3 +2608,20 @@ html, body { margin: 0; min-height: 100%; }
   .sidebar-menu-toggle{transition:transform .22s ease,box-shadow .22s ease,background .22s ease}
   .sidebar-menu-toggle:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
 }
+
+
+/* Smooth reveal for the compact dashboard menu on phones. */
+.feed-mobile-menu{transform-origin:top right;animation:feed-menu-in .18s ease-out both}
+@keyframes feed-menu-in{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:760px){
+ .feed-dashboard-topbar .tool-brand{min-width:0}
+ .feed-dashboard-topbar .feed-mobile-menu-toggle{flex:none}
+ .feed-mobile-menu{max-width:calc(100vw - 24px)}
+ .friends-grid{grid-template-columns:1fr}
+ .chat-layout{min-width:0}
+ .chat-window-head{flex-wrap:wrap}
+ .chat-direct-actions{display:flex;flex-wrap:wrap;gap:6px}
+ .chat-direct-actions button{font-size:11px;padding:8px 10px}
+ .chat-compose-row{gap:6px}
+ .chat-compose-row input{min-width:0}
+}
