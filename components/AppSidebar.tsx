@@ -37,11 +37,9 @@ const links: { href: string; label: string; icon: IconName; group: string }[] = 
   { href: "/notifications", label: "Уведомления", icon: "bell", group: "СООБЩЕСТВО" },
   { href: "/bookmarks", label: "Закладки", icon: "bookmark", group: "СООБЩЕСТВО" },
   { href: "/account/settings", label: "Мой профиль", icon: "profile", group: "СООБЩЕСТВО" },
-  { href: "/board", label: "Общая доска", icon: "board", group: "РАБОТА" },
   { href: "/library", label: "Библиотека", icon: "library", group: "РАБОТА" },
   { href: "/games", label: "Игры", icon: "games", group: "РАБОТА" },
   { href: "/tools", label: "Все инструменты", icon: "tools", group: "ИНСТРУМЕНТЫ" },
-  { href: "/tools/notes", label: "Заметки", icon: "notes", group: "ИНСТРУМЕНТЫ" },
   { href: "/tools/anonymous", label: "Анонимные вопросы", icon: "anonymous", group: "ИНСТРУМЕНТЫ" },
   { href: "/tools/page-builder", label: "Конструктор страницы", icon: "builder", group: "ИНСТРУМЕНТЫ" },
   { href: "/feedback", label: "Обратная связь", icon: "feedback", group: "ДРУГОЕ" },
@@ -110,7 +108,7 @@ export default function AppSidebar() {
       <a className="sidebar-brand" href="/feed"><DoubleLogo style={{ height: 30, color: "var(--chrome)" }} /></a>
       <div className="sidebar-caption">ВАШЕ ПРОСТРАНСТВО</div>
       {["СООБЩЕСТВО", "РАБОТА", "ИНСТРУМЕНТЫ", "ДРУГОЕ"].map((group) => {
-        const groupLinks = links.filter((link) => link.group === group && (link.href !== "/board" || isAdmin));
+        const groupLinks = links.filter((link) => link.group === group);
         if (!groupLinks.length) return null;
         return (
           <section className="sidebar-group" key={group}>
