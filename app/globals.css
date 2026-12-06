@@ -3493,3 +3493,13 @@ html, body { margin: 0; min-height: 100%; }
 .miro-import-button:hover{background:var(--bg-active);color:var(--ink-primary)}
 .miro-import-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .tools-investigation-category .tools-category-art svg{width:88px;height:88px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+
+
+/* Keep personal tools layout stable inside the application shell. */
+.app-main .personal-tool-content{width:min(calc(100% - 36px),980px);max-width:980px;margin:0 auto;padding:34px 0 76px}
+.app-main .personal-tool-heading{align-items:flex-end;justify-content:space-between;gap:18px}
+.app-main .personal-tool-editor{width:100%;min-width:0;gap:12px;padding:20px}
+.app-main .notes-grid{align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.app-main .note-card{display:flex;flex-direction:column;min-height:150px;padding:17px}
+.app-main .note-card>p{max-height:320px;overflow:auto}
+@media(max-width:700px){.app-main .personal-tool-content{width:calc(100% - 24px);padding:24px 0 56px}.app-main .personal-tool-heading{align-items:flex-start;flex-direction:column}.app-main .notes-grid{grid-template-columns:1fr}}
