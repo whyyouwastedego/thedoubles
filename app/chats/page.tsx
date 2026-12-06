@@ -195,7 +195,7 @@ export default function ChatsPage() {
         conversation = retry as Conversation | null;
       } else conversation = data as Conversation;
     }
-    if (conversation) { setActive(conversation); setMessages([]); setShowPeople(false); await loadConversations(userId); }
+    if (conversation) { setActive(conversation); setMessages([]); setMessageSearch(""); setShowPeople(false); await loadConversations(userId); }
     else if (existing === null) {
       setNotice("Пользователь пока принимает сообщения только от друзей. Открой его профиль и отправь заявку в друзья.");
     }
@@ -321,7 +321,7 @@ export default function ChatsPage() {
       ? await supabase.from("message_reactions").delete().eq("id", existing.id)
       : await supabase.from("message_reactions").insert({ message_id: message.id, conversation_id: message.conversation_id, user_id: userId, emoji });
     if (result.error) setNotice("Не удалось обновить реакцию: " + result.error.message);
-    else if (active) await loadMessages(active.id);
+    else if (active) await loadMessages(active.id, messageSearch);
   }
 
   async function togglePin() {
@@ -340,7 +340,7 @@ export default function ChatsPage() {
     if (next === null || next.trim() === message.body.trim()) return;
     const { error } = await supabase.rpc("edit_chat_message", { p_message_id: message.id, p_body: next.trim() });
     if (error) setNotice("Не удалось изменить сообщение: " + error.message);
-    else if (active) await loadMessages(active.id);
+    else if (active) await loadMessages(active.id, messageSearch);
   }
 
   async function deleteMessage(message: Message) {
@@ -375,13 +375,14 @@ export default function ChatsPage() {
     setShowNotifications(false);
     if (notification.conversation_id) {
       const existing = conversations.find(row => row.id === notification.conversation_id);
-      if (existing) setActive(existing);
+      if (existing) { setActive(existing); setMessageSearch(""); }
       else {
         const { data } = await supabase.from("conversations").select("id,user_one,user_two,updated_at,is_group,group_name,created_by").eq("id", notification.conversation_id).maybeSingle();
-        if (data) setActive(data as Conversation);
+        if (data) { setActive(data as Conversation); setMessageSearch(""); }
       }
     } else if (notification.event_type === "friend_request") {
-      setNotice("Новая заявка в друзья — откройте блок заявок слева.");
+      await loadFriendRequests(userId);
+      setNotice("Заявки в друзья обновлены.");
     }
   }
 
@@ -416,7 +417,7 @@ export default function ChatsPage() {
               const otherId = c.user_one === userId ? c.user_two : c.user_one;
               const person = people[otherId];
               const preview = lastMessages[c.id];
-              return <button className={active?.id === c.id ? "chat-person chat-conversation active" : "chat-person chat-conversation"} key={c.id} onClick={() => { setActive(c); setShowPeople(false); }}>
+              return <button className={active?.id === c.id ? "chat-person chat-conversation active" : "chat-person chat-conversation"} key={c.id} onClick={() => { setActive(c); setMessageSearch(""); setShowPeople(false); }}>
                 <span className="chat-avatar">{c.is_group ? "◎" : person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}</span>
                 <span className="chat-conversation-copy">
                   <strong>{c.is_group ? (c.group_name || "Групповой чат") : person?.display_name || "Участник"} {!c.is_group && person?.is_verified&&<span className="verified-badge">✓</span>}</strong>
