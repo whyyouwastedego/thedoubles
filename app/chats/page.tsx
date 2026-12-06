@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import DoubleLogo from "../../components/brand/DoubleLogo";
 
-type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean };
+type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean; messages_friends_only?: boolean };
+type FriendRequest = { id: string; sender_id: string; receiver_id: string; status: "pending" | "accepted" | "declined"; created_at?: string };
 type Conversation = { id: string; user_one: string; user_two: string; updated_at: string; is_group?: boolean; group_name?: string | null; created_by?: string | null };
 type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null };
 
@@ -17,6 +18,11 @@ export default function ChatsPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
+  const [chatFilter, setChatFilter] = useState("");
+  const [showPeople, setShowPeople] = useState(false);
+  const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
+  const [friendRequestPeople, setFriendRequestPeople] = useState<Record<string, Profile>>({});
+  const [lastMessages, setLastMessages] = useState<Record<string, Message>>({});
   const [notice, setNotice] = useState("Загрузка чатов…");
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -43,12 +49,41 @@ export default function ChatsPage() {
     setConversations(rows);
     const otherIds = [...new Set(rows.flatMap(c => c.is_group ? [] : [c.user_one === id ? c.user_two : c.user_one]))];
     if (otherIds.length) {
-      const { data: userRows } = await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id", otherIds);
+      const { data: userRows } = await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified,messages_friends_only").in("user_id", otherIds);
       const map: Record<string, Profile> = {};
       (userRows || []).forEach(p => { map[p.user_id] = p as Profile; });
       setPeople(map);
     }
+    if (rows.length) {
+      const { data: previewRows } = await supabase.from("messages")
+        .select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_type")
+        .in("conversation_id", rows.map(row => row.id))
+        .order("created_at", { ascending: false }).limit(600);
+      const latest: Record<string, Message> = {};
+      (previewRows || []).forEach(message => {
+        if (!latest[message.conversation_id]) latest[message.conversation_id] = message as Message;
+      });
+      setLastMessages(latest);
+    } else setLastMessages({});
     setNotice("");
+  }, []);
+
+  const loadFriendRequests = useCallback(async (id: string) => {
+    if (!supabase) return;
+    const { data, error } = await supabase.from("friend_requests")
+      .select("id,sender_id,receiver_id,status,created_at")
+      .eq("receiver_id", id).eq("status", "pending").order("created_at", { ascending: false });
+    if (error) { setNotice("Не удалось загрузить заявки в друзья: " + error.message); return; }
+    const requests = (data || []) as FriendRequest[];
+    setFriendRequests(requests);
+    const senderIds = [...new Set(requests.map(request => request.sender_id))];
+    if (senderIds.length) {
+      const { data: rows } = await supabase.from("profiles")
+        .select("user_id,username,display_name,avatar_url,is_verified").in("user_id", senderIds);
+      const map: Record<string, Profile> = {};
+      (rows || []).forEach(person => { map[person.user_id] = person as Profile; });
+      setFriendRequestPeople(map);
+    } else setFriendRequestPeople({});
   }, []);
 
   const loadMessages = useCallback(async (conversationId: string) => {
@@ -83,13 +118,13 @@ export default function ChatsPage() {
       if (!data.user) { setNotice("Войдите в аккаунт."); return; }
       setUserId(data.user.id);
       const { data: rows, error } = await supabase!.from("profiles")
-        .select("user_id,username,display_name,avatar_url,is_verified").neq("user_id", data.user.id).order("display_name");
+        .select("user_id,username,display_name,avatar_url,is_verified,messages_friends_only").neq("user_id", data.user.id).order("display_name");
       if (error) setNotice(error.message);
       else setProfiles((rows || []) as Profile[]);
-      await loadConversations(data.user.id);
+      await Promise.all([loadConversations(data.user.id), loadFriendRequests(data.user.id)]);
       const {data:ownedBoards}=await supabase!.from("boards").select("id,name").eq("owner_id",data.user.id).order("created_at",{ascending:false});setMyBoards((ownedBoards||[]) as {id:string;name:string}[]);
     });
-  }, [loadConversations]);
+  }, [loadConversations, loadFriendRequests]);
 
   useEffect(() => {
     if (!active || !supabase) return;
@@ -113,7 +148,10 @@ export default function ChatsPage() {
         conversation = retry as Conversation | null;
       } else conversation = data as Conversation;
     }
-    if (conversation) { setActive(conversation); setMessages([]); await loadConversations(userId); }
+    if (conversation) { setActive(conversation); setMessages([]); setShowPeople(false); await loadConversations(userId); }
+    else if (existing === null) {
+      setNotice("Пользователь пока принимает сообщения только от друзей. Открой его профиль и отправь заявку в друзья.");
+    }
     setBusy(false);
   }
 
@@ -125,11 +163,25 @@ export default function ChatsPage() {
     });
     if (error) setNotice("Не удалось создать группу: " + error.message);
     else {
-      setGroupMode(false); setGroupTitle(""); setSelectedMembers([]);
+      setGroupMode(false); setGroupTitle(""); setSelectedMembers([]); setShowPeople(false);
       await loadConversations(userId);
       const { data: created } = await supabase.from("conversations").select("id,user_one,user_two,updated_at,is_group,group_name,created_by").eq("id", data).single();
       if (created) setActive(created as Conversation);
       setNotice("Групповой чат создан.");
+    }
+    setBusy(false);
+  }
+
+  async function respondToFriendRequest(request: FriendRequest, accept: boolean) {
+    if (!supabase || !userId) return;
+    setBusy(true);
+    const { data, error } = await supabase.rpc("respond_friend_request", {
+      p_request_id: request.id, p_accept: accept
+    });
+    if (error) setNotice("Не удалось обработать заявку: " + error.message);
+    else {
+      setNotice(data === "accepted" ? "Теперь вы друзья." : "Заявка отклонена.");
+      await loadFriendRequests(userId);
     }
     setBusy(false);
   }
@@ -204,55 +256,85 @@ export default function ChatsPage() {
   async function acceptBoardInvite(message:Message){if(!supabase||!userId||!message.body)return;const match=message.body.match(/BOARD_INVITE:([0-9a-f-]+)/i);if(!match)return;const {error}=await supabase.rpc("accept_board_invitation",{invitation_id:match[1]});if(error)setNotice("Не удалось присоединиться: "+error.message);else setNotice("Вы присоединились к доске. Откройте раздел «Общая доска».")}
 
   const filtered = profiles.filter(p => (p.display_name + " " + p.username).toLowerCase().includes(search.toLowerCase()));
+  const filteredConversations = conversations.filter(c => {
+    const otherId = c.user_one === userId ? c.user_two : c.user_one;
+    const label = c.is_group ? (c.group_name || "Групповой чат") : (people[otherId]?.display_name || people[otherId]?.username || "");
+    const preview = lastMessages[c.id]?.body || lastMessages[c.id]?.attachment_name || "";
+    return (label + " " + preview).toLowerCase().includes(chatFilter.toLowerCase());
+  });
 
   return <main className="tool-page">
     <header className="tool-topbar"><a className="tool-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a><nav><a href="/tools">Все разделы</a><a href="/account">Профиль</a></nav></header>
     <section className="tool-content chats-content">
-      <div className="tool-eyebrow">THE DOUBLE / COMMUNITY</div><h1>Личные сообщения</h1>
-      <p className="tool-intro">Общайтесь с участниками и делитесь изображениями. Вложения доступны только участникам диалога.</p>
-      <div className="chat-layout">
+      <div className="tool-eyebrow">THE DOUBLE / COMMUNITY</div>
+      <div className="chats-page-heading">
+        <div><h1>Сообщения</h1><p className="tool-intro">Личные и групповые переписки в одном месте.</p></div>
+        <button type="button" className="tool-primary chats-new-chat" onClick={() => { setShowPeople(value => !value); setSearch(""); }}>{showPeople ? "Закрыть создание" : "＋ Новый чат"}</button>
+      </div>
+      <div className={"chat-layout" + (active ? " has-active" : "")}>
         <aside className="chat-sidebar">
-          <h2>Диалоги</h2>
-          {conversations.map(c => {
-            const otherId = c.user_one === userId ? c.user_two : c.user_one;
-            const person = people[otherId];
-            return <button className={active?.id === c.id ? "chat-person active" : "chat-person"} key={c.id} onClick={() => setActive(c)}>
-              <span className="chat-avatar">{c.is_group ? "◎" : person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}</span>
-              <span><strong>{c.is_group ? (c.group_name || "Групповой чат") : person?.display_name || "Участник"} {!c.is_group && person?.is_verified&&<span className="verified-badge">✓</span>}</strong><small>{c.is_group ? "Группа" : "@" + (person?.username || "user")}</small></span>
-            </button>;
-          })}
-          <h2 className="chat-new-title">Новый диалог</h2>
-          <button type="button" className="tool-secondary chat-group-toggle" onClick={() => setGroupMode(v => !v)}>{groupMode ? "Отмена" : "＋ Создать групповой чат"}</button>
-          {groupMode && <div className="chat-group-create">
-            <input className="chat-search" value={groupTitle} onChange={e => setGroupTitle(e.target.value)} placeholder="Название группы (необязательно)"/>
-            <p>Выбери участников (минимум 2): {selectedMembers.length}</p>
-            <div className="chat-group-picks">
-              {profiles.map((person) => (
-                <label key={person.user_id}>
-                  <input
-                    type="checkbox"
-                    checked={selectedMembers.includes(person.user_id)}
-                    onChange={(event) => setSelectedMembers((current) =>
-                      event.target.checked
-                        ? [...current, person.user_id]
-                        : current.filter((id) => id !== person.user_id)
-                    )}
-                  />
-                  <span>{person.display_name}{person.is_verified ? <span className="verified-badge" aria-label="Подтверждённый профиль" /> : null}</span>
-                </label>
-              ))}
-            </div>
-            <button type="button" className="tool-primary" disabled={busy || selectedMembers.length < 2} onClick={createGroup}>Создать группу</button>
+          <div className="chat-sidebar-heading"><h2>Ваши чаты</h2><span>{conversations.length}</span></div>
+          <input className="chat-search" value={chatFilter} onChange={e => setChatFilter(e.target.value)} placeholder="Поиск по диалогам…"/>
+          <div className="chat-conversation-list">
+            {filteredConversations.map(c => {
+              const otherId = c.user_one === userId ? c.user_two : c.user_one;
+              const person = people[otherId];
+              const preview = lastMessages[c.id];
+              return <button className={active?.id === c.id ? "chat-person chat-conversation active" : "chat-person chat-conversation"} key={c.id} onClick={() => { setActive(c); setShowPeople(false); }}>
+                <span className="chat-avatar">{c.is_group ? "◎" : person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}</span>
+                <span className="chat-conversation-copy">
+                  <strong>{c.is_group ? (c.group_name || "Групповой чат") : person?.display_name || "Участник"} {!c.is_group && person?.is_verified&&<span className="verified-badge">✓</span>}</strong>
+                  <small>{preview ? (preview.sender_id === userId ? "Вы: " : "") + (preview.body || (preview.attachment_name ? "Фото" : "Вложение")) : c.is_group ? "Групповой чат" : "Начните общение"}</small>
+                </span>
+                {preview && <time className="chat-list-time">{new Date(preview.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</time>}
+              </button>;
+            })}
+            {filteredConversations.length === 0 && <p className="chat-list-empty">{chatFilter ? "Ничего не найдено." : "Пока нет переписок. Создайте новый чат."}</p>}
+          </div>
+          {friendRequests.length > 0 && <section className="chat-friend-requests">
+            <div className="chat-sidebar-heading"><h2>Заявки в друзья</h2><span>{friendRequests.length}</span></div>
+            {friendRequests.map(request => {
+              const person = friendRequestPeople[request.sender_id];
+              return <div className="chat-request-card" key={request.id}>
+                <a href={person?.username ? "/profile/"+encodeURIComponent(person.username) : "#"} className="chat-request-person">
+                  <span className="chat-avatar">{person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}</span>
+                  <span><strong>{person?.display_name || "Участник"}</strong><small>@{person?.username || "user"}</small></span>
+                </a>
+                <div><button type="button" className="tool-primary" disabled={busy} onClick={() => void respondToFriendRequest(request,true)}>Принять</button><button type="button" className="tool-secondary" disabled={busy} onClick={() => void respondToFriendRequest(request,false)}>Отклонить</button></div>
+              </div>;
+            })}
+          </section>}
+          {showPeople && <div className="chat-discover">
+            <div className="chat-sidebar-heading"><h2>Новый диалог</h2></div>
+            <button type="button" className="tool-secondary chat-group-toggle" onClick={() => setGroupMode(v => !v)}>{groupMode ? "Отмена" : "＋ Создать групповой чат"}</button>
+            {groupMode && <div className="chat-group-create">
+              <input className="chat-search" value={groupTitle} onChange={e => setGroupTitle(e.target.value)} placeholder="Название группы (необязательно)"/>
+              <p>Выбери участников (минимум 2): {selectedMembers.length}</p>
+              <div className="chat-group-picks">
+                {profiles.map(person => <label key={person.user_id}>
+                  <input type="checkbox" checked={selectedMembers.includes(person.user_id)} onChange={event => setSelectedMembers(current => event.target.checked ? [...current, person.user_id] : current.filter(id => id !== person.user_id))}/>
+                  <span>{person.display_name}{person.is_verified ? <span className="verified-badge" aria-label="Подтверждённый профиль"/> : null}</span>
+                </label>)}
+              </div>
+              <button type="button" className="tool-primary" disabled={busy || selectedMembers.length < 2} onClick={createGroup}>Создать группу</button>
+            </div>}
+            <input className="chat-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Найти человека по имени или @нику…"/>
+            <div className="chat-people">{filtered.map(person => <div className="chat-discover-person" key={person.user_id}>
+              <a className="chat-discover-identity" href={"/profile/"+encodeURIComponent(person.username)}>
+                <span className="chat-avatar">{person.avatar_url ? <img src={person.avatar_url} alt=""/> : (person.display_name || "?").slice(0,1).toUpperCase()}</span>
+                <span><strong>{person.display_name} {person.is_verified&&<span className="verified-badge">✓</span>}</strong><small>@{person.username}{person.messages_friends_only ? " · сообщения для друзей" : ""}</small></span>
+              </a>
+              <button type="button" className="tool-secondary" onClick={() => void openChat(person.user_id)} disabled={busy}>Написать</button>
+            </div>)}</div>
           </div>}
-          <input className="chat-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Найти участника…"/>
-          <div className="chat-people">{filtered.map(p => <button className="chat-person" key={p.user_id} onClick={() => openChat(p.user_id)} disabled={busy}>
-            <span className="chat-avatar">{p.avatar_url ? <img src={p.avatar_url} alt=""/> : p.display_name.slice(0,1).toUpperCase()}</span>
-            <span><strong>{p.display_name} {p.is_verified&&<span className="verified-badge">✓</span>}</strong><small>@{p.username}</small></span>
-          </button>)}</div>
         </aside>
         <section className="chat-window">
           {active ? <>
-            <div className="chat-window-head"><div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div>
+            <div className="chat-window-head">
+              <div className="chat-window-head-leading">
+                <button type="button" className="chat-back-button" onClick={() => setActive(null)} aria-label="Назад к списку чатов">←</button>
+                <div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div>
+              </div>
               {active.is_group && <div className="chat-group-actions">{active.created_by === userId
                 ? <button type="button" className="chat-group-delete" onClick={() => void deleteGroup()} disabled={busy}>Удалить группу</button>
                 : <button type="button" className="tool-secondary" onClick={() => void leaveGroup()} disabled={busy}>Выйти из группы</button>}</div>}
@@ -276,7 +358,7 @@ export default function ChatsPage() {
                 <button className="tool-primary" disabled={busy || (!draft.trim() && !photo)}>Отправить</button>
               </div>
             </form>
-          </> : <div className="chat-placeholder"><span>✉</span><h2>Выберите диалог</h2><p>Или найдите участника слева, чтобы начать переписку.</p></div>}
+          </> : <div className="chat-placeholder"><span>✉</span><h2>Выберите переписку</h2><p>Ваши диалоги находятся слева. Новый чат можно создать в любой момент.</p></div>}
         </section>
       </div>
       <p className="tool-status" aria-live="polite">{notice}</p>
