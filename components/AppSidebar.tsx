@@ -51,6 +51,11 @@ export default function AppSidebar() {
   useEffect(() => {
     if (!supabase) return;
     let active = true;
+    const refreshUnread = () => {
+      void supabase!.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null)
+        .then(({ count }) => { if (active) setUnreadCount(count || 0); });
+    };
+    window.addEventListener("notifications-updated", refreshUnread);
     void supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user || !active) return;
       const [{ data: profile }, { data: admin }, { count: unread }] = await Promise.all([
@@ -63,7 +68,7 @@ export default function AppSidebar() {
       setIsAdmin(admin === true);
       setUnreadCount(unread || 0);
     });
-    return () => { active = false; };
+    return () => { active = false; window.removeEventListener("notifications-updated", refreshUnread); };
   }, []);
 
   return (
