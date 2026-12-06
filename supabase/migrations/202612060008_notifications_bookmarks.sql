@@ -118,12 +118,12 @@ for each row execute function public.notify_friend_request();
 create or replace function public.notify_poll_vote()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
-declare recipient uuid;
+declare recipient uuid; target_post uuid;
 begin
-  select p.user_id into recipient
+  select p.user_id, p.id into recipient, target_post
   from public.post_polls q join public.posts p on p.id = q.post_id
   where q.id = new.poll_id;
-  perform public.create_social_notification(recipient, new.user_id, 'poll_vote', new.poll_id);
+  perform public.create_social_notification(recipient, new.user_id, 'poll_vote', target_post);
   return new;
 end;
 $$;
