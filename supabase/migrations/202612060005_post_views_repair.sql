@@ -52,3 +52,6 @@ revoke all on function public.get_post_view_counts(uuid[]) from public, anon;
 grant execute on function public.get_post_view_counts(uuid[]) to authenticated;
 
 commit;
+
+-- Refresh PostgREST so newly-created RPC signatures are immediately visible.
+notify pgrst, 'reload schema';
