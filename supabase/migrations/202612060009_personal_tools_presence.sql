@@ -1,5 +1,3 @@
-create extension if not exists pgcrypto;
-
 create table if not exists public.private_notes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -73,3 +71,11 @@ create policy "Users manage own profile links" on public.profile_links for all t
 
 drop policy if exists "Recipients can delete their questions" on public.anonymous_questions;
 create policy "Recipients can delete their questions" on public.anonymous_questions for delete to authenticated using (auth.uid() = recipient_id);
+
+grant select, insert, update, delete on public.private_notes to authenticated;
+grant select, insert, update, delete on public.anonymous_questions to authenticated;
+grant select, insert on public.anonymous_questions to anon;
+grant select, insert, update, delete on public.profile_pages to authenticated;
+grant select on public.profile_pages to anon;
+grant select, insert, update, delete on public.profile_links to authenticated;
+grant select on public.profile_links to anon;
