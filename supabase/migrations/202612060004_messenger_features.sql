@@ -42,7 +42,7 @@ grant execute on function public.are_chat_users_blocked(uuid,uuid) to authentica
 create or replace function public.block_chat_user(p_user_id uuid)
 returns void
 language plpgsql security definer set search_path = ''
-as $
+as $$
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if p_user_id is null or p_user_id = auth.uid()
@@ -62,14 +62,14 @@ begin
   where (follower_id = auth.uid() and following_id = p_user_id)
      or (follower_id = p_user_id and following_id = auth.uid());
 end;
-$;
+$$;
 revoke all on function public.block_chat_user(uuid) from public, anon;
 grant execute on function public.block_chat_user(uuid) to authenticated;
 
 create or replace function public.unblock_chat_user(p_user_id uuid)
 returns boolean
 language plpgsql security definer set search_path = ''
-as $
+as $$
 declare affected integer;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
@@ -78,7 +78,7 @@ begin
   get diagnostics affected = row_count;
   return affected > 0;
 end;
-$;
+$$;
 revoke all on function public.unblock_chat_user(uuid) from public, anon;
 grant execute on function public.unblock_chat_user(uuid) to authenticated;
 
