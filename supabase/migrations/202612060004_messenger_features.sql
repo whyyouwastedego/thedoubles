@@ -255,9 +255,10 @@ grant execute on function public.mark_chat_notification_read(uuid) to authentica
 
 create or replace function public.notify_chat_message()
 returns trigger language plpgsql security definer set search_path = ''
-as $$
-declare c public.conversations%rowtype;
-declare recipient uuid;
+as $
+declare
+  c public.conversations%rowtype;
+  recipient uuid;
 begin
   select * into c from public.conversations where id = new.conversation_id;
   if not found then return new; end if;
