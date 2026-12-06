@@ -39,6 +39,49 @@ $$;
 revoke all on function public.are_chat_users_blocked(uuid,uuid) from public, anon;
 grant execute on function public.are_chat_users_blocked(uuid,uuid) to authenticated;
 
+create or replace function public.block_chat_user(p_user_id uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if p_user_id is null or p_user_id = auth.uid()
+     or not exists (select 1 from auth.users u where u.id = p_user_id) then
+    raise exception 'Invalid user';
+  end if;
+
+  insert into public.chat_user_blocks(blocker_id, blocked_id)
+  values (auth.uid(), p_user_id)
+  on conflict (blocker_id, blocked_id) do nothing;
+
+  -- Blocking ends any existing friendship, pending request, and either-direction follow.
+  delete from public.friend_requests
+  where (sender_id = auth.uid() and receiver_id = p_user_id)
+     or (sender_id = p_user_id and receiver_id = auth.uid());
+  delete from public.user_follows
+  where (follower_id = auth.uid() and following_id = p_user_id)
+     or (follower_id = p_user_id and following_id = auth.uid());
+end;
+$;
+revoke all on function public.block_chat_user(uuid) from public, anon;
+grant execute on function public.block_chat_user(uuid) to authenticated;
+
+create or replace function public.unblock_chat_user(p_user_id uuid)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $
+declare affected integer;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  delete from public.chat_user_blocks
+  where blocker_id = auth.uid() and blocked_id = p_user_id;
+  get diagnostics affected = row_count;
+  return affected > 0;
+end;
+$;
+revoke all on function public.unblock_chat_user(uuid) from public, anon;
+grant execute on function public.unblock_chat_user(uuid) to authenticated;
+
 create or replace function public.can_access_chat_conversation(p_conversation_id uuid)
 returns boolean
 language sql stable security definer set search_path = ''
