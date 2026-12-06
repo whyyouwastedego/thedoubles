@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import DoubleLogo from "../../components/brand/DoubleLogo";
+import { useOnlineUsers } from "../../lib/useOnlineUsers";
 
 type Profile = { user_id: string; username: string; display_name: string; avatar_url: string | null; is_verified?: boolean; messages_friends_only?: boolean };
 type FriendRequest = { id: string; sender_id: string; receiver_id: string; status: "pending" | "accepted" | "declined"; created_at?: string };
@@ -15,6 +16,7 @@ const REACTION_EMOJIS = ["❤️", "👍", "😂", "🔥", "😮", "😢", "🎉
 
 export default function ChatsPage() {
   const [userId, setUserId] = useState("");
+  const onlineUsers = useOnlineUsers();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [people, setPeople] = useState<Record<string, Profile>>({});
@@ -429,7 +431,7 @@ export default function ChatsPage() {
               const person = people[otherId];
               const preview = lastMessages[c.id];
               return <button className={active?.id === c.id ? "chat-person chat-conversation active" : "chat-person chat-conversation"} key={c.id} onClick={() => { setActive(c); setMessageSearch(""); setShowPeople(false); }}>
-                <span className="chat-avatar">{c.is_group ? "◎" : person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}</span>
+                <span className="chat-avatar">{c.is_group ? "◎" : person?.avatar_url ? <img src={person.avatar_url} alt=""/> : (person?.display_name || "?").slice(0,1).toUpperCase()}{!c.is_group && <i className={"presence-dot"+(onlineUsers.has(otherId)?" online":"")} title={onlineUsers.has(otherId)?"В сети":"Не в сети"}/>}</span>
                 <span className="chat-conversation-copy">
                   <strong>{c.is_group ? (c.group_name || "Групповой чат") : person?.display_name || "Участник"} {!c.is_group && person?.is_verified&&<span className="verified-badge" title="Официальный аккаунт">✓</span>}</strong>
                   <small>{preview ? (preview.sender_id === userId ? "Вы: " : "") + (preview.body || (preview.attachment_name ? "Фото" : "Вложение")) : c.is_group ? "Групповой чат" : "Начните общение"}</small>
@@ -469,7 +471,7 @@ export default function ChatsPage() {
             <input className="chat-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Найти человека по имени или @нику…"/>
             <div className="chat-people">{filtered.map(person => <div className="chat-discover-person" key={person.user_id}>
               <a className="chat-discover-identity" href={"/profile/"+encodeURIComponent(person.username)}>
-                <span className="chat-avatar">{person.avatar_url ? <img src={person.avatar_url} alt=""/> : (person.display_name || "?").slice(0,1).toUpperCase()}</span>
+                <span className="chat-avatar">{person.avatar_url ? <img src={person.avatar_url} alt=""/> : (person.display_name || "?").slice(0,1).toUpperCase()}<i className={"presence-dot"+(onlineUsers.has(person.user_id)?" online":"")} title={onlineUsers.has(person.user_id)?"В сети":"Не в сети"}/></span>
                 <span><strong>{person.display_name} {person.is_verified&&<span className="verified-badge" title="Официальный аккаунт">✓</span>}</strong><small>@{person.username}{person.messages_friends_only ? " · сообщения для друзей" : ""}</small></span>
               </a>
               <button type="button" className="tool-secondary" onClick={() => void openChat(person.user_id)} disabled={busy}>Написать</button>
@@ -481,7 +483,7 @@ export default function ChatsPage() {
             <div className="chat-window-head">
               <div className="chat-window-head-leading">
                 <button type="button" className="chat-back-button" onClick={() => setActive(null)} aria-label="Назад к списку чатов">←</button>
-                <div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge" title="Официальный аккаунт">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : "Личный чат"}</span></div>
+                <div>{active.is_group ? <strong>{active.group_name || "Групповой чат"}</strong> : <a className="chat-profile-link" href={people[active.user_one === userId ? active.user_two : active.user_one]?.username ? "/profile/"+encodeURIComponent(people[active.user_one === userId ? active.user_two : active.user_one].username) : "#"}>{people[active.user_one === userId ? active.user_two : active.user_one]?.display_name || "Диалог"} {people[active.user_one === userId ? active.user_two : active.user_one]?.is_verified&&<span className="verified-badge" title="Официальный аккаунт">✓</span>} ↗</a>}<span>{active.is_group ? "Групповой чат" : (onlineUsers.has(active.user_one === userId ? active.user_two : active.user_one) ? "● В сети" : "Не в сети")}</span></div>
               </div>
               <div className="chat-direct-actions"><button type="button" className="tool-secondary" onClick={() => void togglePin()}>{pinnedConversationIds.includes(active.id) ? "Открепить чат" : "Закрепить чат"}</button>{!active.is_group && <button type="button" className="tool-secondary" onClick={() => void toggleBlock()} disabled={activeBlocked && !blockedUserIds.includes(active.user_one === userId ? active.user_two : active.user_one)}>{blockedUserIds.includes(active.user_one === userId ? active.user_two : active.user_one) ? "Разблокировать" : activeBlocked ? "Вас заблокировали" : "Заблокировать"}</button>}</div>
                {active.is_group && <div className="chat-group-actions">{active.created_by === userId
