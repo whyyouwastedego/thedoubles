@@ -1,28 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "./supabase";
 
-/** Subscribe to the ephemeral global presence channel. Tracking is owned by AppSidebar. */
+type PresenceEvent = CustomEvent<{ userIds?: string[] }>;
+
+/** Reads the global online roster broadcast by the persistent workspace sidebar. */
 export function useOnlineUsers() {
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!supabase) return;
-    const channel = supabase.channel("global-online-users", {
-      config: { presence: { key: "observer } }
-    });
-    const sync = () => {
-      const state = channel.presenceState();
-      setOnlineUsers(new Set(Object.keys(state)));
+    const update = (event: Event) => {
+      const ids = (event as PresenceEvent).detail?.userIds || [];
+      setOnlineUsers(new Set(ids));
     };
-    channel.on("presence", { event: "sync" }, sync);
-    channel.subscribe((status) => {
-      if (status === "SUBSCRIBED") sync();
-    });
-    return () => {
-      void supabase!.removeChannel(channel);
-    };
+    window.addEventListener("online-users-updated", update);
+    return () => window.removeEventListener("online-users-updated", update);
   }, []);
 
   return onlineUsers;
