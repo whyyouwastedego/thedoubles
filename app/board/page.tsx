@@ -634,7 +634,7 @@ function BoardWorkspace() {
                 if(!from||!to)return null;
                 const dx=to.x+to.w/2-(from.x+from.w/2),dy=to.y+to.h/2-(from.y+from.h/2);
                 const length=Math.hypot(dx,dy)||1,ux=dx/length,uy=dy/length;
-                const start=connectorBoundary(from,ux,uy,4),end=connectorBoundary(to,-ux,-uy,-7);
+                const start=connectorBoundary(from,ux,uy,4),end=connectorBoundary(to,-ux,-uy,4);
                 return <g key={item.id} data-item={item.id}><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={item.color||"#687481"} strokeWidth="2.4" markerEnd="url(#miro-arrow)"/><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="transparent" strokeWidth="16"/></g>;
               {items.filter(item=>item.kind!=="connector"&&item.kind!=="line").map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"miro-object-selected":""} filter={item.kind==="note"||item.kind==="image"?"url(#miro-shadow)":undefined} onDoubleClick={event=>{if(["note","text","frame","checklist"].includes(item.kind)){event.stopPropagation();setSelected(item.id);setEditingId(item.id);setEditingText(item.text||"");}}}>
                 {item.kind==="stroke"&&<polyline points={(item.points||[]).map(point=>(item.x+point.x)+","+(item.y+point.y)).join(" ")} fill="none" stroke={item.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" data-item={item.id}/>}
