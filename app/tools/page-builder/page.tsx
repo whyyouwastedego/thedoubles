@@ -52,7 +52,7 @@ export default function ProfilePageBuilder(){
   const {error}=await supabase.from("profile_links").delete().eq("id",id).eq("user_id",userId);
   if(error)setNotice(error.message);else await load(userId);
  }
- return <main className="tool-page personal-tool-page"><section className="tool-content personal-tool-content">
+ return <section className="tool-page personal-tool-page profile-inline-page-builder"><div className="tool-content personal-tool-content">
   <div className="tool-eyebrow">THE DOUBLE / PROFILE STUDIO</div>
   <div className="personal-tool-heading"><div><h1>Конструктор страницы</h1><p className="tool-intro">Настройте вступление и ссылки в своём публичном профиле.</p></div><a className="tool-secondary" href="/tools">Все инструменты</a></div>
   {notice&&<p className="tool-status">{notice}</p>}
@@ -60,5 +60,5 @@ export default function ProfilePageBuilder(){
   <div className="personal-tool-list-heading"><h2>Ссылки на странице</h2><span>{links.length}</span></div>
   <section className="personal-tool-editor"><label>Название ссылки</label><input className="tool-input" value={label} maxLength={60} onChange={e=>setLabel(e.target.value)} placeholder="Портфолио, Telegram…"/><label>Адрес</label><input className="tool-input" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://example.com"/><div className="personal-tool-actions"><button type="button" className="tool-primary" disabled={!label.trim()||!url.trim()} onClick={()=>void addLink()}>Добавить ссылку</button></div></section>
   <div className="builder-link-list">{links.map(link=><div className="builder-link-row" key={link.id}><div><strong>{link.label}</strong><small>{link.url}</small></div><button type="button" className="tool-danger" onClick={()=>void removeLink(link.id)}>Удалить</button></div>)}</div>
- </section></main>;
+ </div></section>;
 }
