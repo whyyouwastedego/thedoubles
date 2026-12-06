@@ -49,7 +49,16 @@ function BoardToolIcon({id}:{id:Tool}) {
     case "erase": return <svg {...common}><path d="m8 4 12 12-5 5H8L3 16l5-12Z"/><path d="m8 4 9 9M12 21h8"/></svg>;
   }
 }
-function BoardWorkspace() {
+function connectorBoundary(item:Item,ux:number,uy:number,padding:number){
+ const halfW=Math.max(12,Math.abs(item.w)/2),halfH=Math.max(12,Math.abs(item.h)/2);
+ let distance:number;
+ if(item.kind==="ellipse")distance=1/Math.sqrt((ux/halfW)**2+(uy/halfH)**2);
+ else if(item.kind==="diamond")distance=1/(Math.abs(ux)/halfW+Math.abs(uy)/halfH);
+ else distance=Math.min(Math.abs(ux)>0.0001?halfW/Math.abs(ux):Infinity,Math.abs(uy)>0.0001?halfH/Math.abs(uy):Infinity);
+ return {x:item.x+item.w/2+ux*(distance+padding),y:item.y+item.h/2+uy*(distance+padding)};
+}
+function escapeMarkdown(value:string){return value.replace(/\\/g,"\\\\").replace(/([*_{}\\[\\]()#+.!|>])/g,"\\\\$1");}
+\nfunction BoardWorkspace() {
   const [boardAccess,setBoardAccess] = useState<"checking"|"allowed"|"denied">("checking");
   const [mode,setMode] = useState<"offline"|"online">("offline");
   const [items,setItems] = useState<Item[]>([]);
@@ -483,29 +492,30 @@ function BoardWorkspace() {
     const payload={format:"thedouble-investigation",version:1,title,exportedAt:stamp,items:itemsRef.current};
     const materialItems=itemsRef.current.filter(item=>item.kind!=="connector"&&item.kind!=="line");
     const connections=itemsRef.current.filter(item=>item.kind==="connector"||item.kind==="line");
-    const content=format==="json"?JSON.stringify(payload,null,2):[
-      `# ${title}`,
-      "",
-      `- Дата формирования: ${new Date(stamp).toLocaleString("ru-RU")}`,
-      `- Материалов: ${materialItems.length}`,
-      `- Связей: ${connections.length}`,
-      "",
-      "## Материалы",
-      ...(materialItems.length?materialItems.map((item,index)=>[
-        `### ${index+1}. ${(item.text||"Без названия").replace(/\s+/g," ").slice(0,160)}`,
-        `- Тип: ${item.kind}`,
-        `- Координаты: ${Math.round(item.x)}, ${Math.round(item.y)}`,
-        `- Размер: ${Math.round(item.w)} × ${Math.round(item.h)} px`,
-        item.kind==="image"?"- Вложение: изображение (сам файл не включён в Markdown-отчёт)":null,
-        ""
-      ].filter(Boolean).join("\n")):["Материалы не добавлены."].join("\n")),
-      "## Граф связей",
-      ...(connections.length?connections.map(item=>{
-        const from=itemsRef.current.find(x=>x.id===item.fromId);
-        const to=itemsRef.current.find(x=>x.id===item.toId);
-        return `- ${(from?.text||from?.kind||"Неизвестный объект")} → ${(to?.text||to?.kind||"Неизвестный объект")}`;
-      }):["Связи не заданы."])
-    ].join("\n");
+    const report=format==="md"?(()=>{
+      const lines:string[]=["# "+title,"","> Отчёт расследования · THE DOUBLE","","| Параметр | Значение |","| --- | --- |","| Сформирован | "+new Date(stamp).toLocaleString("ru-RU")+" |","| Материалов | "+materialItems.length+" |","| Связей | "+connections.length+" |","","## Материалы",""];
+      if(!materialItems.length)lines.push("_Материалы не добавлены._","");
+      materialItems.forEach((item,index)=>{
+        const heading=(item.text||"Без названия").replace(/\\s+/g," ").slice(0,120);
+        lines.push("### "+(index+1)+". "+escapeMarkdown(heading),"");
+        lines.push("- **Тип:** "+item.kind,"- **Координаты:** "+Math.round(item.x)+", "+Math.round(item.y),"- **Размер:** "+Math.round(item.w)+" × "+Math.round(item.h)+" px");
+        if(item.color)lines.push("- **Цвет:** "+item.color);
+        if(item.kind==="image")lines.push("- **Вложение:** изображение"+(item.imagePath?" (файл хранится на доске)":" (сам файл в Markdown не встраивается)"));
+        if(item.kind==="stroke")lines.push("- **Рисунок:** "+(item.points?.length||0)+" точек");
+        if(item.text?.trim())lines.push("","**Содержание:**","","~~~text",item.text.replace(/~~~/g,"~ ~ ~"),"~~~");
+        lines.push("");
+      });
+      lines.push("## Граф связей","");
+      if(!connections.length)lines.push("_Связи не заданы._","");
+      connections.forEach((connection,index)=>{
+        const from=itemsRef.current.find(x=>x.id===connection.fromId),to=itemsRef.current.find(x=>x.id===connection.toId);
+        const a=(from?.text||from?.kind||"Неизвестный объект").replace(/\\s+/g," ").trim();
+        const b=(to?.text||to?.kind||"Неизвестный объект").replace(/\\s+/g," ").trim();
+        lines.push((index+1)+". **"+escapeMarkdown(a)+"** → **"+escapeMarkdown(b)+"**");
+      });
+      lines.push("","---","_Конец отчёта._");return lines.join("\\n");
+    })():"";
+    const content=format==="json"?JSON.stringify(payload,null,2):report;
     const blob=new Blob([content],{type:format==="json"?"application/json":"text/markdown;charset=utf-8"});
     const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`thedouble-investigation-${Date.now()}.${format}`;a.click();URL.revokeObjectURL(url);
     setNotice(format==="json"?"Расследование экспортировано в JSON":"Отчёт Markdown создан");
@@ -611,7 +621,7 @@ function BoardWorkspace() {
             {loading?<div className="miro-loading">Открываем рабочее пространство…</div>:mode==="online"&&!boardId?<div className="miro-empty"><span>▧</span><strong>Создай общую доску</strong><p>Она появится здесь, и ты сможешь пригласить коллег.</p></div>:<svg ref={svgRef} className={"miro-canvas "+(tool==="hand"?"is-hand":"")} viewBox={origin.x+" "+origin.y+" "+2400/zoom+" "+1500/zoom} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={event=>{connectionDragRef.current=null;setConnectionPreview(null);setConnectionStart(null);void pointerUp(event);}}>
               <defs>
                 <pattern id="miro-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.2" r="1.1" fill="#aab2ba"/></pattern>
-                <marker id="miro-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#65717f"/></marker>
+                <marker id="miro-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 z" fill="#65717f"/></marker>
                 <filter id="miro-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="5" stdDeviation="7" floodColor="#344054" floodOpacity=".12"/></filter>
               </defs>
               <rect x="-1000000" y="-1000000" width="2000000" height="2000000" fill="#f6f7f9"/>
@@ -619,18 +629,19 @@ function BoardWorkspace() {
               {items.filter(item=>item.kind==="connector"||item.kind==="line").map(item=>{
                 const from=items.find(value=>value.id===item.fromId),to=items.find(value=>value.id===item.toId);
                 if(!from||!to)return null;
-                const cx=(value:Item)=>value.x+value.w/2,cy=(value:Item)=>value.y+value.h/2;
-                return <g key={item.id} data-item={item.id}><line x1={cx(from)} y1={cy(from)} x2={cx(to)} y2={cy(to)} stroke={item.color||"#687481"} strokeWidth="4" markerEnd="url(#miro-arrow)"/><line x1={cx(from)} y1={cy(from)} x2={cx(to)} y2={cy(to)} stroke="transparent" strokeWidth="20"/></g>;
-              })}
+                const dx=to.x+to.w/2-(from.x+from.w/2),dy=to.y+to.h/2-(from.y+from.h/2);
+                const length=Math.hypot(dx,dy)||1,ux=dx/length,uy=dy/length;
+                const start=connectorBoundary(from,ux,uy,4),end=connectorBoundary(to,-ux,-uy,-7);
+                return <g key={item.id} data-item={item.id}><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={item.color||"#687481"} strokeWidth="2.4" markerEnd="url(#miro-arrow)"/><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="transparent" strokeWidth="16"/></g>;
               {items.filter(item=>item.kind!=="connector"&&item.kind!=="line").map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"miro-object-selected":""} filter={item.kind==="note"||item.kind==="image"?"url(#miro-shadow)":undefined} onDoubleClick={event=>{if(["note","text","frame","checklist"].includes(item.kind)){event.stopPropagation();setSelected(item.id);setEditingId(item.id);setEditingText(item.text||"");}}}>
                 {item.kind==="stroke"&&<polyline points={(item.points||[]).map(point=>(item.x+point.x)+","+(item.y+point.y)).join(" ")} fill="none" stroke={item.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" data-item={item.id}/>}
-                {item.kind==="note"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="4" fill={item.color}/><foreignObject x={item.x+18} y={item.y+14} width={item.w-36} height={item.h-28}>{editingId===item.id?<textarea className="miro-inline-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void saveText();}}}/>:<div className="miro-note-content">{item.text}</div>}</foreignObject></g>}
-                {item.kind==="text"&&<g><rect x={item.x-8} y={item.y-8} width={item.w+16} height={item.h+16} rx="3" fill="transparent" stroke={selected===item.id?"#3b82f6":"transparent"} strokeWidth="2"/><foreignObject x={item.x} y={item.y} width={item.w} height={item.h}>{editingId===item.id?<textarea className="miro-inline-editor miro-text-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void saveText();}}}/>:<div className="miro-text-content">{item.text}</div>}</foreignObject></g>}
+                {item.kind==="note"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="4" fill={item.color}/><foreignObject x={item.x+18} y={item.y+14} width={item.w-36} height={item.h-28}>{editingId===item.id?<textarea className="miro-inline-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void saveText();}}}/>:<div className="miro-note-content" onDoubleClick={event=>{event.stopPropagation();setSelected(item.id);setEditingId(item.id);setEditingText(item.text||"");}}>{item.text}</div>}</foreignObject></g>}
+                {item.kind==="text"&&<g><rect x={item.x-8} y={item.y-8} width={item.w+16} height={item.h+16} rx="3" fill="transparent" stroke={selected===item.id?"#3b82f6":"transparent"} strokeWidth="2"/><foreignObject x={item.x} y={item.y} width={item.w} height={item.h}>{editingId===item.id?<textarea className="miro-inline-editor miro-text-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void saveText();}}}/>:<div className="miro-text-content" onDoubleClick={event=>{event.stopPropagation();setSelected(item.id);setEditingId(item.id);setEditingText(item.text||"");}}>{item.text}</div>}</foreignObject></g>}
                 {item.kind==="rect"&&<rect x={item.x} y={item.y} width={item.w} height={item.h} rx="5" fill={item.color+"26"} stroke={item.color} strokeWidth="5"/>}
                 {item.kind==="ellipse"&&<ellipse cx={item.x+item.w/2} cy={item.y+item.h/2} rx={item.w/2} ry={item.h/2} fill={item.color+"20"} stroke={item.color} strokeWidth="5"/>}
                 {item.kind==="diamond"&&<polygon points={`${item.x+item.w/2},${item.y} ${item.x+item.w},${item.y+item.h/2} ${item.x+item.w/2},${item.y+item.h} ${item.x},${item.y+item.h/2}`} fill={item.color+"25"} stroke={item.color} strokeWidth="5"/>}
                 {item.kind==="checklist"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="7" fill="#fff" stroke="#d7dfe8" strokeWidth="2"/><rect x={item.x} y={item.y} width={item.w} height="42" rx="7" fill="#edf2f7"/><text x={item.x+14} y={item.y+27} fill="#465466" fontSize="16" fontWeight="700">Список задач</text><foreignObject x={item.x+14} y={item.y+50} width={item.w-28} height={item.h-60}>{editingId===item.id?<textarea className="miro-inline-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void saveText();}}}/>:<div className="miro-note-content">{item.text}</div>}</foreignObject></g>}
-                {item.kind==="frame"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="8" fill="#fff" fillOpacity=".23" stroke="#82909d" strokeWidth="3" strokeDasharray="12 8"/><rect x={item.x} y={item.y} width={item.w} height="48" rx="8" fill="#e8edf2"/><foreignObject x={item.x+16} y={item.y+7} width={item.w-32} height="36">{editingId===item.id?<input className="miro-frame-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText}/>:<div className="miro-frame-title">{item.text||"Область"}</div>}</foreignObject></g>}
+                {item.kind==="frame"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="8" fill="#fff" fillOpacity=".23" stroke="#82909d" strokeWidth="3" strokeDasharray="12 8"/><rect x={item.x} y={item.y} width={item.w} height="48" rx="8" fill="#e8edf2"/><foreignObject x={item.x+16} y={item.y+7} width={item.w-32} height="36">{editingId===item.id?<input className="miro-frame-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText}/>:<div className="miro-frame-title" onDoubleClick={event=>{event.stopPropagation();setSelected(item.id);setEditingId(item.id);setEditingText(item.text||"");}}>{item.text||"Область"}</div>}</foreignObject></g>}
                 {item.kind==="image"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="4" fill="#fff" stroke="#d1d8df" strokeWidth="2"/>{item.imageUrl&&<image href={item.imageUrl} x={item.x+4} y={item.y+4} width={item.w-8} height={item.h-8} preserveAspectRatio="xMidYMid meet" pointerEvents="none"/>}</g>}
                 {selected===item.id&&<g><rect x={item.x-4} y={item.y-4} width={item.w+8} height={item.h+8} rx="5" fill="none" stroke="#2775e8" strokeWidth="2" strokeDasharray="7 4"/><rect data-resize-id={item.id} x={item.x+item.w-9} y={item.y+item.h-9} width="18" height="18" rx="4" fill="#2775e8" stroke="#fff" strokeWidth="2" style={{cursor:"nwse-resize"}}/>{[[item.x+item.w/2,item.y-5],[item.x+item.w+5,item.y+item.h/2],[item.x+item.w/2,item.y+item.h+5],[item.x-5,item.y+item.h/2]].map(([cx,cy],index)=><circle key={index} data-connect-id={item.id} cx={cx} cy={cy} r="7" fill="#fff" stroke="#2775e8" strokeWidth="3" style={{cursor:"crosshair"}}/> )}</g>}
               </g>)}
