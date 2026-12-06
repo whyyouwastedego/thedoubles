@@ -3503,3 +3503,9 @@ html, body { margin: 0; min-height: 100%; }
 .app-main .note-card{display:flex;flex-direction:column;min-height:150px;padding:17px}
 .app-main .note-card>p{max-height:320px;overflow:auto}
 @media(max-width:700px){.app-main .personal-tool-content{width:calc(100% - 24px);padding:24px 0 56px}.app-main .personal-tool-heading{align-items:flex-start;flex-direction:column}.app-main .notes-grid{grid-template-columns:1fr}}
+
+.profile-page-edit-action{display:inline-flex;margin-top:14px;align-items:center;min-height:34px;padding:0 12px;border:1px solid var(--line-strong);color:var(--ink-secondary);font-size:11px;text-decoration:none}
+.profile-page-edit-action:hover{border-color:var(--chrome);color:var(--ink-primary);background:var(--bg-active)}
+.chat-anonymous-inbox{margin:0 0 18px;padding:16px;border:1px solid var(--line-hair);background:var(--bg-pane)}
+.chat-anonymous-inbox .chat-sidebar-heading{align-items:center}
+.chat-anonymous-inbox .anonymous-question-list{margin-top:12px}
