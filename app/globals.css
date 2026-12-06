@@ -2280,3 +2280,23 @@ html, body { margin: 0; min-height: 100%; }
     overflow: visible;
   }
 }
+
+
+/* Chess piece clarity: stronger silhouettes, layered shading and crisp edges */
+.chess-square .chess-piece{
+  width:88%;
+  height:94%;
+  overflow:visible;
+  filter:drop-shadow(0 2px 1px #0007) drop-shadow(0 0 1px #0005);
+  transform:translateY(-1px);
+}
+.chess-square .white-piece{
+  filter:drop-shadow(0 2px 1px #20252b99) drop-shadow(0 0 1px #30343a);
+}
+.chess-square .black-piece{
+  filter:drop-shadow(0 2px 1px #000b) drop-shadow(0 0 1px #f5f0df99);
+}
+.chess-player-avatar .chess-piece{width:28px;height:30px}
+@media(max-width:600px){
+  .chess-square .chess-piece{width:90%;height:94%}
+}
