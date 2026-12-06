@@ -115,7 +115,7 @@ function BoardWorkspace() {
   const [noteContent,setNoteContent] = useState("");
   const [editingNoteId,setEditingNoteId] = useState<string|null>(null);
   const [notesSearch,setNotesSearch] = useState("");
-  const [notesPreview,setNotesPreview] = useState(true);
+  const [notesPreview,setNotesPreview] = useState(false);
   const [showInspector,setShowInspector] = useState(true);
   const [gridVisible,setGridVisible] = useState(true);
   const [userId,setUserId] = useState<string|null>(null);
