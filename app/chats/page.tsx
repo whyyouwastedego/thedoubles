@@ -107,7 +107,7 @@ export default function ChatsPage() {
       .select("id,conversation_id,sender_id,body,created_at,attachment_path,attachment_name,attachment_type,edited_at,deleted_at")
       .eq("conversation_id", conversationId);
     if (searchTerm.trim()) messageQuery = messageQuery.ilike("body", "%" + searchTerm.trim() + "%");
-    const { data, error } = await messageQuery.order("created_at", { ascending: false }).limit(searchTerm.trim() ? 100 : 300);
+    const { data, error } = await messageQuery.order("created_at", { ascending: false }).limit(searchTerm.trim() ? 500 : 300);
     if (error) { setNotice(error.message); return; }
     const rows = ((data || []) as Message[]).reverse();
     if (rows.length) {
@@ -361,11 +361,13 @@ export default function ChatsPage() {
     const blockedByMe = blockedUserIds.includes(otherId);
     if (!blockedByMe && activeBlocked) { setNotice("Этот пользователь ограничил общение с вами."); return; }
     if (!blockedByMe && !window.confirm("Заблокировать пользователя? Он не сможет отправлять вам сообщения, а вы — ему.")) return;
-    const result = blockedByMe
-      ? await supabase.from("chat_user_blocks").delete().eq("blocker_id", userId).eq("blocked_id", otherId)
-      : await supabase.from("chat_user_blocks").insert({ blocker_id: userId, blocked_id: otherId });
+    const result = await supabase.rpc(blockedByMe ? "unblock_chat_user" : "block_chat_user", { p_user_id: otherId });
     if (result.error) setNotice("Не удалось обновить блокировку: " + result.error.message);
-    else { await loadBlocks(userId); setNotice(blockedByMe ? "Пользователь разблокирован." : "Пользователь заблокирован."); }
+    else {
+      await Promise.all([loadBlocks(userId), loadFriendRequests(userId)]);
+      setActiveBlocked(!blockedByMe);
+      setNotice(blockedByMe ? "Пользователь разблокирован. Подписка и дружба не восстановлены автоматически." : "Пользователь заблокирован. Дружба, заявки и взаимные подписки удалены.");
+    }
   }
 
   async function openNotification(notification: ChatNotification) {
