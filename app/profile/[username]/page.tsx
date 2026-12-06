@@ -39,7 +39,7 @@ export default function PublicProfilePage() {
   if(!supabase)return;
   const [{data:auth},{data,error}]=await Promise.all([
    supabase.auth.getUser(),
-   supabase.from("profiles").select("user_id,username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url,is_verified").eq("username",username).maybeSingle()
+   supabase.from("profiles").select("user_id,username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url,is_verified,messages_friends_only").eq("username",username).maybeSingle()
   ]);
   if(error||!data){setNotice(error?.message||"Пользователь не найден.");return;}
   const uid=auth.user?.id||"";
