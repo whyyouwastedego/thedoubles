@@ -27,7 +27,6 @@ const links: { href: string; label: string; icon: IconName; group: string }[] = 
   { href: "/feed", label: "Лента", icon: "feed", group: "СООБЩЕСТВО" },
   { href: "/chats", label: "Сообщения", icon: "chat", group: "СООБЩЕСТВО" },
   { href: "/friends", label: "Друзья", icon: "profile", group: "СООБЩЕСТВО" },
-  { href: "/friends", label: "Друзья", icon: "profile", group: "СООБЩЕСТВО" },
   { href: "/account/settings", label: "Мой профиль", icon: "profile", group: "СООБЩЕСТВО" },
   { href: "/board", label: "Общая доска", icon: "board", group: "РАБОТА" },
   { href: "/library", label: "Библиотека", icon: "library", group: "РАБОТА" },
@@ -59,7 +58,8 @@ export default function AppSidebar() {
   }, []);
 
   return (
-    <aside className="app-sidebar">
+    <aside className={"app-sidebar" + (mobileOpen ? " mobile-open" : "")}>
+      <button type="button" className="sidebar-menu-toggle" aria-label={mobileOpen ? "Закрыть меню" : "Открыть меню"} aria-expanded={mobileOpen} onClick={() => setMobileOpen(value => !value)}>{mobileOpen ? "×" : "☰"}</button>
       <a className="sidebar-brand" href="/feed"><DoubleLogo style={{ height: 30, color: "var(--chrome)" }} /></a>
       <div className="sidebar-caption">ВАШЕ ПРОСТРАНСТВО</div>
       {["СООБЩЕСТВО", "РАБОТА", "ИНСТРУМЕНТЫ", "ДРУГОЕ"].map((group) => {
@@ -81,6 +81,7 @@ export default function AppSidebar() {
           </section>
         );
       })}
+      {isAdmin && <a className={pathname === "/admin" ? "sidebar-link active sidebar-admin-link" : "sidebar-link sidebar-admin-link"} href="/admin" onClick={() => setMobileOpen(false)}><span className="sidebar-icon">⚙</span><span>Админ-панель</span></a>}
       <a className="sidebar-account" href="/account/settings" onClick={() => setMobileOpen(false)}>Настройки аккаунта <span>↗</span></a>
       <ThemeToggle />
     </aside>
