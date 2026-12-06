@@ -78,7 +78,7 @@ export default function PublicProfilePage() {
   const [likeRows,commentRows,viewRows]=await Promise.all([
    supabase.from("post_likes").select("post_id,user_id").in("post_id",ids),
    supabase.from("post_comments").select("id,post_id,user_id,content,created_at").in("post_id",ids).order("created_at",{ascending:true}),
-   uid?supabase.rpc("record_post_views",{target_post_ids:ids}):Promise.resolve({data:[],error:null})
+   uid?supabase.rpc("get_post_view_counts",{target_post_ids:ids}):Promise.resolve({data:[],error:null})
   ]);
   setLikes((likeRows.data||[]) as Like[]);
   setComments((commentRows.data||[]) as Comment[]);
@@ -96,6 +96,24 @@ export default function PublicProfilePage() {
  }
 
  useEffect(()=>{void load();},[username]);
+ useEffect(()=>{
+  if(!supabase||!userId||!posts.length||typeof IntersectionObserver==="undefined")return;
+  const observer=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{
+    if(!entry.isIntersecting)return;
+    const postId=(entry.target as HTMLElement).dataset.postId;
+    if(!postId)return;
+    observer.unobserve(entry.target);
+    void supabase!.rpc("record_post_views",{target_post_ids:[postId]}).then(({data,error})=>{
+     if(error)return;
+     const count=Number((data||[]).find((row:{post_id:string;view_count:number})=>row.post_id===postId)?.view_count)||0;
+     setViews(current=>({...current,[postId]:count}));
+    });
+   });
+  },{threshold:0.45});
+  document.querySelectorAll<HTMLElement>(".profile-view-post[data-post-id]").forEach(node=>observer.observe(node));
+  return()=>observer.disconnect();
+ },[posts,userId]);
 
  async function toggleFollow(){
   if(!supabase||!userId||!profile||isOwner)return;
@@ -209,7 +227,7 @@ export default function PublicProfilePage() {
      const poll=Array.isArray(post.post_polls)?post.post_polls[0]:post.post_polls;
      const postLikes=likes.filter(item=>item.post_id===post.id);
      const postComments=comments.filter(item=>item.post_id===post.id);
-     return <article className={"feed-post"+(pinnedPost===post.id?" pinned-profile-post":"")} key={post.id}>
+     return <article className={"feed-post profile-view-post"+(pinnedPost===post.id?" pinned-profile-post":"")} key={post.id} data-post-id={post.id}>
       <div className="profile-post-toolbar">
        {pinnedPost===post.id&&<span className="pinned-label">📌 Закреплено</span>}
        <div className="feed-post-date">{new Date(post.created_at).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"})}</div>
