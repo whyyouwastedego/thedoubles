@@ -18,7 +18,10 @@ function SidebarIcon({ name }: { name: IconName }) {
     library: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21Z" /><path d="M4 5.5V21M8 7h8M8 11h8" /></>,
     games: <><path d="M6.5 8h11a4 4 0 0 1 3.8 5.2l-1 3.2a2.5 2.5 0 0 1-4.1 1.1L14 15H10l-2.2 2.5a2.5 2.5 0 0 1-4.1-1.1l-1-3.2A4 4 0 0 1 6.5 8Z" /><path d="M7 11v4M5 13h4M16.5 11.5h.01M18.5 14h.01" /></>,
     tools: <><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 13v8M13 17h8"/></>,
-    feedback: <><path d="M7 17 17 7M8 7h9v9" /><path d="M5 5v14h14" /></>,\n    search: <><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></>,\n    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,\n    bookmark: <><path d="M6 4h12v17l-6-4-6 4z"/></>,
+    feedback: <><path d="M7 17 17 7M8 7h9v9" /><path d="M5 5v14h14" /></>,
+    search: <><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></>,
+    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
+    bookmark: <><path d="M6 4h12v17l-6-4-6 4z"/></>,
   };
   return <svg {...common}>{paths[name]}</svg>;
 }
@@ -26,7 +29,10 @@ function SidebarIcon({ name }: { name: IconName }) {
 const links: { href: string; label: string; icon: IconName; group: string }[] = [
   { href: "/feed", label: "Лента", icon: "feed", group: "СООБЩЕСТВО" },
   { href: "/chats", label: "Сообщения", icon: "chat", group: "СООБЩЕСТВО" },
-  { href: "/friends", label: "Друзья", icon: "profile", group: "СООБЩЕСТВО" },\n  { href: "/search", label: "Поиск", icon: "search", group: "СООБЩЕСТВО" },\n  { href: "/notifications", label: "Уведомления", icon: "bell", group: "СООБЩЕСТВО" },\n  { href: "/bookmarks", label: "Закладки", icon: "bookmark", group: "СООБЩЕСТВО" },
+  { href: "/friends", label: "Друзья", icon: "profile", group: "СООБЩЕСТВО" },
+  { href: "/search", label: "Поиск", icon: "search", group: "СООБЩЕСТВО" },
+  { href: "/notifications", label: "Уведомления", icon: "bell", group: "СООБЩЕСТВО" },
+  { href: "/bookmarks", label: "Закладки", icon: "bookmark", group: "СООБЩЕСТВО" },
   { href: "/account/settings", label: "Мой профиль", icon: "profile", group: "СООБЩЕСТВО" },
   { href: "/board", label: "Общая доска", icon: "board", group: "РАБОТА" },
   { href: "/library", label: "Библиотека", icon: "library", group: "РАБОТА" },
@@ -38,7 +44,8 @@ const links: { href: string; label: string; icon: IconName; group: string }[] = 
 export default function AppSidebar() {
   const pathname = usePathname();
   const [profilePath, setProfilePath] = useState("/account/settings");
-  const [isAdmin, setIsAdmin] = useState(false);\n  const [unreadCount, setUnreadCount] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -48,11 +55,13 @@ export default function AppSidebar() {
       if (!data.user || !active) return;
       const [{ data: profile }, { data: admin }, { count: unread }] = await Promise.all([
         supabase!.from("profiles").select("username").eq("user_id", data.user.id).maybeSingle(),
-        supabase!.rpc("is_admin"),\n        supabase!.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+        supabase!.rpc("is_admin"),
+        supabase!.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
       ]);
       if (!active) return;
       if (profile?.username) setProfilePath("/profile/" + encodeURIComponent(profile.username));
-      setIsAdmin(admin === true);\n      setUnreadCount(unread || 0);
+      setIsAdmin(admin === true);
+      setUnreadCount(unread || 0);
     });
     return () => { active = false; };
   }, []);
