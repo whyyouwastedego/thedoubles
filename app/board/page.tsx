@@ -512,8 +512,8 @@ function BoardWorkspace() {
       if(!connections.length)lines.push("_Связи не заданы._","");
       connections.forEach((connection,index)=>{
         const from=itemsRef.current.find(x=>x.id===connection.fromId),to=itemsRef.current.find(x=>x.id===connection.toId);
-        const a=(from?.text||from?.kind||"Неизвестный объект").replace(/\\s+/g," ").trim();
-        const b=(to?.text||to?.kind||"Неизвестный объект").replace(/\\s+/g," ").trim();
+        const a=(from?.text||from?.kind||"Неизвестный объект").replace(/\s+/g," ").trim();
+        const b=(to?.text||to?.kind||"Неизвестный объект").replace(/\s+/g," ").trim();
         lines.push((index+1)+". **"+escapeMarkdown(a)+"** → **"+escapeMarkdown(b)+"**");
       });
       lines.push("","---","_Конец отчёта._");return lines.join("\n");
