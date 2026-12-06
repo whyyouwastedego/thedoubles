@@ -86,7 +86,7 @@ grant execute on function public.unblock_chat_user(uuid) to authenticated;
 create or replace function public.can_message_user(p_receiver_id uuid)
 returns boolean
 language sql stable security definer set search_path = ''
-as $
+as $$
   select coalesce(
     auth.uid() is not null
     and auth.uid() <> p_receiver_id
@@ -96,7 +96,7 @@ as $
   )
   from public.profiles p
   where p.user_id = p_receiver_id;
-$;
+$$;
 revoke all on function public.can_message_user(uuid) from public, anon;
 grant execute on function public.can_message_user(uuid) to authenticated;
 
