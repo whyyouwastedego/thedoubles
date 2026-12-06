@@ -3707,3 +3707,6 @@ input[type="checkbox"]:focus-visible{outline:2px solid var(--line-steel);outline
 .board-note-card footer button{padding:5px 7px;border:1px solid var(--line-hair);border-radius:4px;background:var(--bg-field);color:var(--ink-secondary);font:inherit;font-size:10px;cursor:pointer}
 :root[data-theme="light"] .board-note-editor-tabs button.active{box-shadow:0 1px 3px #25251b16}
 @media(max-width:760px){.miro-right-panel:has(.board-notes-panel){width:min(370px,92vw);flex-basis:min(370px,92vw)}.board-markdown-preview{max-height:260px}}
+
+.board-note-actions>.board-note-template{flex:0 0 auto;padding-inline:9px;background:transparent;color:var(--ink-secondary);font-weight:400;border-color:var(--line-hair)}
+.board-note-actions>.board-note-template:hover,.board-note-photo:hover{border-color:var(--line-steel);color:var(--ink-primary)}
