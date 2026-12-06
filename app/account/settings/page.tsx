@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
 import DoubleLogo from "../../../components/brand/DoubleLogo";
 
-type Profile = { is_verified: boolean; username: string; display_name: string; avatar_url: string | null; banner_url: string | null; description: string; telegram_url: string; github_url: string; discord_url: string; max_url: string };
-const emptyProfile: Profile = { is_verified:false, username:"", display_name:"", avatar_url:null, banner_url:null, description:"", telegram_url:"", github_url:"", discord_url:"", max_url:"" };
+type Profile = { is_verified: boolean; username: string; display_name: string; avatar_url: string | null; banner_url: string | null; description: string; telegram_url: string; github_url: string; discord_url: string; max_url: string; messages_friends_only: boolean };
+const emptyProfile: Profile = { is_verified:false, username:"", display_name:"", avatar_url:null, banner_url:null, description:"", telegram_url:"", github_url:"", discord_url:"", max_url:"", messages_friends_only:false };
 const socialRules: [keyof Profile, RegExp, string][] = [
   ["telegram_url", /^https:\/\/(t\.me|telegram\.me)\/[a-zA-Z0-9_]{3,}$/i, "Telegram: ссылка вида https://t.me/username"],
   ["github_url", /^https:\/\/github\.com\/[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,38})\/?$/i, "GitHub: ссылка вида https://github.com/username"],
@@ -30,9 +30,9 @@ export default function AccountSettingsPage() {
     client.auth.getUser().then(async ({ data }) => {
       if (!data.user) { router.replace("/account"); return; }
       setUserId(data.user.id);
-      const { data: row, error } = await client.from("profiles").select("username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url,is_verified").eq("user_id", data.user.id).maybeSingle();
+      const { data: row, error } = await client.from("profiles").select("username,display_name,avatar_url,banner_url,description,telegram_url,github_url,discord_url,max_url,is_verified,messages_friends_only").eq("user_id", data.user.id).maybeSingle();
       if (error) setNotice("Не удалось загрузить профиль: " + error.message);
-      else if (row) setProfile({ ...emptyProfile, ...row, description: row.description || "", telegram_url: row.telegram_url || "", github_url: row.github_url || "", discord_url: row.discord_url || "", max_url: row.max_url || "" });
+      else if (row) setProfile({ ...emptyProfile, ...row, description: row.description || "", telegram_url: row.telegram_url || "", github_url: row.github_url || "", discord_url: row.discord_url || "", max_url: row.max_url || "", messages_friends_only: row.messages_friends_only === true });
       else setNotice("Заполните профиль.");
       const {data:request}=await client.from("verification_requests").select("status,admin_note").eq("user_id",data.user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
       setVerification(request||null);
@@ -66,7 +66,7 @@ export default function AccountSettingsPage() {
       if (value && !rule.test(value)) { setNotice(message); return; }
     }
     setSaving(true);
-    const payload = { user_id:userId, username:profile.username.trim(), display_name:profile.display_name.trim(), avatar_url:profile.avatar_url, banner_url:profile.banner_url, description:profile.description.trim() || null, telegram_url:profile.telegram_url.trim() || null, github_url:profile.github_url.trim() || null, discord_url:profile.discord_url.trim() || null, max_url:profile.max_url.trim() || null };
+    const payload = { user_id:userId, username:profile.username.trim(), display_name:profile.display_name.trim(), avatar_url:profile.avatar_url, banner_url:profile.banner_url, description:profile.description.trim() || null, telegram_url:profile.telegram_url.trim() || null, github_url:profile.github_url.trim() || null, discord_url:profile.discord_url.trim() || null, max_url:profile.max_url.trim() || null, messages_friends_only:profile.messages_friends_only };
     const { error } = await supabase.from("profiles").upsert(payload, { onConflict:"user_id" });
     if (error) setNotice("Не удалось сохранить: " + error.message);
     else router.push("/profile/"+encodeURIComponent(profile.username));
@@ -108,7 +108,14 @@ export default function AccountSettingsPage() {
         <label className="tool-field"><span>GitHub</span><input type="url" placeholder="https://github.com/username" value={profile.github_url} onChange={e => setProfile(p => ({...p,github_url:e.target.value}))}/></label>
         <label className="tool-field"><span>Discord — ссылка на профиль или сервер</span><input type="url" placeholder="https://discord.com/users/..." value={profile.discord_url} onChange={e => setProfile(p => ({...p,discord_url:e.target.value}))}/></label>
         <label className="tool-field"><span>MAX (необязательно)</span><input type="url" placeholder="https://max.ru/..." value={profile.max_url} onChange={e => setProfile(p => ({...p,max_url:e.target.value}))}/></label>
-        <button className="tool-primary tool-wide" disabled={saving}>{saving ? "Сохраняем…" : "Сохранить изменения"}</button>
+        <h2 className="profile-settings-subtitle">Приватность сообщений</h2>
+        <section className="profile-message-privacy">
+          <label>
+            <input type="checkbox" checked={profile.messages_friends_only} onChange={event => setProfile(p => ({...p, messages_friends_only:event.target.checked}))}/>
+            <span><strong>Сообщения только от друзей</strong><small>Новые пользователи не смогут начать с вами личный диалог, пока вы не добавите друг друга в друзья. Существующие переписки сохранятся, но писать в них смогут только друзья.</small></span>
+          </label>
+        </section>
+                <button className="tool-primary tool-wide" disabled={saving}>{saving ? "Сохраняем…" : "Сохранить изменения"}</button>
         <button type="button" className="tool-secondary tool-wide profile-signout" disabled={saving} onClick={signOut}>Выйти из аккаунта</button>
         <p className="tool-status" aria-live="polite">{notice}</p>
       </form>
