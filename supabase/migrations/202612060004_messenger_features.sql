@@ -171,7 +171,7 @@ grant execute on function public.delete_chat_message(uuid) to authenticated;
 create or replace function public.request_friend(p_user_id uuid)
 returns text
 language plpgsql security definer set search_path = ''
-as $
+as $$
 declare reverse_request public.friend_requests%rowtype;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
@@ -197,7 +197,7 @@ begin
   values (auth.uid(), p_user_id);
   return 'requested';
 end;
-$;
+$$;
 revoke all on function public.request_friend(uuid) from public, anon;
 grant execute on function public.request_friend(uuid) to authenticated;
 
@@ -289,7 +289,7 @@ grant execute on function public.mark_chat_notification_read(uuid) to authentica
 
 create or replace function public.notify_chat_message()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $$
 declare
   c public.conversations%rowtype;
   recipient uuid;
