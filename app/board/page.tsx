@@ -92,7 +92,7 @@ function escapeMarkdown(value:string){
 function BoardWorkspace() {
   const [boardAccess,setBoardAccess] = useState<"checking"|"allowed"|"denied">("checking");
   const [mode,setMode] = useState<"offline"|"online">("offline");
-  useEffect(()=>{if(new URLSearchParams(window.location.search).get("mode")==="shared")setMode("online");},[]);
+  useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get("mode")==="shared")setMode("online");if(params.get("panel")==="notes"){setShowNotes(true);setShowInspector(false);}},[]);
   const [items,setItems] = useState<Item[]>([]);
   const [tool,setTool] = useState<Tool>("select");
   const [color,setColor] = useState(COLORS[0]);
@@ -713,7 +713,7 @@ function BoardWorkspace() {
             <div className="board-note-editor"><input value={noteTitle} onChange={event=>setNoteTitle(event.target.value)} placeholder="Заголовок заметки"/>
               <div className="board-note-editor-tabs"><button className={!notesPreview?"active":""} onClick={()=>setNotesPreview(false)}>Редактор</button><button className={notesPreview?"active":""} onClick={()=>setNotesPreview(true)}>Предпросмотр</button></div>
               {notesPreview?<MarkdownPreview source={noteContent}/>:<textarea value={noteContent} onChange={event=>setNoteContent(event.target.value)} placeholder={"# Заголовок\n\n**Важное** выделяй жирным.\n\n- [ ] Задача\n- [x] Готово\n\n> Цитата\n\n```js\nconst idea = true;\n```"} maxLength={100000}/>}
-              <div className="board-note-actions"><label className="board-note-photo">＋ Фото<input type="file" accept="image/*" onChange={event=>{addPhotoToNote(event.target.files?.[0]);event.currentTarget.value="";}}/></label><button onClick={()=>void saveBoardNote()} disabled={busy||(!noteTitle.trim()&&!noteContent.trim())}>{busy?"Сохраняем…":editingNoteId?"Сохранить":"Добавить заметку"}</button></div>
+              <div className="board-note-actions"><button type="button" className="board-note-template" onClick={()=>setNoteContent(value=>value+"\n\n## Контекст\n\n## Факты\n- \n\n## Гипотезы\n- [ ] \n\n## Следующие шаги\n- [ ] \n")}>Шаблон</button><label className="board-note-photo">＋ Фото<input type="file" accept="image/*" onChange={event=>{addPhotoToNote(event.target.files?.[0]);event.currentTarget.value="";}}/></label><button onClick={()=>void saveBoardNote()} disabled={busy||(!noteTitle.trim()&&!noteContent.trim())}>{busy?"Сохраняем…":editingNoteId?"Сохранить":"Добавить заметку"}</button></div>
               {editingNoteId&&<button className="board-note-cancel" onClick={()=>{setEditingNoteId(null);setNoteTitle("");setNoteContent("");}}>Отменить редактирование</button>}
             </div>
             <div className="board-notes-list-head"><strong>Мои заметки</strong><button onClick={exportAllBoardNotes} disabled={!boardNotes.length}>Экспорт всех ↧</button></div>
