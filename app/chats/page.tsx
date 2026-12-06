@@ -11,6 +11,7 @@ type Conversation = { id: string; user_one: string; user_two: string; updated_at
 type Message = { id: string; conversation_id: string; sender_id: string; body: string | null; created_at: string; attachment_path: string | null; attachment_name: string | null; attachment_type: string | null; attachment_url?: string | null; edited_at?: string | null; deleted_at?: string | null };
 type MessageReaction = { id: string; message_id: string; conversation_id: string; user_id: string; emoji: string };
 type ConversationRead = { conversation_id: string; user_id: string; last_read_at: string };
+type AnonymousQuestion = { id:string; question:string; answer:string|null; is_published:boolean; created_at:string };
 type ChatNotification = { id: string; recipient_id: string; actor_id: string | null; event_type: "message" | "friend_request"; title: string; body: string | null; conversation_id: string | null; message_id: string | null; created_at: string; read_at: string | null };
 const REACTION_EMOJIS = ["❤️", "👍", "😂", "🔥", "😮", "😢", "🎉", "🙏", "🥰", "👏", "🤔", "😭", "💯", "👀"];
 
@@ -46,6 +47,10 @@ export default function ChatsPage() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
   const [activeBlocked, setActiveBlocked] = useState(false);
+  const [anonymousQuestions,setAnonymousQuestions]=useState<AnonymousQuestion[]>([]);
+  const [anonymousAnswers,setAnonymousAnswers]=useState<Record<string,string>>({});
+  const [showAnonymousInbox,setShowAnonymousInbox]=useState(false);
+  const [anonymousNotice,setAnonymousNotice]=useState("");
 
   const loadConversations = useCallback(async (id: string) => {
     if (!supabase) return;
@@ -141,6 +146,30 @@ export default function ChatsPage() {
   }, []);
 
 
+  const loadAnonymousQuestions=useCallback(async(id:string)=>{
+    if(!supabase||!id)return;
+    const {data,error}=await supabase.from("anonymous_questions").select("id,question,answer,is_published,created_at").eq("recipient_id",id).order("created_at",{ascending:false});
+    if(error){setAnonymousNotice("Не удалось загрузить анонимные вопросы: "+error.message);return;}
+    setAnonymousQuestions((data||[]) as AnonymousQuestion[]);
+    setAnonymousNotice("");
+  },[]);
+  async function saveAnonymousAnswer(item:AnonymousQuestion){
+    if(!supabase||!userId)return;
+    const value=(anonymousAnswers[item.id]??item.answer??"").trim();
+    const {error}=await supabase.from("anonymous_questions").update({answer:value||null,answered_at:value?new Date().toISOString():null,is_published:value?item.is_published:false}).eq("id",item.id).eq("recipient_id",userId);
+    if(error)setAnonymousNotice(error.message);else await loadAnonymousQuestions(userId);
+  }
+  async function toggleAnonymousPublished(item:AnonymousQuestion){
+    if(!supabase||!userId)return;
+    const {error}=await supabase.from("anonymous_questions").update({is_published:!item.is_published}).eq("id",item.id).eq("recipient_id",userId);
+    if(error)setAnonymousNotice(error.message);else await loadAnonymousQuestions(userId);
+  }
+  async function deleteAnonymousQuestion(id:string){
+    if(!supabase||!userId||!window.confirm("Удалить анонимный вопрос?"))return;
+    const {error}=await supabase.from("anonymous_questions").delete().eq("id",id).eq("recipient_id",userId);
+    if(error)setAnonymousNotice(error.message);else await loadAnonymousQuestions(userId);
+  }
+
   const loadNotifications = useCallback(async (id: string) => {
     if (!supabase) return;
     const { data, error } = await supabase.from("chat_notifications")
@@ -179,10 +208,10 @@ export default function ChatsPage() {
         if (error) setNotice(error.message);
         else setProfiles((rows || []) as Profile[]);
       } else setProfiles([]);
-      await Promise.all([loadConversations(data.user.id), loadFriendRequests(data.user.id), loadNotifications(data.user.id), loadBlocks(data.user.id)]);
+      await Promise.all([loadConversations(data.user.id), loadFriendRequests(data.user.id), loadNotifications(data.user.id), loadBlocks(data.user.id), loadAnonymousQuestions(data.user.id)]);
       const {data:ownedBoards}=await supabase!.from("boards").select("id,name").eq("owner_id",data.user.id).order("created_at",{ascending:false});setMyBoards((ownedBoards||[]) as {id:string;name:string}[]);
     });
-  }, [loadConversations, loadFriendRequests, loadNotifications, loadBlocks]);
+  }, [loadConversations, loadFriendRequests, loadNotifications, loadBlocks, loadAnonymousQuestions]);
 
   useEffect(() => {
     if (!active || !supabase) return;
@@ -421,6 +450,14 @@ export default function ChatsPage() {
         <div className="chats-heading-actions"><button type="button" className="tool-secondary" onClick={() => setShowNotifications(value => !value)}>Уведомления{unreadNotifications ? " · " + unreadNotifications : ""}</button><button type="button" className="tool-primary chats-new-chat" onClick={() => { setShowPeople(value => !value); setSearch(""); }}>{showPeople ? "Закрыть создание" : "＋ Новый чат"}</button></div>
       </div>
       {showNotifications && <section className="chat-notification-panel"><div className="chat-sidebar-heading"><h2>Уведомления</h2><button type="button" className="tool-secondary" onClick={() => setShowNotifications(false)}>Закрыть</button></div>{notifications.length ? notifications.map(notification => <button type="button" key={notification.id} className={"chat-notification-item" + (!notification.read_at ? " unread" : "")} onClick={() => void openNotification(notification)}><strong>{notification.title}</strong><span>{notification.body || "Откройте уведомление"}</span><time>{new Date(notification.created_at).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}</time></button>) : <p className="chat-list-empty">Пока нет уведомлений.</p>}</section>}
+      <section className="chat-anonymous-inbox">
+        <div className="chat-sidebar-heading"><div><h2>Анонимные вопросы</h2><small>Входящие вопросы и ответы в профиле</small></div><button type="button" className="tool-secondary" onClick={()=>setShowAnonymousInbox(value=>!value)}>{showAnonymousInbox?"Свернуть":"Открыть"}{anonymousQuestions.length?" · "+anonymousQuestions.length:""}</button></div>
+        {showAnonymousInbox&&<><p className="anonymous-share-link">Ссылка для вопросов: <a href={"/tools/anonymous?to="+encodeURIComponent(people[userId]?.username||"")}>отправить анонимный вопрос ↗</a></p>
+          {anonymousNotice&&<p className="tool-status">{anonymousNotice}</p>}
+          <div className="anonymous-question-list">{anonymousQuestions.map(item=><article className="anonymous-question-card" key={item.id}><time>{new Date(item.created_at).toLocaleString("ru-RU",{dateStyle:"medium",timeStyle:"short"})}</time><p className="anonymous-question-text">{item.question}</p><textarea className="tool-textarea" value={anonymousAnswers[item.id]??item.answer??""} onChange={event=>setAnonymousAnswers(current=>({...current,[item.id]:event.target.value}))} maxLength={4000} placeholder="Ваш ответ…"/><div className="personal-tool-actions"><button type="button" className="tool-primary" onClick={()=>void saveAnonymousAnswer(item)}>Сохранить ответ</button>{item.answer&&<button type="button" className="tool-secondary" onClick={()=>void toggleAnonymousPublished(item)}>{item.is_published?"Скрыть в профиле":"Опубликовать в профиле"}</button>}<button type="button" className="tool-danger" onClick={()=>void deleteAnonymousQuestion(item.id)}>Удалить</button></div></article>)}</div>
+          {!anonymousQuestions.length&&!anonymousNotice&&<p className="chat-list-empty">Пока нет входящих вопросов.</p>}
+        </>}
+      </section>
       <div className={"chat-layout" + (active ? " has-active" : "")}>
         <aside className="chat-sidebar">
           <div className="chat-sidebar-heading"><h2>Ваши чаты</h2><span>{conversations.length}</span></div>
