@@ -140,6 +140,7 @@ function BoardWorkspace() {
   const resizeRef = useRef<{id:string;item:Item;startX:number;startY:number;w:number;h:number;currentW:number;currentH:number}|null>(null);
   const panRef = useRef<{clientX:number;clientY:number;x:number;y:number;currentX:number;currentY:number;scale:number}|null>(null);
   const changedRef = useRef(false);
+  const remoteRefreshPendingRef = useRef(false);
   const lastTextClickRef = useRef<{id:string;at:number}|null>(null);
   const historyRef = useRef<Item[][]>([]);
   const futureRef = useRef<Item[][]>([]);
@@ -257,7 +258,8 @@ function BoardWorkspace() {
     if(mode!=="online"||!boardId||!supabase)return;
     const channel=supabase.channel("miro-sync-"+boardId)
       .on("postgres_changes",{event:"*",schema:"public",table:"board_items",filter:"board_id=eq."+boardId},()=>{
-        if(!dragRef.current&&!resizeRef.current&&!draft&&!editingId)void refresh();
+        if(dragRef.current||resizeRef.current||draft||editingId){remoteRefreshPendingRef.current=true;return;}
+        void refresh();
       })
       .on("postgres_changes",{event:"*",schema:"public",table:"board_chat_messages",filter:"board_id=eq."+boardId},async()=>{
         const {data}=await supabase!.from("board_chat_messages").select("id,user_id,content,created_at")
@@ -575,9 +577,25 @@ function BoardWorkspace() {
         }
         itemsRef.current=next;
         setItems(next);
-        await persist(next);
+        if(mode==="online"&&supabase&&boardId){
+          const changedItem=next.find(item=>item.id===(drag?.id||resize?.id));
+          if(changedItem){
+            const {imageUrl,imageData,...stored}=changedItem;
+            setSaving(true);
+            const {error}=await supabase.from("board_items").upsert({id:changedItem.id,board_id:boardId,data:stored,updated_at:new Date().toISOString()},{onConflict:"id"});
+            setSaving(false);
+            if(error)setNotice("Ошибка сохранения объекта: "+error.message);
+            else setNotice("Сохранено в общей доске");
+          }
+        }else{
+          await persist(next);
+        }
       }
       connectedLinksRef.current=[];
+      if(remoteRefreshPendingRef.current){
+        remoteRefreshPendingRef.current=false;
+        if(mode==="online")void refresh();
+      }
     }
   }
 
