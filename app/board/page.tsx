@@ -135,6 +135,7 @@ function BoardWorkspace() {
   const pointerMapRef = useRef<{left:number;top:number;scale:number;offsetX:number;offsetY:number;originX:number;originY:number}|null>(null);
   const connectedLinksRef = useRef<{lines:SVGLineElement[];other:Item;activeIsFrom:boolean}[]>([]);
   const connectionPreviewLineRef = useRef<SVGLineElement|null>(null);
+  const signedImageRefreshAtRef = useRef(0);
   const dragRef = useRef<{id:string;item:Item;startX:number;startY:number;originX:number;originY:number;currentX:number;currentY:number}|null>(null);
   const resizeRef = useRef<{id:string;item:Item;startX:number;startY:number;w:number;h:number;currentW:number;currentH:number}|null>(null);
   const panRef = useRef<{clientX:number;clientY:number;x:number;y:number;currentX:number;currentY:number;scale:number}|null>(null);
