@@ -444,7 +444,7 @@ export default function BoardWorkspace(){
       dragRef.current={ids,start:point,origins};
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    if(event.detail===2&&["note","text","checklist","frame"].includes(item.kind)){
+    if(event.detail===2&&["note","text","checklist","frame","rect","ellipse","diamond"].includes(item.kind)){
       setEditingId(item.id);setEditValue(item.text||"");
     }
   }
@@ -750,12 +750,12 @@ export default function BoardWorkspace(){
               {drawItems.filter(item=>item.kind==="stroke").map(item=><polyline key={item.id} points={(item.points||[]).map(point=>(item.x+point.x)+","+(item.y+point.y)).join(" ")} fill="none" stroke={item.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>)}
               {draftStroke&&<polyline points={(draftStroke.points||[]).map(point=>(draftStroke.x+point.x)+","+(draftStroke.y+point.y)).join(" ")} fill="none" stroke={draftStroke.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
             </svg>
-            {drawItems.filter(item=>item.kind!=="stroke").map(item=><div key={item.id} data-board-item={item.id} className={"wb-item wb-"+item.kind+(selected.includes(item.id)?" selected":"")} style={{left:item.x,top:item.y,width:item.w,height:item.h,"--item-color":item.color} as CSSProperties} onPointerDown={event=>onNodeDown(event,item)} onDoubleClick={event=>{if(["note","text","checklist","frame"].includes(item.kind)){event.stopPropagation();setEditingId(item.id);setEditValue(item.text||"");}}}>
+            {drawItems.filter(item=>item.kind!=="stroke").map(item=><div key={item.id} data-board-item={item.id} className={"wb-item wb-"+item.kind+(selected.includes(item.id)?" selected":"")} style={{left:item.x,top:item.y,width:item.w,height:item.h,"--item-color":item.color} as CSSProperties} onPointerDown={event=>onNodeDown(event,item)} onDoubleClick={event=>{if(["note","text","checklist","frame","rect","ellipse","diamond"].includes(item.kind)){event.stopPropagation();setEditingId(item.id);setEditValue(item.text||"");}}}>
               {item.kind==="note"&&<div className="wb-note-content">{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Escape"){setEditingId(null);setEditValue("");}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();void saveText();}}}/>:<div>{item.text||"Напиши что-нибудь…"}</div>}</div>}
               {item.kind==="text"&&(editingId===item.id?<textarea className="wb-text-editor" autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Escape"){setEditingId(null);setEditValue("");}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();void saveText();}}}/>:<div className="wb-text-content">{item.text||"Текст"}</div>)}
-              {item.kind==="rect"&&<div className="wb-shape-box"/>}
-              {item.kind==="ellipse"&&<div className="wb-shape-ellipse"/>}
-              {item.kind==="diamond"&&<div className="wb-shape-diamond"/>}
+              {item.kind==="rect"&&<div className="wb-shape-box">{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:<span>{item.text}</span>}</div>}
+              {item.kind==="ellipse"&&<div className="wb-shape-ellipse">{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:<span>{item.text}</span>}</div>}
+              {item.kind==="diamond"&&<div className="wb-shape-diamond">{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:<span>{item.text}</span>}</div>}
               {item.kind==="frame"&&<><div className="wb-frame-heading">{editingId===item.id?<input autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:item.text||"Фрейм"}</div><div className="wb-frame-body"/></>}
               {item.kind==="checklist"&&<div className="wb-checklist"><strong>Список задач</strong>{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:<p>{item.text}</p>}</div>}
               {item.kind==="image"&&<div className="wb-image-wrap">{item.imageUrl?<img src={item.imageUrl} alt="Изображение на доске" draggable={false}/>:<span>Изображение недоступно</span>}</div>}
