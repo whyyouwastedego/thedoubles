@@ -277,16 +277,29 @@ export default function BoardWorkspace(){
 
   const loadBoards=useCallback(async()=>{
     if(!supabase||!userId)return;
-    const {data:membershipData,error}=await supabase.from("board_members").select("board_id").eq("user_id",userId);
-    if(error){setNotice("Не удалось загрузить список досок: "+error.message);return;}
-    const ids=(membershipData||[]).map(row=>row.board_id);
-    if(!ids.length){setBoards([]);setBoardId(null);return;}
-    const {data,error:boardsError}=await supabase.from("boards").select("id,name,owner_id").in("id",ids).order("created_at",{ascending:false});
-    if(boardsError){setNotice("Не удалось загрузить доски: "+boardsError.message);return;}
-    const next=(data||[]) as Board[];
+    const [membershipResult,ownedResult]=await Promise.all([
+      supabase.from("board_members").select("board_id").eq("user_id",userId),
+      supabase.from("boards").select("id,name,owner_id").eq("owner_id",userId).order("created_at",{ascending:false})
+    ]);
+    const memberIds=(membershipResult.data||[]).map(row=>row.board_id);
+    let memberBoards:Board[]=[];
+    if(memberIds.length){
+      const {data,error}=await supabase.from("boards").select("id,name,owner_id").in("id",memberIds).order("created_at",{ascending:false});
+      if(error)setNotice("Не удалось загрузить приглашённые доски: "+error.message);
+      else memberBoards=(data||[]) as Board[];
+    }
+    const combined=[...((ownedResult.data||[]) as Board[]),...memberBoards];
+    const next=[...new Map(combined.map(board=>[board.id,board])).values()];
     setBoards(next);
+    if(membershipResult.error&&!next.length&&ownedResult.error){
+      setNotice("Не удалось загрузить общие доски: "+membershipResult.error.message);
+      return;
+    }
+    if(ownedResult.error&&membershipResult.error)setNotice("Не удалось загрузить общие доски: "+ownedResult.error.message);
+    else if(membershipResult.error)setNotice("Часть общих досок не загрузилась: "+membershipResult.error.message);
     const requested=new URLSearchParams(window.location.search).get("board");
     setBoardId(current=>current&&next.some(board=>board.id===current)?current:requested&&next.some(board=>board.id===requested)?requested:next[0]?.id||null);
+    if(!next.length&&!membershipResult.error&&!ownedResult.error)setNotice("Общих досок пока нет. Создай первую — она появится здесь.");
   },[userId]);
 
   useEffect(()=>{if(mode==="online"&&userId)void loadBoards();},[mode,userId,loadBoards]);
@@ -839,7 +852,7 @@ export default function BoardWorkspace(){
       <a className="wb-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{height:29,color:"var(--chrome)"}}/></a>
       <button className="wb-top-button wb-sidebar-toggle" onClick={()=>setSidebarCollapsed(value=>!value)} title={sidebarCollapsed?"Развернуть боковое меню":"Свернуть боковое меню"} aria-label={sidebarCollapsed?"Развернуть боковое меню":"Свернуть боковое меню"}><BoardIcon name={sidebarCollapsed?"panelOpen":"panelClose"} size={16}/></button>
       <div className="wb-doc"><span>РАБОЧЕЕ ПРОСТРАНСТВО</span><strong>{mode==="online"?(activeBoard?.name||"Совместная доска"):"Личная доска"}</strong></div>
-      <div className="wb-mode-switch"><button className={mode==="offline"?"active":""} onClick={()=>{setMode("offline");window.history.replaceState(null,"","/board?mode=local");}}>Личная</button><button className={mode==="online"?"active":""} onClick={()=>{setMode("online");window.history.replaceState(null,"","/board?mode=shared");}}>Общая</button></div>
+      <div className="wb-mode-switch"><button className={mode==="offline"?"active":""} onClick={()=>{setMode("offline");window.history.replaceState(null,"","/board?mode=local");}}>Личная</button><button className={mode==="online"?"active":""} onClick={()=>{setMode("online");window.history.replaceState(null,"","/board?mode=shared");}}>Онлайн-доска</button></div>
       {mode==="online"&&boardId&&<div className="wb-presence" title="Участники на доске">{(onlineIds.length?onlineIds:members).slice(0,5).map(id=><span className="wb-avatar" key={id}>{profiles[id]?.avatar_url?<img src={profiles[id].avatar_url} alt=""/>:(profiles[id]?.display_name||"?").slice(0,1).toUpperCase()}</span>)}{members.length>5&&<span className="wb-avatar wb-more">+{members.length-5}</span>}</div>}
       <div className="wb-top-actions">
         <button className={"wb-top-button"+(panel==="chat"?" active":"")} onClick={()=>setPanel(panel==="chat"?"none":"chat")}><BoardIcon name="chat" size={15}/>Чат</button>
