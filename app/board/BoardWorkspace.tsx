@@ -1,0 +1,734 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type FormEvent } from "react";
+import { supabase } from "../../lib/supabase";
+import DoubleLogo from "../../components/brand/DoubleLogo";
+import "./board.css";
+
+type Mode = "offline" | "online";
+type Tool = "select" | "hand" | "note" | "text" | "rect" | "ellipse" | "diamond" | "connector" | "pen" | "frame" | "checklist";
+type Kind = "note" | "text" | "rect" | "ellipse" | "diamond" | "connector" | "stroke" | "image" | "frame" | "checklist" | "line";
+type Point = { x:number; y:number };
+type Item = {
+  id:string; kind:Kind; x:number; y:number; w:number; h:number; text?:string; color:string;
+  points?:Point[]; fromId?:string; toId?:string; imagePath?:string; imageUrl?:string; imageData?:string;
+};
+type Board = { id:string; name:string; owner_id:string };
+type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; is_verified?:boolean };
+type Message = { id:string; user_id:string; content:string; created_at:string };
+type RemoteCursor = { user_id:string; name:string; x:number; y:number; color:string; updated:number };
+type Box = { x:number; y:number; w:number; h:number };
+
+const LOCAL_KEY = "the-double-miro-board-v2";
+const COLORS = ["#F9E58A","#F7B8B8","#FFD4A8","#C7E9C0","#B8E6F5","#D5C8FA","#F2C6E8","#F4F5F6","#343A40"];
+const TOOLS: {id:Tool;label:string;key:string;icon:string}[] = [
+  {id:"select",label:"Выбор",key:"V",icon:"↖"},
+  {id:"hand",label:"Рука",key:"H",icon:"✋"},
+  {id:"note",label:"Стикер",key:"N",icon:"▧"},
+  {id:"text",label:"Текст",key:"T",icon:"T"},
+  {id:"rect",label:"Прямоугольник",key:"R",icon:"▭"},
+  {id:"ellipse",label:"Эллипс",key:"O",icon:"◯"},
+  {id:"diamond",label:"Ромб",key:"D",icon:"◇"},
+  {id:"connector",label:"Связь",key:"C",icon:"↗"},
+  {id:"pen",label:"Рисование",key:"P",icon:"✎"},
+  {id:"frame",label:"Фрейм",key:"F",icon:"▣"},
+  {id:"checklist",label:"Список",key:"L",icon:"☷"}
+];
+
+function makeId(){return typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2);}
+function copyItems(items:Item[]){return items.map(item=>({...item,points:item.points?.map(point=>({...point}))}));}
+function itemBounds(item:Item):Box{
+  if(item.kind!=="text"||typeof document==="undefined")return {x:item.x,y:item.y,w:item.w,h:item.h};
+  const fontSize=22,padding=10,lineHeight=30,maxWidth=Math.max(40,item.w-padding*2);
+  const ctx=document.createElement("canvas").getContext("2d");
+  if(!ctx)return {x:item.x,y:item.y,w:item.w,h:item.h};
+  ctx.font="500 "+fontSize+"px Inter, system-ui, sans-serif";
+  let lineCount=0,maxLine=0;
+  (item.text||"").split("\n").forEach(sourceLine=>{
+    if(!sourceLine){lineCount++;return;}
+    let line="";
+    sourceLine.split(/\s+/).forEach(word=>{
+      const candidate=line?line+" "+word:word;
+      if(line&&ctx.measureText(candidate).width>maxWidth){maxLine=Math.max(maxLine,ctx.measureText(line).width);line=word;lineCount++;}
+      else line=candidate;
+    });
+    if(line){maxLine=Math.max(maxLine,ctx.measureText(line).width);lineCount++;}
+  });
+  const width=Math.min(maxWidth,Math.max(38,maxLine))+padding*2;
+  const height=Math.min(item.h,Math.max(lineHeight,lineCount*lineHeight))+padding*2;
+  return {x:item.x,y:item.y,w:width,h:height};
+}
+function edgePoint(item:Item,dx:number,dy:number):Point{
+  const box=itemBounds(item),cx=box.x+box.w/2,cy=box.y+box.h/2;
+  const ux=dx/(Math.hypot(dx,dy)||1),uy=dy/(Math.hypot(dx,dy)||1);
+  const hw=Math.max(1,box.w/2),hh=Math.max(1,box.h/2);
+  let k=1;
+  if(item.kind==="ellipse")k=1/Math.sqrt((ux/hw)**2+(uy/hh)**2);
+  else if(item.kind==="diamond")k=1/(Math.abs(ux)/hw+Math.abs(uy)/hh);
+  else k=Math.min(Math.abs(ux)>0.0001?hw/Math.abs(ux):Infinity,Math.abs(uy)>0.0001?hh/Math.abs(uy):Infinity);
+  return {x:cx+ux*k,y:cy+uy*k};
+}
+function connectorPoints(from:Item,to:Item){
+  const a=itemBounds(from),b=itemBounds(to);
+  const dx=b.x+b.w/2-(a.x+a.w/2),dy=b.y+b.h/2-(a.y+a.h/2);
+  const start=edgePoint(from,dx,dy),end=edgePoint(to,-dx,-dy);
+  return {start,end};
+}
+
+export default function BoardWorkspace(){
+  const [mode,setMode]=useState<Mode>("offline");
+  const [access,setAccess]=useState<"checking"|"allowed"|"denied">("checking");
+  const [userId,setUserId]=useState<string|null>(null);
+  const [boards,setBoards]=useState<Board[]>([]);
+  const [boardId,setBoardId]=useState<string|null>(null);
+  const [boardName,setBoardName]=useState("Новая доска");
+  const [inviteName,setInviteName]=useState("");
+  const [members,setMembers]=useState<string[]>([]);
+  const [profiles,setProfiles]=useState<Record<string,Profile>>({});
+  const [onlineIds,setOnlineIds]=useState<string[]>([]);
+  const [cursors,setCursors]=useState<Record<string,RemoteCursor>>({});
+  const [items,setItems]=useState<Item[]>([]);
+  const [tool,setTool]=useState<Tool>("select");
+  const [selected,setSelected]=useState<string[]>([]);
+  const [editingId,setEditingId]=useState<string|null>(null);
+  const [editValue,setEditValue]=useState("");
+  const [zoom,setZoom]=useState(1);
+  const [view,setView]=useState({x:500,y:350});
+  const [notice,setNotice]=useState("Готово к работе");
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [grid,setGrid]=useState(true);
+  const [panel,setPanel]=useState<"none"|"properties"|"chat">("none");
+  const [chatDraft,setChatDraft]=useState("");
+  const [messages,setMessages]=useState<Message[]>([]);
+  const [draftStroke,setDraftStroke]=useState<Item|null>(null);
+  const [lasso,setLasso]=useState<Box|null>(null);
+  const [activeColor,setActiveColor]=useState(COLORS[0]);
+  const [showColorPicker,setShowColorPicker]=useState(false);
+
+  const itemsRef=useRef<Item[]>([]);
+  const viewportRef=useRef<HTMLDivElement>(null);
+  const channelRef=useRef<any>(null);
+  const dragRef=useRef<{ids:string[];start:Point;origins:Record<string,Point>}|null>(null);
+  const resizeRef=useRef<{id:string;start:Point;w:number;h:number}|null>(null);
+  const panRef=useRef<{start:Point;view:Point}|null>(null);
+  const strokeRef=useRef<Item|null>(null);
+  const lassoRef=useRef<Point|null>(null);
+  const connectFromRef=useRef<string|null>(null);
+  const historyRef=useRef<Item[][]>([]);
+  const futureRef=useRef<Item[][]>([]);
+  const persistQueueRef=useRef<Promise<void>>(Promise.resolve());
+  const lastCursorAtRef=useRef(0);
+  const profileRef=useRef<Profile|null>(null);
+  const selectedItem=items.find(item=>selected.includes(item.id))||null;
+  const isOwner=boards.some(board=>board.id===boardId&&board.owner_id===userId);
+
+  useEffect(()=>{itemsRef.current=items;},[items]);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    if(params.get("mode")==="shared"||params.has("board"))setMode("online");
+    else if(params.get("mode")==="local")setMode("offline");
+    const rect=viewportRef.current?.getBoundingClientRect();
+    if(rect)setView({x:rect.width/2,y:rect.height/2});
+  },[]);
+  useEffect(()=>{
+    let active=true;
+    const verify=async()=>{
+      if(!supabase){setAccess("denied");return;}
+      const {data,error}=await supabase.auth.getUser();
+      if(!active)return;
+      if(error||!data.user){setAccess("denied");return;}
+      setUserId(data.user.id);setAccess("allowed");
+      const {data:profile}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url").eq("user_id",data.user.id).maybeSingle();
+      if(active&&profile)profileRef.current=profile as Profile;
+    };
+    void verify();
+    return()=>{active=false;};
+  },[]);
+
+  const loadBoards=useCallback(async()=>{
+    if(!supabase||!userId)return;
+    const {data:membershipData,error}=await supabase.from("board_members").select("board_id").eq("user_id",userId);
+    if(error){setNotice("Не удалось загрузить список досок: "+error.message);return;}
+    const ids=(membershipData||[]).map(row=>row.board_id);
+    if(!ids.length){setBoards([]);setBoardId(null);return;}
+    const {data,error:boardsError}=await supabase.from("boards").select("id,name,owner_id").in("id",ids).order("created_at",{ascending:false});
+    if(boardsError){setNotice("Не удалось загрузить доски: "+boardsError.message);return;}
+    const next=(data||[]) as Board[];
+    setBoards(next);
+    const requested=new URLSearchParams(window.location.search).get("board");
+    setBoardId(current=>current&&next.some(board=>board.id===current)?current:requested&&next.some(board=>board.id===requested)?requested:next[0]?.id||null);
+  },[userId]);
+
+  useEffect(()=>{if(mode==="online"&&userId)void loadBoards();},[mode,userId,loadBoards]);
+
+  const restoreItems=useCallback(async(raw:Item[])=>{
+    if(mode==="offline")return raw.map(item=>item.kind==="image"?{...item,imageUrl:item.imageData||item.imageUrl}:item);
+    if(!supabase)return raw;
+    return Promise.all(raw.map(async item=>{
+      if(item.kind!=="image"||!item.imagePath)return item;
+      const {data}=await supabase.storage.from("board-images").createSignedUrl(item.imagePath,3600);
+      return {...item,imageUrl:data?.signedUrl};
+    }));
+  },[mode]);
+
+  const refreshBoard=useCallback(async()=>{
+    setLoading(true);
+    if(mode==="offline"){
+      try{
+        const raw=window.localStorage.getItem(LOCAL_KEY)||window.localStorage.getItem("the-double-local-board-v1");
+        const parsed=raw?JSON.parse(raw) as Item[]:[];
+        const restored=await restoreItems(parsed);
+        itemsRef.current=restored;setItems(restored);setNotice("Личная доска сохранена локально");
+      }catch{itemsRef.current=[];setItems([]);setNotice("Не удалось прочитать локальную доску");}
+      setLoading(false);return;
+    }
+    if(!supabase||!boardId){itemsRef.current=[];setItems([]);setLoading(false);return;}
+    const {data,error}=await supabase.from("board_items").select("id,data").eq("board_id",boardId).order("created_at",{ascending:true});
+    if(error){setNotice("Не удалось загрузить доску: "+error.message);setLoading(false);return;}
+    const loaded=(data||[]).map(row=>row.data as Item);
+    const restored=await restoreItems(loaded);
+    itemsRef.current=restored;setItems(restored);setLoading(false);
+    setNotice("Общая доска синхронизирована");
+  },[mode,boardId,restoreItems]);
+
+  useEffect(()=>{setSelected([]);setEditingId(null);historyRef.current=[];futureRef.current=[];void refreshBoard();},[refreshBoard]);
+
+  const saveSnapshot=useCallback(()=>{historyRef.current=[...historyRef.current.slice(-49),copyItems(itemsRef.current)];futureRef.current=[];},[]);
+
+  const persistChanges=useCallback((next:Item[],changedIds:string[],removedIds:string[])=>{
+    const board=boardId,activeMode=mode;
+    persistQueueRef.current=persistQueueRef.current.then(async()=>{
+      if(activeMode==="offline"){
+        try{
+          window.localStorage.setItem(LOCAL_KEY,JSON.stringify(next.map(item=>{const {imageUrl,...rest}=item;return rest;})));
+          setNotice("Сохранено на этом устройстве");
+        }catch{setNotice("Не удалось сохранить личную доску: возможно, превышен лимит хранилища");}
+        return;
+      }
+      if(!supabase||!board)return;
+      setSaving(true);
+      if(removedIds.length){
+        const {error}=await supabase.from("board_items").delete().eq("board_id",board).in("id",removedIds);
+        if(error)setNotice("Ошибка удаления: "+error.message);
+      }
+      const rows=next.filter(item=>changedIds.includes(item.id)).map(item=>{
+        const {imageUrl,imageData,...data}=item;
+        return {id:item.id,board_id:board,data,updated_at:new Date().toISOString()};
+      });
+      if(rows.length){
+        const {error}=await supabase.from("board_items").upsert(rows,{onConflict:"id"});
+        if(error)setNotice("Ошибка сохранения: "+error.message);
+      }
+      setSaving(false);
+      if(!removedIds.length)setNotice("Все изменения синхронизированы");
+    }).catch(error=>setNotice("Ошибка сохранения: "+(error instanceof Error?error.message:"неизвестная ошибка")));
+    return persistQueueRef.current;
+  },[mode,boardId]);
+
+  const commit=useCallback(async(next:Item[],changedIds:string[]=[],removedIds:string[]=[] ,record=true)=>{
+    if(record)saveSnapshot();
+    itemsRef.current=next;setItems(next);
+    setSelected(current=>current.filter(id=>next.some(item=>item.id===id)));
+    await persistChanges(next,changedIds,removedIds);
+  },[persistChanges,saveSnapshot]);
+
+  useEffect(()=>{
+    if(mode!=="online"||!boardId||!supabase)return;
+    let active=true;
+    const loadMeta=async()=>{
+      const {data:memberRows}=await supabase!.from("board_members").select("user_id").eq("board_id",boardId);
+      if(!active)return;
+      const ids=(memberRows||[]).map(row=>row.user_id);
+      setMembers(ids);
+      if(ids.length){
+        const {data:people}=await supabase!.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",ids);
+        if(active){const map:Record<string,Profile>={};(people||[]).forEach(person=>map[person.user_id]=person as Profile);setProfiles(map);}
+      }else setProfiles({});
+    };
+    void loadMeta();
+    const channel=supabase.channel("whiteboard-"+boardId,{config:{presence:{key:userId||"guest"},broadcast:{self:false}}});
+    channelRef.current=channel;
+    channel.on("presence",{event:"sync"},()=>{
+      const state=channel.presenceState() as Record<string,{user_id:string}[]>;
+      const online=[...new Set(Object.values(state).flat().map(person=>person.user_id))];
+      setOnlineIds(online);
+    });
+    channel.on("broadcast",{event:"cursor"},({payload}:any)=>{
+      const cursor=payload as RemoteCursor;
+      if(!cursor?.user_id||cursor.user_id===userId)return;
+      setCursors(current=>({...current,[cursor.user_id]:{...cursor,updated:Date.now()}}));
+    });
+    channel.on("broadcast",{event:"clear"},()=>{itemsRef.current=[];setItems([]);setSelected([]);});
+    channel.on("postgres_changes",{event:"*",schema:"public",table:"board_items",filter:"board_id=eq."+boardId},async(payload:any)=>{
+      const event=payload.eventType;
+      const id=event==="DELETE"?payload.old?.id:payload.new?.id;
+      if(!id)return;
+      if(event==="DELETE"){
+        const next=itemsRef.current.filter(item=>item.id!==id);
+        itemsRef.current=next;setItems(next);setSelected(current=>current.filter(value=>value!==id));return;
+      }
+      const row=payload.new;
+      if(!row?.data)return;
+      let item=row.data as Item;
+      if(item.kind==="image"&&item.imagePath){
+        const {data}=await supabase!.storage.from("board-images").createSignedUrl(item.imagePath,3600);
+        item={...item,imageUrl:data?.signedUrl};
+      }
+      setItems(current=>{
+        if(dragRef.current?.ids.includes(id))return current;
+        const existing=current.find(value=>value.id===id);
+        if(existing&&JSON.stringify(existing)===JSON.stringify(item))return current;
+        const next=existing?current.map(value=>value.id===id?item:value):[...current,item];
+        itemsRef.current=next;return next;
+      });
+    });
+    channel.on("postgres_changes",{event:"*",schema:"public",table:"board_chat_messages",filter:"board_id=eq."+boardId},async()=>{
+      const {data}=await supabase!.from("board_chat_messages").select("id,user_id,content,created_at").eq("board_id",boardId).order("created_at",{ascending:true}).limit(100);
+      if(active)setMessages((data||[]) as Message[]);
+    });
+    channel.subscribe(async(status:string)=>{
+      if(status==="SUBSCRIBED"&&userId)await channel.track({user_id:userId});
+    });
+    return()=>{active=false;if(channelRef.current===channel)channelRef.current=null;void supabase!.removeChannel(channel);};
+  },[mode,boardId,userId]);
+
+  useEffect(()=>{
+    if(mode!=="online"||!boardId||!supabase){setMessages([]);return;}
+    let active=true;
+    void supabase.from("board_chat_messages").select("id,user_id,content,created_at").eq("board_id",boardId).order("created_at",{ascending:true}).limit(100)
+      .then(({data})=>{if(active)setMessages((data||[]) as Message[]);});
+    return()=>{active=false;};
+  },[mode,boardId]);
+
+  useEffect(()=>{
+    if(!Object.keys(cursors).length)return;
+    const timer=window.setInterval(()=>setCursors(current=>{
+      const cutoff=Date.now()-6500;const next={...current};
+      Object.keys(next).forEach(id=>{if(next[id].updated<cutoff)delete next[id];});
+      return next;
+    }),2500);
+    return()=>window.clearInterval(timer);
+  },[Object.keys(cursors).length>0]);
+
+  const sendCursor=useCallback((point:Point)=>{
+    if(mode!=="online"||!channelRef.current||!userId)return;
+    const now=Date.now();if(now-lastCursorAtRef.current<100)return;
+    lastCursorAtRef.current=now;
+    const cursor:RemoteCursor={user_id:userId,name:profileRef.current?.display_name||profileRef.current?.username||"Участник",x:point.x,y:point.y,color:"#3978E8",updated:now};
+    void channelRef.current.send({type:"broadcast",event:"cursor",payload:cursor});
+  },[mode,userId]);
+
+  async function createBoard(){
+    if(!supabase||!userId)return;
+    setSaving(true);
+    const {data:id,error}=await supabase.rpc("create_shared_board",{board_name:boardName.trim()||"Новая доска"});
+    if(error||!id){setNotice("Не удалось создать доску: "+(error?.message||"ошибка"));setSaving(false);return;}
+    const {data,error:loadError}=await supabase.from("boards").select("id,name,owner_id").eq("id",id).single();
+    if(loadError||!data){setNotice("Доска создана, но не удалось её открыть");setSaving(false);return;}
+    setBoards(current=>[data as Board,...current]);setBoardId(data.id);itemsRef.current=[];setItems([]);setMembers([userId]);setOnlineIds([userId]);historyRef.current=[];futureRef.current=[];setSaving(false);setNotice("Общая доска создана");
+  }
+
+  async function inviteMember(){
+    if(!supabase||!boardId||!isOwner||!inviteName.trim())return;
+    setSaving(true);
+    const {data:person}=await supabase.from("profiles").select("user_id").ilike("username",inviteName.trim()).maybeSingle();
+    if(!person){setNotice("Пользователь не найден");setSaving(false);return;}
+    const {error}=await supabase.from("board_members").insert({board_id:boardId,user_id:person.user_id,role:"member"});
+    setNotice(error?"Не удалось пригласить: "+error.message:"Участник добавлен");
+    setInviteName("");setSaving(false);
+    const {data}=await supabase.from("board_members").select("user_id").eq("board_id",boardId);
+    setMembers((data||[]).map(row=>row.user_id));
+  }
+
+  async function sendMessage(event:FormEvent){
+    event.preventDefault();const content=chatDraft.trim();
+    if(!supabase||!boardId||!userId||!content)return;
+    const {error}=await supabase.from("board_chat_messages").insert({board_id:boardId,user_id:userId,content});
+    if(error)setNotice("Не удалось отправить сообщение: "+error.message);
+    else setChatDraft("");
+  }
+
+  async function addImage(file?:File){
+    if(!file)return;
+    if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){setNotice("Поддерживаются JPG, PNG, WebP и GIF");return;}
+    const limit=mode==="offline"?3:8;
+    if(file.size>limit*1024*1024){setNotice("Размер изображения — до "+limit+" МБ");return;}
+    try{
+      const rect=viewportRef.current?.getBoundingClientRect();
+      const point={x:rect?(rect.width/2-view.x)/zoom:0,y:rect?(rect.height/2-view.y)/zoom:0};
+      const item:Item={id:makeId(),kind:"image",x:point.x,y:point.y,w:420,h:300,color:"#fff"};
+      if(mode==="offline"){
+        const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Не удалось прочитать файл"));reader.readAsDataURL(file);});
+        item.imageData=data;item.imageUrl=data;
+      }else{
+        if(!supabase||!boardId||!userId)throw new Error("Выбери общую доску");
+        const path=boardId+"/"+userId+"/"+item.id+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+        const {error}=await supabase.storage.from("board-images").upload(path,file,{contentType:file.type,cacheControl:"3600",upsert:false});
+        if(error)throw error;
+        item.imagePath=path;
+        const {data}=await supabase.storage.from("board-images").createSignedUrl(path,3600);
+        item.imageUrl=data?.signedUrl;
+      }
+      const next=[...itemsRef.current,item];setSelected([item.id]);await commit(next,[item.id],[]);
+    }catch(error){setNotice("Не удалось добавить изображение: "+(error instanceof Error?error.message:"ошибка"));}
+  }
+
+  async function clearBoard(){
+    if(!itemsRef.current.length)return;
+    if(mode==="online"&&!isOwner){setNotice("Очистить общую доску может только владелец");return;}
+    if(!window.confirm("Очистить всю доску? Все объекты и связи будут удалены."))return;
+    if(mode==="offline"){
+      try{window.localStorage.setItem(LOCAL_KEY,"[]");}catch{setNotice("Не удалось очистить доску");return;}
+    }else{
+      if(!supabase||!boardId)return;
+      setSaving(true);
+      const {error}=await supabase.rpc("clear_board_items",{p_board_id:boardId});
+      setSaving(false);
+      if(error){setNotice("Не удалось очистить доску: "+error.message);return;}
+      await channelRef.current?.send({type:"broadcast",event:"clear",payload:{}});
+    }
+    saveSnapshot();itemsRef.current=[];setItems([]);setSelected([]);setEditingId(null);setNotice("Доска очищена");
+  }
+
+  async function shareBoard(){
+    if(!boardId||!supabase||!userId)return;
+    const link=window.location.origin+"/board?mode=shared&board="+encodeURIComponent(boardId);
+    try{await navigator.clipboard.writeText(link);setNotice("Ссылка на доску скопирована");}
+    catch{setNotice(link);}
+  }
+
+  function canvasPoint(event:{clientX:number;clientY:number}):Point{
+    const rect=viewportRef.current?.getBoundingClientRect();
+    if(!rect)return {x:0,y:0};
+    return {x:(event.clientX-rect.left-view.x)/zoom,y:(event.clientY-rect.top-view.y)/zoom};
+  }
+
+  function makeItem(kind:Tool,point:Point):Item{
+    const dims:Record<string,{w:number;h:number}>={note:{w:250,h:220},text:{w:340,h:150},rect:{w:210,h:130},ellipse:{w:190,h:130},diamond:{w:190,h:150},frame:{w:640,h:420},checklist:{w:300,h:250}};
+    const size=dims[kind]||{w:200,h:130};
+    const defaults:Record<string,string>={note:"Новая идея",text:"Текст",rect:"",ellipse:"",diamond:"",frame:"Новый фрейм",checklist:"☐ Первая задача\n☐ Вторая задача\n☐ Третья задача"};
+    return {id:makeId(),kind:kind==="note"?"note":kind as Kind,x:Math.round(point.x),y:Math.round(point.y),w:size.w,h:size.h,text:defaults[kind]||"",color:kind==="note"?activeColor:"#718096"};
+  }
+
+  function createAt(point:Point,kind:Tool){
+    const item=makeItem(kind,point);
+    const next=[...itemsRef.current,item];setSelected([item.id]);void commit(next,[item.id],[]);
+    if(kind==="text"||kind==="note"||kind==="checklist"||kind==="frame"){setEditingId(item.id);setEditValue(item.text||"");}
+    setTool("select");
+  }
+
+  function onNodeDown(event:ReactPointerEvent<HTMLDivElement>,item:Item){
+    if(event.button!==0)return;
+    event.stopPropagation();
+    const point=canvasPoint(event);
+    if(tool==="connector"){
+      const from=connectFromRef.current;
+      if(!from){connectFromRef.current=item.id;setSelected([item.id]);setNotice("Выбери второй объект для соединения");}
+      else if(from!==item.id){
+        const connection:Item={id:makeId(),kind:"connector",x:0,y:0,w:0,h:0,color:"#66758A",fromId:from,toId:item.id};
+        connectFromRef.current=null;setNotice("Связь добавлена");void commit([...itemsRef.current,connection],[connection.id],[]);
+      }
+      return;
+    }
+    if(tool==="hand"){panRef.current={start:{x:event.clientX,y:event.clientY},view:{...view}};event.currentTarget.setPointerCapture(event.pointerId);return;}
+    if(tool!=="select")return;
+    let ids=selected.includes(item.id)?selected:[item.id];
+    if(event.shiftKey)ids=selected.includes(item.id)?selected.filter(id=>id!==item.id):[...selected,item.id];
+    setSelected(ids);
+    if(ids.includes(item.id)){
+      saveSnapshot();
+      const origins:Record<string,Point>={};
+      itemsRef.current.filter(value=>ids.includes(value.id)).forEach(value=>origins[value.id]={x:value.x,y:value.y});
+      dragRef.current={ids,start:point,origins};
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    if(event.detail===2&&["note","text","checklist","frame"].includes(item.kind)){
+      setEditingId(item.id);setEditValue(item.text||"");
+    }
+  }
+
+  function onResizeDown(event:ReactPointerEvent<HTMLButtonElement>,item:Item){
+    event.stopPropagation();event.preventDefault();
+    saveSnapshot();
+    resizeRef.current={id:item.id,start:canvasPoint(event),w:item.w,h:item.h};
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onCanvasDown(event:ReactPointerEvent<HTMLDivElement>){
+    if(event.button===1||tool==="hand"){
+      panRef.current={start:{x:event.clientX,y:event.clientY},view:{...view}};
+      event.currentTarget.setPointerCapture(event.pointerId);return;
+    }
+    if(event.button!==0)return;
+    const point=canvasPoint(event);
+    if(tool==="note"||tool==="text"||tool==="rect"||tool==="ellipse"||tool==="diamond"||tool==="frame"||tool==="checklist"){createAt(point,tool);return;}
+    if(tool==="pen"){
+      const stroke:Item={id:makeId(),kind:"stroke",x:point.x,y:point.y,w:0,h:0,color:activeColor,points:[{x:0,y:0}]};
+      strokeRef.current=stroke;setDraftStroke(stroke);event.currentTarget.setPointerCapture(event.pointerId);return;
+    }
+    setSelected([]);
+    lassoRef.current=point;setLasso({x:point.x,y:point.y,w:0,h:0});
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function onCanvasMove(event:ReactPointerEvent<HTMLDivElement>){
+    const point=canvasPoint(event);
+    if(panRef.current){
+      const pan=panRef.current;
+      setView({x:pan.view.x+(event.clientX-pan.start.x),y:pan.view.y+(event.clientY-pan.start.y)});
+      return;
+    }
+    if(dragRef.current){
+      const drag=dragRef.current,dx=point.x-drag.start.x,dy=point.y-drag.start.y;
+      const next=itemsRef.current.map(item=>drag.origins[item.id]?{...item,x:drag.origins[item.id].x+dx,y:drag.origins[item.id].y+dy}:item);
+      itemsRef.current=next;setItems(next);
+    }
+    if(resizeRef.current){
+      const resize=resizeRef.current,dx=point.x-resize.start.x,dy=point.y-resize.start.y;
+      const next=itemsRef.current.map(item=>item.id===resize.id?{...item,w:Math.max(90,resize.w+dx),h:Math.max(64,resize.h+dy)}:item);
+      itemsRef.current=next;setItems(next);
+    }
+    if(strokeRef.current){
+      const stroke=strokeRef.current;
+      const points=[...(stroke.points||[]),{x:point.x-stroke.x,y:point.y-stroke.y}];
+      const xs=points.map(value=>value.x),ys=points.map(value=>value.y);
+      const next={...stroke,points,w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys)};
+      strokeRef.current=next;setDraftStroke(next);
+    }
+    if(lassoRef.current){
+      const start=lassoRef.current;
+      setLasso({x:Math.min(start.x,point.x),y:Math.min(start.y,point.y),w:Math.abs(point.x-start.x),h:Math.abs(point.y-start.y)});
+    }
+    sendCursor(point);
+  }
+
+  async function onCanvasUp(){
+    panRef.current=null;
+    if(dragRef.current){
+      const ids=dragRef.current.ids;dragRef.current=null;
+      await persistChanges(itemsRef.current,ids,[]);
+    }
+    if(resizeRef.current){
+      const id=resizeRef.current.id;resizeRef.current=null;
+      await persistChanges(itemsRef.current,[id],[]);
+    }
+    if(strokeRef.current){
+      const stroke=strokeRef.current;strokeRef.current=null;setDraftStroke(null);
+      const next=[...itemsRef.current,stroke];itemsRef.current=next;setItems(next);saveSnapshot();
+      await persistChanges(next,[stroke.id],[]);
+    }
+    if(lassoRef.current&&lasso){
+      const area=lasso;const found=itemsRef.current.filter(item=>{
+        const b=itemBounds(item);return b.x<=area.x+area.w&&b.x+b.w>=area.x&&b.y<=area.y+area.h&&b.y+b.h>=area.y;
+      }).map(item=>item.id);
+      setSelected(found);
+    }
+    lassoRef.current=null;setLasso(null);
+  }
+
+  async function saveText(){
+    if(!editingId)return;
+    const id=editingId;const next=itemsRef.current.map(item=>item.id===id?{...item,text:editValue}:item);
+    setEditingId(null);setEditValue("");await commit(next,[id],[]);
+  }
+
+  async function deleteSelected(){
+    if(!selected.length)return;
+    const removed=itemsRef.current.filter(item=>selected.includes(item.id)||selected.includes(item.fromId||"")||selected.includes(item.toId||"")).map(item=>item.id);
+    const next=itemsRef.current.filter(item=>!removed.includes(item.id));
+    await commit(next,[],removed);setSelected([]);
+  }
+
+  async function duplicateSelected(){
+    if(!selected.length)return;
+    const clones=itemsRef.current.filter(item=>selected.includes(item.id)).map(item=>({...item,id:makeId(),x:item.x+28,y:item.y+28,points:item.points?.map(point=>({...point}))}));
+    const next=[...itemsRef.current,...clones];setSelected(clones.map(item=>item.id));await commit(next,clones.map(item=>item.id),[]);
+  }
+
+  async function undo(){
+    const snapshot=historyRef.current.pop();if(!snapshot)return;
+    futureRef.current=[...futureRef.current,copyItems(itemsRef.current)];
+    const oldIds=itemsRef.current.map(item=>item.id),newIds=snapshot.map(item=>item.id);
+    await commit(snapshot,newIds.filter(id=>!oldIds.includes(id)||JSON.stringify(itemsRef.current.find(item=>item.id===id))!==JSON.stringify(snapshot.find(item=>item.id===id))),oldIds.filter(id=>!newIds.includes(id)),false);
+  }
+
+  async function redo(){
+    const snapshot=futureRef.current.pop();if(!snapshot)return;
+    historyRef.current=[...historyRef.current,copyItems(itemsRef.current)];
+    const oldIds=itemsRef.current.map(item=>item.id),newIds=snapshot.map(item=>item.id);
+    await commit(snapshot,newIds.filter(id=>!oldIds.includes(id)||JSON.stringify(itemsRef.current.find(item=>item.id===id))!==JSON.stringify(snapshot.find(item=>item.id===id))),oldIds.filter(id=>!newIds.includes(id)),false);
+  }
+
+  function fitBoard(){
+    if(!items.length){setZoom(1);const rect=viewportRef.current?.getBoundingClientRect();if(rect)setView({x:rect.width/2,y:rect.height/2});return;}
+    const boxes=items.map(item=>itemBounds(item));
+    const minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y));
+    const maxX=Math.max(...boxes.map(b=>b.x+b.w)),maxY=Math.max(...boxes.map(b=>b.y+b.h));
+    const rect=viewportRef.current?.getBoundingClientRect();if(!rect)return;
+    const nextZoom=Math.max(.15,Math.min(1.5,Math.min((rect.width-180)/(maxX-minX+80),(rect.height-180)/(maxY-minY+80))));
+    setZoom(nextZoom);setView({x:rect.width/2-(minX+maxX)/2*nextZoom,y:rect.height/2-(minY+maxY)/2*nextZoom});
+  }
+
+  function onWheel(event:React.WheelEvent<HTMLDivElement>){
+    if(!event.ctrlKey&&!event.metaKey){setView(current=>({x:current.x-event.deltaX,y:current.y-event.deltaY}));return;}
+    event.preventDefault();
+    const rect=viewportRef.current?.getBoundingClientRect();if(!rect)return;
+    const px=event.clientX-rect.left,py=event.clientY-rect.top;
+    const nextZoom=Math.max(.15,Math.min(2.5,zoom*Math.exp(-event.deltaY*.001)));
+    const worldX=(px-view.x)/zoom,worldY=(py-view.y)/zoom;
+    setView({x:px-worldX*nextZoom,y:py-worldY*nextZoom});setZoom(nextZoom);
+  }
+
+  useEffect(()=>{
+    const onKey=(event:KeyboardEvent)=>{
+      const target=event.target as HTMLElement|null;
+      if(target&&(target.tagName==="INPUT"||target.tagName==="TEXTAREA"||target.isContentEditable))return;
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)void redo();else void undo();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){event.preventDefault();void redo();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();void duplicateSelected();return;}
+      if(event.key==="Delete"||event.key==="Backspace"){event.preventDefault();void deleteSelected();return;}
+      if(event.key==="Escape"){setSelected([]);setEditingId(null);setTool("select");connectFromRef.current=null;return;}
+      if(event.code==="Space"){event.preventDefault();setTool("hand");return;}
+      const match=TOOLS.find(entry=>entry.key.toLowerCase()===event.key.toLowerCase());
+      if(match&&!event.ctrlKey&&!event.metaKey)setTool(match.id);
+    };
+    const onKeyUp=(event:KeyboardEvent)=>{if(event.code==="Space")setTool("select");};
+    window.addEventListener("keydown",onKey);window.addEventListener("keyup",onKeyUp);
+    return()=>{window.removeEventListener("keydown",onKey);window.removeEventListener("keyup",onKeyUp);};
+  });
+
+  function updateSelected(patch:Partial<Item>){
+    if(!selected.length)return;
+    const next=itemsRef.current.map(item=>selected.includes(item.id)?{...item,...patch}:item);
+    void commit(next,selected,[]);
+  }
+
+  function exportBoard(){
+    const data={format:"thedouble-board",version:2,exportedAt:new Date().toISOString(),items:itemsRef.current.map(item=>{const {imageUrl,...rest}=item;return rest;})};
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+    anchor.href=url;anchor.download="thedouble-board.json";anchor.click();URL.revokeObjectURL(url);
+  }
+
+  async function importBoard(file?:File){
+    if(!file)return;
+    try{
+      if(file.size>12*1024*1024)throw new Error("Файл больше 12 МБ");
+      const parsed=JSON.parse(await file.text()),source=Array.isArray(parsed)?parsed:parsed.items;
+      if(!Array.isArray(source)||source.length>3000)throw new Error("Неподдерживаемый файл доски");
+      const allowed:Kind[]=["note","text","rect","ellipse","diamond","connector","stroke","image","frame","checklist","line"];
+      const valid=source.filter((item:any)=>item&&typeof item.id==="string"&&allowed.includes(item.kind)&&[item.x,item.y,item.w,item.h].every((value:any)=>typeof value==="number"&&Number.isFinite(value))&&typeof item.color==="string")
+        .map((item:any)=>({...item,id:makeId(),imageUrl:undefined} as Item));
+      if(!valid.length)throw new Error("В файле нет объектов доски");
+      const next=[...itemsRef.current,...valid];await commit(next,valid.map(item=>item.id),[]);setNotice("Импортировано объектов: "+valid.length);
+    }catch(error){setNotice("Не удалось импортировать: "+(error instanceof Error?error.message:"ошибка"));}
+  }
+
+  if(access!=="allowed"){
+    return <main className="wb-auth"><div className="wb-auth-card"><DoubleLogo style={{height:36,color:"var(--chrome)"}}/><h1>Рабочая доска</h1><p>{access==="checking"?"Проверяем доступ…":"Войди в аккаунт, чтобы открыть личную или совместную доску."}</p><a href="/feed">Вернуться в ленту</a></div></main>;
+  }
+
+  const activeBoard=boards.find(board=>board.id===boardId);
+  const zoomPercent=Math.round(zoom*100);
+  const worldStyle:CSSProperties={transform:"translate3d("+view.x+"px,"+view.y+"px,0) scale("+zoom+")"};
+  const gridStyle:CSSProperties={backgroundPosition:view.x+"px "+view.y+"px",backgroundSize:(32*zoom)+"px "+(32*zoom)+"px"};
+  const drawItems=items.filter(item=>item.kind!=="connector"&&item.kind!=="line");
+  const linkItems=items.filter(item=>item.kind==="connector"||item.kind==="line");
+
+  return <main className="wb-shell">
+    <header className="wb-topbar">
+      <a className="wb-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{height:29,color:"var(--chrome)"}}/></a>
+      <div className="wb-doc"><span>РАБОЧЕЕ ПРОСТРАНСТВО</span><strong>{mode==="online"?(activeBoard?.name||"Совместная доска"):"Личная доска"}</strong></div>
+      <div className="wb-mode-switch"><button className={mode==="offline"?"active":""} onClick={()=>{setMode("offline");window.history.replaceState(null,"","/board?mode=local");}}>Личная</button><button className={mode==="online"?"active":""} onClick={()=>{setMode("online");window.history.replaceState(null,"","/board?mode=shared");}}>Общая</button></div>
+      {mode==="online"&&boardId&&<div className="wb-presence" title="Участники на доске">{(onlineIds.length?onlineIds:members).slice(0,5).map(id=><span className="wb-avatar" key={id}>{profiles[id]?.avatar_url?<img src={profiles[id].avatar_url} alt=""/>:(profiles[id]?.display_name||"?").slice(0,1).toUpperCase()}</span>)}{members.length>5&&<span className="wb-avatar wb-more">+{members.length-5}</span>}</div>}
+      <div className="wb-top-actions">
+        <button className={"wb-top-button"+(panel==="chat"?" active":"")} onClick={()=>setPanel(panel==="chat"?"none":"chat")}>Чат</button>
+        <button className="wb-top-button" onClick={exportBoard}>Экспорт</button>
+        <label className="wb-top-button wb-import">Импорт<input type="file" accept=".json,application/json" onChange={event=>{void importBoard(event.target.files?.[0]);event.currentTarget.value="";}}/></label>
+        {mode==="online"&&boardId&&<button className="wb-primary" onClick={()=>void shareBoard()}>Поделиться</button>}
+      </div>
+    </header>
+
+    {mode==="online"&&<div className="wb-boardbar">
+      <div className="wb-board-select"><span>ДОСКА</span><select value={boardId||""} onChange={event=>{setBoardId(event.target.value||null);window.history.replaceState(null,"","/board?mode=shared&board="+encodeURIComponent(event.target.value));}}><option value="">Выбери доску</option>{boards.map(board=><option key={board.id} value={board.id}>{board.name}{board.owner_id===userId?" · владелец":""}</option>)}</select></div>
+      <div className="wb-create-board"><input value={boardName} onChange={event=>setBoardName(event.target.value)} onKeyDown={event=>{if(event.key==="Enter")void createBoard();}} placeholder="Название новой доски"/><button onClick={()=>void createBoard()} disabled={saving}>＋ Создать доску</button></div>
+      {boardId&&isOwner&&<div className="wb-invite"><input value={inviteName} onChange={event=>setInviteName(event.target.value)} onKeyDown={event=>{if(event.key==="Enter")void inviteMember();}} placeholder="@username"/><button onClick={()=>void inviteMember()} disabled={saving||!inviteName.trim()}>Пригласить</button></div>}
+      {boardId&&<span className="wb-member-count">{onlineIds.length} в сети · {members.length} участников</span>}
+    </div>}
+
+    <div className="wb-editor">
+      <aside className="wb-toolbar" aria-label="Инструменты доски">
+        <div className="wb-tool-section">
+          {TOOLS.map(entry=><button key={entry.id} className={"wb-tool"+(tool===entry.id?" active":"")} title={entry.label+" · "+entry.key} aria-label={entry.label} onClick={()=>{setTool(entry.id);connectFromRef.current=null;}}><span>{entry.icon}</span><small>{entry.label}</small></button>)}
+        </div>
+        <div className="wb-tool-bottom">
+          <label className="wb-tool wb-upload" title="Добавить изображение"><span>▧</span><small>Фото</small><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event=>{void addImage(event.target.files?.[0]);event.currentTarget.value="";}}/></label>
+          <button className="wb-tool" title="Свойства" onClick={()=>setPanel(panel==="properties"?"none":"properties")}><span>⚙</span><small>Свойства</small></button>
+        </div>
+      </aside>
+
+      <section className="wb-canvas-wrap">
+        <div className="wb-canvas-actions">
+          <div className="wb-action-group">
+            <button title="Отменить · Ctrl+Z" onClick={()=>void undo()} disabled={!historyRef.current.length}>↶</button>
+            <button title="Повторить · Ctrl+Shift+Z" onClick={()=>void redo()} disabled={!futureRef.current.length}>↷</button>
+            <i/>
+            <button title="Дублировать · Ctrl+D" onClick={()=>void duplicateSelected()} disabled={!selected.length}>▣</button>
+            <button title="Удалить · Delete" onClick={()=>void deleteSelected()} disabled={!selected.length}>⌫</button>
+          </div>
+          <div className="wb-action-group">
+            <button title="Очистить доску" className="wb-danger" onClick={()=>void clearBoard()} disabled={!items.length||(mode==="online"&&!isOwner)}>Очистить всё</button>
+            <button title="Показать все объекты" onClick={fitBoard}>Вписать</button>
+            <button className={grid?"active":""} title="Сетка" onClick={()=>setGrid(value=>!value)}>▦</button>
+          </div>
+        </div>
+
+        <div ref={viewportRef} className={"wb-viewport"+(tool==="hand"?" hand-mode":"")} style={grid?gridStyle:{}} onPointerDown={onCanvasDown} onPointerMove={onCanvasMove} onPointerUp={()=>void onCanvasUp()} onPointerCancel={()=>void onCanvasUp()} onWheel={onWheel} onContextMenu={event=>event.preventDefault()}>
+          {loading?<div className="wb-loading">Загружаем доску…</div>:mode==="online"&&!boardId?<div className="wb-empty"><div>▧</div><strong>Создай совместную доску</strong><p>Или выбери уже существующую в верхней панели.</p></div>:null}
+          <div className="wb-world" style={worldStyle}>
+            <svg className="wb-connectors" viewBox="-100000 -100000 200000 200000" aria-hidden="true">
+              <defs><marker id="wb-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 z" fill="#68788d"/></marker></defs>
+              {linkItems.map(item=>{
+                const from=items.find(value=>value.id===item.fromId),to=items.find(value=>value.id===item.toId);
+                if(!from||!to)return null;
+                const points=connectorPoints(from,to);
+                return <g key={item.id}><path d={"M "+points.start.x+" "+points.start.y+" L "+points.end.x+" "+points.end.y} fill="none" stroke={item.color||"#68788d"} strokeWidth="2.2" markerEnd="url(#wb-arrow)"/><path d={"M "+points.start.x+" "+points.start.y+" L "+points.end.x+" "+points.end.y} fill="none" stroke="transparent" strokeWidth="16"/></g>;
+              })}
+              {drawItems.filter(item=>item.kind==="stroke").map(item=><polyline key={item.id} points={(item.points||[]).map(point=>(item.x+point.x)+","+(item.y+point.y)).join(" ")} fill="none" stroke={item.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>)}
+              {draftStroke&&<polyline points={(draftStroke.points||[]).map(point=>(draftStroke.x+point.x)+","+(draftStroke.y+point.y)).join(" ")} fill="none" stroke={draftStroke.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
+            </svg>
+            {drawItems.filter(item=>item.kind!=="stroke").map(item=><div key={item.id} data-board-item={item.id} className={"wb-item wb-"+item.kind+(selected.includes(item.id)?" selected":"")} style={{left:item.x,top:item.y,width:item.w,height:item.h,"--item-color":item.color} as CSSProperties} onPointerDown={event=>onNodeDown(event,item)} onDoubleClick={event=>{if(["note","text","checklist","frame"].includes(item.kind)){event.stopPropagation();setEditingId(item.id);setEditValue(item.text||"");}}}>
+              {item.kind==="note"&&<div className="wb-note-content">{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Escape"){setEditingId(null);setEditValue("");}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();void saveText();}}}/>:<div>{item.text||"Напиши что-нибудь…"}</div>}</div>}
+              {item.kind==="text"&&(editingId===item.id?<textarea className="wb-text-editor" autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Escape"){setEditingId(null);setEditValue("");}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();void saveText();}}}/>:<div className="wb-text-content">{item.text||"Текст"}</div>)}
+              {item.kind==="rect"&&<div className="wb-shape-box"/>}
+              {item.kind==="ellipse"&&<div className="wb-shape-ellipse"/>}
+              {item.kind==="diamond"&&<div className="wb-shape-diamond"/>}
+              {item.kind==="frame"&&<><div className="wb-frame-heading">{editingId===item.id?<input autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:item.text||"Фрейм"}</div><div className="wb-frame-body"/></>}
+              {item.kind==="checklist"&&<div className="wb-checklist"><strong>Список задач</strong>{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:<p>{item.text}</p>}</div>}
+              {item.kind==="image"&&<div className="wb-image-wrap">{item.imageUrl?<img src={item.imageUrl} alt="Изображение на доске" draggable={false}/>:<span>Изображение недоступно</span>}</div>}
+              {selected.includes(item.id)&&selected.length===1&&<button className="wb-resize" aria-label="Изменить размер" onPointerDown={event=>onResizeDown(event,item)}/>}
+            </div>)}
+            {lasso&&<div className="wb-lasso" style={{left:lasso.x,top:lasso.y,width:lasso.w,height:lasso.h}}/>}
+          </div>
+          {Object.values(cursors).map(cursor=><div key={cursor.user_id} className="wb-remote-cursor" style={{left:view.x+cursor.x*zoom,top:view.y+cursor.y*zoom}}><span>↖</span><b>{cursor.name}</b></div>)}
+          {!loading&&<div className="wb-canvas-hint">{tool==="connector"?"Нажми на первый объект, затем на второй":tool==="pen"?"Зажми и веди, чтобы рисовать":"Перетаскивай поле для перемещения · Ctrl/⌘ + колёсико — масштаб"}</div>}
+          <div className="wb-zoom"><button onClick={()=>setZoom(value=>Math.max(.15,value-.1))}>−</button><span>{zoomPercent}%</span><button onClick={()=>setZoom(value=>Math.min(2.5,value+.1))}>＋</button></div>
+        </div>
+        <div className="wb-statusbar"><span><i className={mode==="online"?"online":""}/>{mode==="online"?"Совместный режим":"Личный режим"}</span><span>{items.length} объектов</span><span>{saving?"Сохраняем…":notice}</span></div>
+      </section>
+
+      {panel!=="none"&&<aside className="wb-sidepanel">
+        <div className="wb-panel-head"><strong>{panel==="chat"?"Чат доски":"Свойства"}</strong><button onClick={()=>setPanel("none")}>×</button></div>
+        {panel==="chat"?<><div className="wb-chat-messages">{messages.map(message=><article key={message.id}><small>{profiles[message.user_id]?.display_name||profiles[message.user_id]?.username||"Участник"} · {new Date(message.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</small><p>{message.content}</p></article>)}{!messages.length&&<p className="wb-panel-empty">Сообщений пока нет</p>}</div><form className="wb-chat-form" onSubmit={event=>void sendMessage(event)}><textarea value={chatDraft} onChange={event=>setChatDraft(event.target.value)} placeholder="Напиши сообщение…" maxLength={1000}/><button disabled={!chatDraft.trim()||mode!=="online"||!boardId}>Отправить</button></form></>:<div className="wb-properties">
+          {!selectedItem?<p className="wb-panel-empty">Выбери объект на доске, чтобы изменить его параметры.</p>:<>
+            <label>Цвет</label><div className="wb-color-grid">{COLORS.map(color=><button key={color} style={{background:color}} className={selectedItem.color===color?"active":""} onClick={()=>updateSelected({color})}/>)}</div>
+            {selectedItem.text!==undefined&&<><label>Текст</label><textarea value={selectedItem.text||""} onChange={event=>{const id=selectedItem.id;const next=itemsRef.current.map(item=>item.id===id?{...item,text:event.target.value}:item);itemsRef.current=next;setItems(next);}} onBlur={()=>{const id=selectedItem.id;void persistChanges(itemsRef.current,[id],[]);}}/></>}
+            <label>Размер</label><div className="wb-size-grid"><input type="number" min="40" value={Math.round(selectedItem.w)} onChange={event=>updateSelected({w:Math.max(40,Number(event.target.value)||40)})}/><input type="number" min="40" value={Math.round(selectedItem.h)} onChange={event=>updateSelected({h:Math.max(40,Number(event.target.value)||40)})}/></div>
+            <button className="wb-delete-property" onClick={()=>void deleteSelected()}>Удалить объект</button>
+          </>}
+        </div>}
+      </aside>}
+    </div>
+  </main>;
+}
