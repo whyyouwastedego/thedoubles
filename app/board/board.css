@@ -144,3 +144,21 @@
  .wb-boardbar{gap:5px}.wb-create-board input{width:92px}.wb-create-board button{padding:0 7px;font-size:9px}.wb-member-count{display:none}
  .wb-action-group button.wb-danger{font-size:9px;padding:0 5px}.wb-toolbar{width:52px;flex-basis:52px}.wb-tool{width:46px}
 }
+
+.wb-color-strip{display:flex;align-items:center;gap:5px;min-width:0}
+.wb-color-strip button{width:19px;height:19px;padding:0;border:1px solid #00000018;border-radius:6px;cursor:pointer;flex:0 0 auto}
+.wb-color-strip button.active{outline:2px solid #397fe0;outline-offset:2px}
+.wb-modal-backdrop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:18px;background:#1b27384f;backdrop-filter:blur(3px)}
+.wb-template-modal{width:min(640px,100%);padding:20px;border:1px solid #e2e7ed;border-radius:15px;background:#fff;box-shadow:0 24px 80px #16233835}
+.wb-template-modal>header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:17px}
+.wb-template-modal>header span{font-size:9px;font-weight:750;letter-spacing:1.1px;color:#94a0ad}
+.wb-template-modal>header h2{margin:5px 0 0;color:#2e3b49;font-size:20px;letter-spacing:-.4px}
+.wb-template-modal>header>button{width:30px;height:30px;border:0;border-radius:7px;background:#f3f5f7;color:#687483;font-size:19px;cursor:pointer}
+.wb-template-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.wb-template-grid>button{min-height:126px;padding:13px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;border:1px solid #e7ebf0;border-radius:10px;background:#fafbfc;cursor:pointer}
+.wb-template-grid>button:hover{border-color:#a9c6ec;background:#f5f9ff;transform:translateY(-1px)}
+.wb-template-grid>button>span{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;background:#eaf2ff;color:#3674c4;font-size:19px}
+.wb-template-grid>button strong{font-size:11px;color:#344253}
+.wb-template-grid>button small{font-size:9px;color:#8a96a3;line-height:1.45}
+@media(max-width:760px){.wb-color-strip{gap:4px}.wb-color-strip button{width:16px;height:16px}.wb-template-modal{padding:15px}.wb-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wb-template-grid>button{min-height:108px}}
+@media(max-width:430px){.wb-color-strip button:nth-child(n+7){display:none}.wb-action-group button.wb-danger{margin-left:0}}
