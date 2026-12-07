@@ -167,7 +167,7 @@ export default function BoardWorkspace(){
     if(!supabase)return raw;
     return Promise.all(raw.map(async item=>{
       if(item.kind!=="image"||!item.imagePath)return item;
-      const {data}=await supabase.storage.from("board-images").createSignedUrl(item.imagePath,3600);
+      const {data}=await supabase!.storage.from("board-images").createSignedUrl(item.imagePath,3600);
       return {...item,imageUrl:data?.signedUrl};
     }));
   },[mode]);
