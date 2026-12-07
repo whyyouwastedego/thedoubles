@@ -123,6 +123,7 @@ export default function BoardWorkspace(){
   const historyRef=useRef<Item[][]>([]);
   const futureRef=useRef<Item[][]>([]);
   const clipboardRef=useRef<Item[]>([]);
+  const previousToolRef=useRef<Tool>("select");
   const persistQueueRef=useRef<Promise<void>>(Promise.resolve());
   const lastCursorAtRef=useRef(0);
   const profileRef=useRef<Profile|null>(null);
@@ -662,11 +663,11 @@ export default function BoardWorkspace(){
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="v"){event.preventDefault();void pasteCopied();return;}
       if(event.key==="Delete"||event.key==="Backspace"){event.preventDefault();void deleteSelected();return;}
       if(event.key==="Escape"){setSelected([]);setEditingId(null);setTool("select");connectFromRef.current=null;return;}
-      if(event.code==="Space"){event.preventDefault();setTool("hand");return;}
+      if(event.code==="Space"){event.preventDefault();if(!event.repeat){previousToolRef.current=tool;setTool("hand");}return;}
       const match=TOOLS.find(entry=>entry.key.toLowerCase()===event.key.toLowerCase());
       if(match&&!event.ctrlKey&&!event.metaKey)setTool(match.id);
     };
-    const onKeyUp=(event:KeyboardEvent)=>{if(event.code==="Space")setTool("select");};
+    const onKeyUp=(event:KeyboardEvent)=>{if(event.code==="Space")setTool(previousToolRef.current);};
     window.addEventListener("keydown",onKey);window.addEventListener("keyup",onKeyUp);
     return()=>{window.removeEventListener("keydown",onKey);window.removeEventListener("keyup",onKeyUp);};
   });
@@ -762,7 +763,7 @@ export default function BoardWorkspace(){
           </div>
         </div>
 
-        <div ref={viewportRef} className={"wb-viewport"+(tool==="hand"?" hand-mode":"")} style={grid?gridStyle:{}} onPointerDown={onCanvasDown} onPointerMove={onCanvasMove} onPointerUp={()=>void onCanvasUp()} onPointerCancel={()=>void onCanvasUp()} onWheel={onWheel} onContextMenu={event=>event.preventDefault()}>
+        <div ref={viewportRef} className={"wb-viewport"+(tool==="hand"?" hand-mode":"")} style={grid?gridStyle:{backgroundImage:"none"}} onPointerDown={onCanvasDown} onPointerMove={onCanvasMove} onPointerUp={()=>void onCanvasUp()} onPointerCancel={()=>void onCanvasUp()} onWheel={onWheel} onContextMenu={event=>event.preventDefault()}>
           {loading?<div className="wb-loading">Загружаем доску…</div>:mode==="online"&&!boardId?<div className="wb-empty"><div>▧</div><strong>Создай совместную доску</strong><p>Или выбери уже существующую в верхней панели.</p></div>:null}
           <div className="wb-world" style={worldStyle}>
             <svg className="wb-connectors" viewBox="-100000 -100000 200000 200000" aria-hidden="true">
