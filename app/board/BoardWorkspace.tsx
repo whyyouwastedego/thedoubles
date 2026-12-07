@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type FormEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { supabase } from "../../lib/supabase";
 import DoubleLogo from "../../components/brand/DoubleLogo";
 import "./board.css";
@@ -464,6 +464,7 @@ export default function BoardWorkspace(){
     const point=canvasPoint(event);
     if(tool==="note"||tool==="text"||tool==="rect"||tool==="ellipse"||tool==="diamond"||tool==="frame"||tool==="checklist"){createAt(point,tool);return;}
     if(tool==="pen"){
+      saveSnapshot();
       const stroke:Item={id:makeId(),kind:"stroke",x:point.x,y:point.y,w:0,h:0,color:activeColor,points:[{x:0,y:0}]};
       strokeRef.current=stroke;setDraftStroke(stroke);event.currentTarget.setPointerCapture(event.pointerId);return;
     }
@@ -515,7 +516,7 @@ export default function BoardWorkspace(){
     }
     if(strokeRef.current){
       const stroke=strokeRef.current;strokeRef.current=null;setDraftStroke(null);
-      const next=[...itemsRef.current,stroke];itemsRef.current=next;setItems(next);saveSnapshot();
+      const next=[...itemsRef.current,stroke];itemsRef.current=next;setItems(next);
       await persistChanges(next,[stroke.id],[]);
     }
     if(lassoRef.current&&lasso){
@@ -570,7 +571,7 @@ export default function BoardWorkspace(){
     setZoom(nextZoom);setView({x:rect.width/2-(minX+maxX)/2*nextZoom,y:rect.height/2-(minY+maxY)/2*nextZoom});
   }
 
-  function onWheel(event:React.WheelEvent<HTMLDivElement>){
+  function onWheel(event:ReactWheelEvent<HTMLDivElement>){
     if(!event.ctrlKey&&!event.metaKey){setView(current=>({x:current.x-event.deltaX,y:current.y-event.deltaY}));return;}
     event.preventDefault();
     const rect=viewportRef.current?.getBoundingClientRect();if(!rect)return;
