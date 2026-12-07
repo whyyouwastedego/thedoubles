@@ -358,13 +358,20 @@ export default function ChatsPage() {
   }, [active, userId, blockedUserIds]);
 
   async function toggleReaction(message: Message, emoji: string) {
-    if (!supabase || !userId || message.deleted_at) return;
+    if (!supabase || !userId || message.deleted_at || !REACTION_EMOJIS.includes(emoji)) return;
     const existing = messageReactions.find(row => row.message_id === message.id && row.user_id === userId && row.emoji === emoji);
     const result = existing
-      ? await supabase.from("message_reactions").delete().eq("id", existing.id)
-      : await supabase.from("message_reactions").insert({ message_id: message.id, conversation_id: message.conversation_id, user_id: userId, emoji });
-    if (result.error) setNotice("Не удалось обновить реакцию: " + result.error.message);
-    else if (active) await loadMessages(active.id, messageSearch);
+      ? await supabase.from("message_reactions").delete()
+          .eq("message_id", message.id).eq("user_id", userId).eq("emoji", emoji)
+      : await supabase.from("message_reactions").upsert(
+          { message_id: message.id, conversation_id: message.conversation_id, user_id: userId, emoji },
+          { onConflict: "message_id,user_id,emoji", ignoreDuplicates: true }
+        );
+    if (result.error) {
+      setNotice("Не удалось обновить реакцию: " + result.error.message);
+      return;
+    }
+    if (active?.id === message.conversation_id) await loadMessages(active.id, messageSearch);
   }
 
   async function togglePin() {
