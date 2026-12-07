@@ -162,3 +162,7 @@
 .wb-template-grid>button small{font-size:9px;color:#8a96a3;line-height:1.45}
 @media(max-width:760px){.wb-color-strip{gap:4px}.wb-color-strip button{width:16px;height:16px}.wb-template-modal{padding:15px}.wb-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wb-template-grid>button{min-height:108px}}
 @media(max-width:430px){.wb-color-strip button:nth-child(n+7){display:none}.wb-action-group button.wb-danger{margin-left:0}}
+
+.wb-shape-box,.wb-shape-ellipse,.wb-shape-diamond{display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;color:#344253;font-size:15px;font-weight:600;line-height:1.35}
+.wb-shape-box>span,.wb-shape-ellipse>span,.wb-shape-diamond>span{max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap}
+.wb-shape-box textarea,.wb-shape-ellipse textarea,.wb-shape-diamond textarea{width:100%;height:100%;resize:none;border:0;outline:0;background:transparent;color:inherit;text-align:center;font:inherit;user-select:text}
