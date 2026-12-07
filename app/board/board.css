@@ -189,6 +189,7 @@ body.board-page-sidebar-collapsed .app-sidebar{
  pointer-events:none!important;
 }
 body.board-page-sidebar-collapsed .app-main{margin-left:0!important}
+body.board-page-sidebar-collapsed .wb-shell:not(.wb-fullscreen){left:0!important}
 .wb-shell.wb-fullscreen,
 .wb-shell:fullscreen{
  inset:0!important;
