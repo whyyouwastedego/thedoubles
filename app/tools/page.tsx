@@ -38,7 +38,7 @@ export default function ToolsPage() {
               <div className="tools-category-footer"><span>4 ИНСТРУМЕНТА</span><strong>Открыть категорию <b>↗</b></strong></div>
             </div>
           </a>
-          <a className="tools-category-card tools-crypto-category tools-investigation-category" href="/board?mode=shared">
+          <a className="tools-category-card tools-crypto-category tools-investigation-category" href="/board?mode=local">
             <div className="tools-category-top"><span>АНАЛИЗ · СВЯЗИ · ДОКУМЕНТЫ</span><small>02</small></div>
             <div className="tools-category-art" aria-hidden="true">
               <div className="tools-crypto-orbit tools-orbit-one"></div><div className="tools-crypto-orbit tools-orbit-two"></div>
