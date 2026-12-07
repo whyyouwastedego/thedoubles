@@ -4141,3 +4141,23 @@ input[type="checkbox"]:focus-visible,
   bottom:0!important;
   z-index:2!important;
 }
+
+
+/* Keep the chat presence dot fully inside the avatar circle, above the photo. */
+.chat-person.chat-conversation .chat-avatar{
+  overflow:hidden!important;
+  isolation:isolate!important;
+}
+.chat-person.chat-conversation .chat-avatar .presence-dot{
+  box-sizing:border-box!important;
+  width:11px!important;
+  height:11px!important;
+  right:2px!important;
+  bottom:2px!important;
+  border:2px solid var(--bg-pane)!important;
+  border-radius:50%!important;
+  z-index:3!important;
+}
+.chat-person.chat-conversation .chat-avatar .presence-dot.online{
+  box-shadow:none!important;
+}
