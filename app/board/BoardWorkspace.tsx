@@ -110,9 +110,14 @@ export default function BoardWorkspace(){
   const [templateOpen,setTemplateOpen]=useState(false);
   const [stickerPickerOpen,setStickerPickerOpen]=useState(false);
   const [stickerChoice,setStickerChoice]=useState("⭐");
+  const [sidebarCollapsed,setSidebarCollapsed]=useState(false);
+  const [fullscreen,setFullscreen]=useState(false);
 
   const itemsRef=useRef<Item[]>([]);
+  const shellRef=useRef<HTMLElement>(null);
   const viewportRef=useRef<HTMLDivElement>(null);
+  const sidebarBeforeFullscreenRef=useRef(false);
+  const fullscreenFallbackRef=useRef(false);
   const channelRef=useRef<any>(null);
   const dragRef=useRef<{ids:string[];start:Point;origins:Record<string,Point>}|null>(null);
   const resizeRef=useRef<{id:string;start:Point;w:number;h:number}|null>(null);
@@ -135,8 +140,6 @@ export default function BoardWorkspace(){
     const params=new URLSearchParams(window.location.search);
     if(params.get("mode")==="shared"||params.has("board"))setMode("online");
     else if(params.get("mode")==="local")setMode("offline");
-    const rect=viewportRef.current?.getBoundingClientRect();
-    if(rect)setView({x:rect.width/2,y:rect.height/2});
   },[]);
   useEffect(()=>{
     let active=true;
@@ -152,6 +155,57 @@ export default function BoardWorkspace(){
     void verify();
     return()=>{active=false;};
   },[]);
+
+  useEffect(()=>{
+    const node=viewportRef.current;
+    if(!node||typeof ResizeObserver==="undefined")return;
+    let previous:{width:number;height:number}|null=null;
+    const observer=new ResizeObserver(entries=>{
+      const rect=entries[0]?.contentRect;
+      if(!rect)return;
+      if(!previous){setView({x:rect.width/2,y:rect.height/2});previous={width:rect.width,height:rect.height};return;}
+      const dx=(rect.width-previous.width)/2,dy=(rect.height-previous.height)/2;
+      previous={width:rect.width,height:rect.height};
+      if(dx||dy)setView(current=>({x:current.x+dx,y:current.y+dy}));
+    });
+    observer.observe(node);
+    return()=>observer.disconnect();
+  },[]);
+
+  useEffect(()=>{
+    const className="board-page-sidebar-collapsed";
+    document.body.classList.toggle(className,sidebarCollapsed);
+    return()=>document.body.classList.remove(className);
+  },[sidebarCollapsed]);
+
+  useEffect(()=>{
+    const onFullscreenChange=()=>{
+      const active=!!document.fullscreenElement&&document.fullscreenElement===shellRef.current;
+      setFullscreen(active||fullscreenFallbackRef.current);
+      if(!active&&!fullscreenFallbackRef.current)setSidebarCollapsed(sidebarBeforeFullscreenRef.current);
+    };
+    document.addEventListener("fullscreenchange",onFullscreenChange);
+    return()=>document.removeEventListener("fullscreenchange",onFullscreenChange);
+  },[]);
+
+  async function toggleFullscreen(){
+    if(document.fullscreenElement){
+      await document.exitFullscreen();
+      return;
+    }
+    if(fullscreenFallbackRef.current){
+      fullscreenFallbackRef.current=false;setFullscreen(false);
+      setSidebarCollapsed(sidebarBeforeFullscreenRef.current);
+      return;
+    }
+    sidebarBeforeFullscreenRef.current=sidebarCollapsed;
+    setSidebarCollapsed(true);
+    if(shellRef.current?.requestFullscreen){
+      try{await shellRef.current.requestFullscreen({navigationUI:"hide"});setFullscreen(true);return;}
+      catch{/* use the in-page full-window fallback below */}
+    }
+    fullscreenFallbackRef.current=true;setFullscreen(true);
+  }
 
   const loadBoards=useCallback(async()=>{
     if(!supabase||!userId)return;
@@ -644,6 +698,7 @@ export default function BoardWorkspace(){
 
   function onWheel(event:ReactWheelEvent<HTMLDivElement>){
     if(!event.ctrlKey&&!event.metaKey){setView(current=>({x:current.x-event.deltaX,y:current.y-event.deltaY}));return;}
+    if(event.cancelable)event.preventDefault();
     event.preventDefault();
     const rect=viewportRef.current?.getBoundingClientRect();if(!rect)return;
     const px=event.clientX-rect.left,py=event.clientY-rect.top;
@@ -710,15 +765,17 @@ export default function BoardWorkspace(){
   const drawItems=items.filter(item=>item.kind!=="connector"&&item.kind!=="line");
   const linkItems=items.filter(item=>item.kind==="connector"||item.kind==="line");
 
-  return <main className="wb-shell">
+  return <main ref={shellRef} className={"wb-shell"+(fullscreen?" wb-fullscreen":"")}>
     <header className="wb-topbar">
       <a className="wb-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{height:29,color:"var(--chrome)"}}/></a>
+      <button className="wb-top-button wb-sidebar-toggle" onClick={()=>setSidebarCollapsed(value=>!value)} title={sidebarCollapsed?"Развернуть боковое меню":"Свернуть боковое меню"} aria-label={sidebarCollapsed?"Развернуть боковое меню":"Свернуть боковое меню"}>{sidebarCollapsed?"☰":"‹"}</button>
       <div className="wb-doc"><span>РАБОЧЕЕ ПРОСТРАНСТВО</span><strong>{mode==="online"?(activeBoard?.name||"Совместная доска"):"Личная доска"}</strong></div>
       <div className="wb-mode-switch"><button className={mode==="offline"?"active":""} onClick={()=>{setMode("offline");window.history.replaceState(null,"","/board?mode=local");}}>Личная</button><button className={mode==="online"?"active":""} onClick={()=>{setMode("online");window.history.replaceState(null,"","/board?mode=shared");}}>Общая</button></div>
       {mode==="online"&&boardId&&<div className="wb-presence" title="Участники на доске">{(onlineIds.length?onlineIds:members).slice(0,5).map(id=><span className="wb-avatar" key={id}>{profiles[id]?.avatar_url?<img src={profiles[id].avatar_url} alt=""/>:(profiles[id]?.display_name||"?").slice(0,1).toUpperCase()}</span>)}{members.length>5&&<span className="wb-avatar wb-more">+{members.length-5}</span>}</div>}
       <div className="wb-top-actions">
         <button className={"wb-top-button"+(panel==="chat"?" active":"")} onClick={()=>setPanel(panel==="chat"?"none":"chat")}>Чат</button>
         <button className="wb-top-button" onClick={exportBoard}>Экспорт</button>
+        <button className="wb-top-button wb-fullscreen-toggle" onClick={()=>void toggleFullscreen()} title={fullscreen?"Выйти из полноэкранного режима":"Развернуть доску на весь экран"}>{fullscreen?"Свернуть экран":"Во весь экран"} ⛶</button>
         <label className="wb-top-button wb-import">Импорт<input type="file" accept=".json,application/json" onChange={event=>{void importBoard(event.target.files?.[0]);event.currentTarget.value="";}}/></label>
         {mode==="online"&&boardId&&<button className="wb-primary" onClick={()=>void shareBoard()}>Поделиться</button>}
       </div>
