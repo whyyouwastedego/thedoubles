@@ -6,12 +6,12 @@ import DoubleLogo from "../../components/brand/DoubleLogo";
 import "./board.css";
 
 type Mode = "offline" | "online";
-type Tool = "select" | "hand" | "note" | "text" | "rect" | "ellipse" | "diamond" | "connector" | "pen" | "frame" | "checklist";
-type Kind = "note" | "text" | "rect" | "ellipse" | "diamond" | "connector" | "stroke" | "image" | "frame" | "checklist" | "line";
+type Tool = "select" | "hand" | "note" | "text" | "rect" | "ellipse" | "diamond" | "connector" | "pen" | "frame" | "checklist" | "comment" | "sticker";
+type Kind = "note" | "text" | "rect" | "ellipse" | "diamond" | "connector" | "stroke" | "image" | "frame" | "checklist" | "line" | "comment";
 type Point = { x:number; y:number };
 type Item = {
   id:string; kind:Kind; x:number; y:number; w:number; h:number; text?:string; color:string;
-  points?:Point[]; fromId?:string; toId?:string; imagePath?:string; imageUrl?:string; imageData?:string;
+  points?:Point[]; fromId?:string; toId?:string; imagePath?:string; imageUrl?:string; imageData?:string; fontSize?:number; bold?:boolean; align?:"left"|"center"|"right";
 };
 type Board = { id:string; name:string; owner_id:string };
 type Profile = { user_id:string; username:string; display_name:string; avatar_url:string|null; is_verified?:boolean };
@@ -32,14 +32,16 @@ const TOOLS: {id:Tool;label:string;key:string;icon:string}[] = [
   {id:"connector",label:"Связь",key:"C",icon:"↗"},
   {id:"pen",label:"Рисование",key:"P",icon:"✎"},
   {id:"frame",label:"Фрейм",key:"F",icon:"▣"},
-  {id:"checklist",label:"Список",key:"L",icon:"☷"}
+  {id:"checklist",label:"Список",key:"L",icon:"☷"},
+  {id:"comment",label:"Комментарий",key:"M",icon:"◉"},
+  {id:"sticker",label:"Стикер",key:"S",icon:"⭐"}
 ];
 
 function makeId(){return typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2);}
 function copyItems(items:Item[]){return items.map(item=>({...item,points:item.points?.map(point=>({...point}))}));}
 function itemBounds(item:Item):Box{
   if(item.kind!=="text"||typeof document==="undefined")return {x:item.x,y:item.y,w:item.w,h:item.h};
-  const fontSize=22,padding=10,lineHeight=30,maxWidth=Math.max(40,item.w-padding*2);
+  const fontSize=item.fontSize||22,padding=10,lineHeight=fontSize*1.36,maxWidth=Math.max(40,item.w-padding*2);
   const ctx=document.createElement("canvas").getContext("2d");
   if(!ctx)return {x:item.x,y:item.y,w:item.w,h:item.h};
   ctx.font="500 "+fontSize+"px Inter, system-ui, sans-serif";
@@ -106,6 +108,8 @@ export default function BoardWorkspace(){
   const [activeColor,setActiveColor]=useState(COLORS[0]);
   const [showColorPicker,setShowColorPicker]=useState(false);
   const [templateOpen,setTemplateOpen]=useState(false);
+  const [stickerPickerOpen,setStickerPickerOpen]=useState(false);
+  const [stickerChoice,setStickerChoice]=useState("⭐");
 
   const itemsRef=useRef<Item[]>([]);
   const viewportRef=useRef<HTMLDivElement>(null);
@@ -406,16 +410,17 @@ export default function BoardWorkspace(){
   }
 
   function makeItem(kind:Tool,point:Point):Item{
-    const dims:Record<string,{w:number;h:number}>={note:{w:250,h:220},text:{w:340,h:150},rect:{w:210,h:130},ellipse:{w:190,h:130},diamond:{w:190,h:150},frame:{w:640,h:420},checklist:{w:300,h:250}};
+    const dims:Record<string,{w:number;h:number}>={note:{w:250,h:220},text:{w:340,h:150},rect:{w:210,h:130},ellipse:{w:190,h:130},diamond:{w:190,h:150},frame:{w:640,h:420},checklist:{w:300,h:250},comment:{w:250,h:112},sticker:{w:100,h:100}};
     const size=dims[kind]||{w:200,h:130};
-    const defaults:Record<string,string>={note:"Новая идея",text:"Текст",rect:"",ellipse:"",diamond:"",frame:"Новый фрейм",checklist:"☐ Первая задача\n☐ Вторая задача\n☐ Третья задача"};
-    return {id:makeId(),kind:kind==="note"?"note":kind as Kind,x:Math.round(point.x),y:Math.round(point.y),w:size.w,h:size.h,text:defaults[kind]||"",color:kind==="note"?activeColor:"#718096"};
+    const defaults:Record<string,string>={note:"Новая идея",text:"Текст",rect:"",ellipse:"",diamond:"",frame:"Новый фрейм",checklist:"☐ Первая задача\n☐ Вторая задача\n☐ Третья задача",comment:"Напиши комментарий…",sticker:stickerChoice};
+    const actualKind:Kind=kind==="sticker"?"text":kind as Kind;
+    return {id:makeId(),kind:actualKind,x:Math.round(point.x),y:Math.round(point.y),w:size.w,h:size.h,text:defaults[kind]||"",color:kind==="note"?activeColor:kind==="comment"?"#FFF7DE":"#718096",fontSize:kind==="sticker"?68:undefined};
   }
 
   function createAt(point:Point,kind:Tool){
     const item=makeItem(kind,point);
     const next=[...itemsRef.current,item];setSelected([item.id]);void commit(next,[item.id],[]);
-    if(kind==="text"||kind==="note"||kind==="checklist"||kind==="frame"){setEditingId(item.id);setEditValue(item.text||"");}
+    if(kind==="text"||kind==="note"||kind==="checklist"||kind==="frame"||kind==="comment"){setEditingId(item.id);setEditValue(item.text||"");}
     setTool("select");
   }
 
@@ -444,7 +449,7 @@ export default function BoardWorkspace(){
       dragRef.current={ids,start:point,origins};
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    if(event.detail===2&&["note","text","checklist","frame","rect","ellipse","diamond"].includes(item.kind)){
+    if(event.detail===2&&["note","text","checklist","frame","rect","ellipse","diamond","comment"].includes(item.kind)){
       setEditingId(item.id);setEditValue(item.text||"");
     }
   }
@@ -463,7 +468,7 @@ export default function BoardWorkspace(){
     }
     if(event.button!==0)return;
     const point=canvasPoint(event);
-    if(tool==="note"||tool==="text"||tool==="rect"||tool==="ellipse"||tool==="diamond"||tool==="frame"||tool==="checklist"){createAt(point,tool);return;}
+    if(tool==="note"||tool==="text"||tool==="rect"||tool==="ellipse"||tool==="diamond"||tool==="frame"||tool==="checklist"||tool==="comment"||tool==="sticker"){createAt(point,tool);return;}
     if(tool==="pen"){
       saveSnapshot();
       const stroke:Item={id:makeId(),kind:"stroke",x:point.x,y:point.y,w:0,h:0,color:activeColor,points:[{x:0,y:0}]};
@@ -667,7 +672,7 @@ export default function BoardWorkspace(){
       if(file.size>12*1024*1024)throw new Error("Файл больше 12 МБ");
       const parsed=JSON.parse(await file.text()),source=Array.isArray(parsed)?parsed:parsed.items;
       if(!Array.isArray(source)||source.length>3000)throw new Error("Неподдерживаемый файл доски");
-      const allowed:Kind[]=["note","text","rect","ellipse","diamond","connector","stroke","image","frame","checklist","line"];
+      const allowed:Kind[]=["note","text","rect","ellipse","diamond","connector","stroke","image","frame","checklist","line","comment"];
       const valid=source.filter((item:any)=>item&&typeof item.id==="string"&&allowed.includes(item.kind)&&[item.x,item.y,item.w,item.h].every((value:any)=>typeof value==="number"&&Number.isFinite(value))&&typeof item.color==="string")
         .map((item:any)=>({...item,id:makeId(),imageUrl:undefined} as Item));
       if(!valid.length)throw new Error("В файле нет объектов доски");
@@ -710,7 +715,8 @@ export default function BoardWorkspace(){
     <div className="wb-editor">
       <aside className="wb-toolbar" aria-label="Инструменты доски">
         <div className="wb-tool-section">
-          {TOOLS.map(entry=><button key={entry.id} className={"wb-tool"+(tool===entry.id?" active":"")} title={entry.label+" · "+entry.key} aria-label={entry.label} onClick={()=>{setTool(entry.id);connectFromRef.current=null;}}><span>{entry.icon}</span><small>{entry.label}</small></button>)}
+          {TOOLS.map(entry=><button key={entry.id} className={"wb-tool"+(tool===entry.id?" active":"")} title={entry.label+" · "+entry.key} aria-label={entry.label} onClick={()=>{if(entry.id==="sticker"){setStickerPickerOpen(value=>!value);return;}setTool(entry.id);setStickerPickerOpen(false);connectFromRef.current=null;}}><span>{entry.icon}</span><small>{entry.label}</small></button>)}
+          {stickerPickerOpen&&<div className="wb-sticker-picker">{["⭐","💡","❤️","🎯","🔥","✅","❗","🎉","🚀","👀","💬","👏"].map(emoji=><button key={emoji} onClick={()=>{setStickerChoice(emoji);setTool("sticker");setStickerPickerOpen(false);}}>{emoji}</button>)}</div>}
         </div>
         <div className="wb-tool-bottom">
           <label className="wb-tool wb-upload" title="Добавить изображение"><span>▧</span><small>Фото</small><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event=>{void addImage(event.target.files?.[0]);event.currentTarget.value="";}}/></label>
@@ -750,7 +756,8 @@ export default function BoardWorkspace(){
               {drawItems.filter(item=>item.kind==="stroke").map(item=><polyline key={item.id} points={(item.points||[]).map(point=>(item.x+point.x)+","+(item.y+point.y)).join(" ")} fill="none" stroke={item.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>)}
               {draftStroke&&<polyline points={(draftStroke.points||[]).map(point=>(draftStroke.x+point.x)+","+(draftStroke.y+point.y)).join(" ")} fill="none" stroke={draftStroke.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
             </svg>
-            {drawItems.filter(item=>item.kind!=="stroke").map(item=><div key={item.id} data-board-item={item.id} className={"wb-item wb-"+item.kind+(selected.includes(item.id)?" selected":"")} style={{left:item.x,top:item.y,width:item.w,height:item.h,"--item-color":item.color} as CSSProperties} onPointerDown={event=>onNodeDown(event,item)} onDoubleClick={event=>{if(["note","text","checklist","frame","rect","ellipse","diamond"].includes(item.kind)){event.stopPropagation();setEditingId(item.id);setEditValue(item.text||"");}}}>
+            {drawItems.filter(item=>item.kind!=="stroke").map(item=><div key={item.id} data-board-item={item.id} className={"wb-item wb-"+item.kind+(selected.includes(item.id)?" selected":"")} style={{left:item.x,top:item.y,width:item.w,height:item.h,"--item-color":item.color} as CSSProperties} onPointerDown={event=>onNodeDown(event,item)} onDoubleClick={event=>{if(["note","text","checklist","frame","rect","ellipse","diamond","comment"].includes(item.kind)){event.stopPropagation();setEditingId(item.id);setEditValue(item.text||"");}}}>
+              {item.kind==="comment"&&<div className="wb-comment-card">{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:<><span>◉</span><p>{item.text||"Комментарий"}</p><small>Комментарий</small></>}</div>}
               {item.kind==="note"&&<div className="wb-note-content">{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Escape"){setEditingId(null);setEditValue("");}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();void saveText();}}}/>:<div>{item.text||"Напиши что-нибудь…"}</div>}</div>}
               {item.kind==="text"&&(editingId===item.id?<textarea className="wb-text-editor" autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Escape"){setEditingId(null);setEditValue("");}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();void saveText();}}}/>:<div className="wb-text-content">{item.text||"Текст"}</div>)}
               {item.kind==="rect"&&<div className="wb-shape-box">{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:<span>{item.text}</span>}</div>}
