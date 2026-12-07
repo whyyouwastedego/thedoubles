@@ -22,7 +22,7 @@ export default function ToolsPage() {
         </div>
         <div className="tools-section-heading">
           <div><span>КАТЕГОРИИ</span><h2>Все направления</h2></div>
-          <small>2 категории · 5 инструментов</small>
+          <small>3 категории · 6 инструментов</small>
         </div>
         <div className="tools-category-grid">
           <a className="tools-category-card tools-crypto-category" href="/tools/cryptography">
