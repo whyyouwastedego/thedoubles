@@ -166,3 +166,14 @@
 .wb-shape-box,.wb-shape-ellipse,.wb-shape-diamond{display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;color:#344253;font-size:15px;font-weight:600;line-height:1.35}
 .wb-shape-box>span,.wb-shape-ellipse>span,.wb-shape-diamond>span{max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap}
 .wb-shape-box textarea,.wb-shape-ellipse textarea,.wb-shape-diamond textarea{width:100%;height:100%;resize:none;border:0;outline:0;background:transparent;color:inherit;text-align:center;font:inherit;user-select:text}
+
+.wb-toolbar{position:relative}
+.wb-sticker-picker{position:absolute;left:62px;top:265px;z-index:30;width:176px;padding:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;border:1px solid #e0e6ed;border-radius:10px;background:#fff;box-shadow:0 8px 30px #26364d22}
+.wb-sticker-picker button{height:34px;border:0;border-radius:6px;background:#f7f8fa;font-size:19px;cursor:pointer}
+.wb-sticker-picker button:hover{background:#eaf2ff}
+.wb-comment{overflow:visible}
+.wb-comment-card{width:100%;height:100%;padding:12px;display:grid;grid-template-columns:25px 1fr;align-items:start;gap:8px;border:1px solid #eadfae;border-radius:9px;background:#fff8df;box-shadow:0 4px 14px #26354812;color:#50505a}
+.wb-comment-card>span{width:23px;height:23px;display:grid;place-items:center;border-radius:50%;background:#f0d87e;color:#775d12;font-size:11px}
+.wb-comment-card p{margin:1px 0 7px;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.wb-comment-card small{color:#a48b45;font-size:8px;font-weight:650;text-transform:uppercase;letter-spacing:.5px}
+.wb-comment-card textarea{grid-column:2;width:100%;height:64px;resize:none;border:0;outline:0;background:transparent;color:#50505a;font:inherit;font-size:12px;line-height:1.5;user-select:text}
