@@ -36,7 +36,7 @@ function BoardIcon({name,size=18}:{name:BoardIconName;size?:number}){
     pen:<><path d="m4 20 4.4-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.4 16 4 20Z"/><path d="m14.8 7.2 3 3"/></>,
     frame:<><rect x="3.5" y="4" width="17" height="16" rx="1.6"/><path d="M3.5 9h17M8 4v5"/></>,
     checklist:<><rect x="4" y="4" width="5" height="5" rx="1"/><path d="m5.5 6.5 1.2 1.2L9 5.4M12 6.5h8"/><rect x="4" y="14" width="5" height="5" rx="1"/><path d="M12 16.5h8"/></>,
-    comment:<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5a7.5 7.5 0 1 1 17-3Z"/>,
+    comment:<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"/>,
     sticker:<path d="m12 3 2.6 5.4 6 .9-4.3 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.3-4.2 6-.9L12 3Z"/>,
     image:<><rect x="3.5" y="4.5" width="17" height="15" rx="1.8"/><circle cx="9" cy="10" r="1.8"/><path d="m5 17 5-4 3 2 3-3 4 4"/></>,
     template:<><rect x="3.5" y="4" width="7.5" height="7" rx="1.2"/><rect x="13" y="4" width="7.5" height="7" rx="1.2"/><rect x="3.5" y="13" width="7.5" height="7" rx="1.2"/><rect x="13" y="13" width="7.5" height="7" rx="1.2"/></>,
@@ -217,7 +217,7 @@ export default function BoardWorkspace(){
     });
     observer.observe(node);
     return()=>observer.disconnect();
-  },[]);
+  },[access]);
 
   useEffect(()=>{
     const viewport=viewportRef.current;
@@ -238,7 +238,7 @@ export default function BoardWorkspace(){
     };
     viewport.addEventListener("wheel",onWheel,{passive:false});
     return()=>viewport.removeEventListener("wheel",onWheel);
-  },[]);
+  },[access]);
 
   useEffect(()=>{
     const className="board-page-sidebar-collapsed";
@@ -937,7 +937,7 @@ export default function BoardWorkspace(){
         <div className="wb-statusbar"><span><i className={mode==="online"?"online":""}/>{mode==="online"?"Совместный режим":"Личный режим"}</span><span>{items.length} объектов</span><span>{saving?"Сохраняем…":notice}</span></div>
       </section>
 
-      {templateOpen&&<div className="wb-modal-backdrop" onPointerDown={event=>{if(event.target===event.currentTarget)setTemplateOpen(false);}}><section className="wb-template-modal"><header><div><span>БЫСТРЫЙ СТАРТ</span><h2>Шаблоны доски</h2></div><button onClick={()=>setTemplateOpen(false)}>×</button></header><div className="wb-template-grid">{[{id:"brain",title:"Мозговой штурм",desc:"Свободное поле для идей",icon:"✦"},{id:"flow",title:"Блок-схема",desc:"Последовательность шагов",icon:"↗"},{id:"mind",title:"Карта мыслей",desc:"Центральная идея и ветви",icon:"◎"},{id:"retro",title:"Ретроспектива",desc:"Что сработало и что улучшить",icon:"◫"},{id:"business",title:"Бизнес-модель",desc:"Девять ключевых блоков",icon:"▦"},{id:"roadmap",title:"Дорожная карта",desc:"Приоритеты по времени",icon:"→"}].map(template=><button key={template.id} onClick={()=>applyTemplate(template.id)}><span>{template.icon}</span><strong>{template.title}</strong><small>{template.desc}</small></button>)}</div></section></div>}
+      {templateOpen&&<div className="wb-modal-backdrop" onPointerDown={event=>{if(event.target===event.currentTarget)setTemplateOpen(false);}}><section className="wb-template-modal"><header><div><span>БЫСТРЫЙ СТАРТ</span><h2>Шаблоны доски</h2></div><button onClick={()=>setTemplateOpen(false)}>×</button></header><div className="wb-template-grid">{[{id:"brain",title:"Мозговой штурм",desc:"Свободное поле для идей",icon:"sticker"},{id:"flow",title:"Блок-схема",desc:"Последовательность шагов",icon:"connector"},{id:"mind",title:"Карта мыслей",desc:"Центральная идея и ветви",icon:"diamond"},{id:"retro",title:"Ретроспектива",desc:"Что сработало и что улучшить",icon:"checklist"},{id:"business",title:"Бизнес-модель",desc:"Девять ключевых блоков",icon:"grid"},{id:"roadmap",title:"Дорожная карта",desc:"Приоритеты по времени",icon:"fit"}].map(template=><button key={template.id} onClick={()=>applyTemplate(template.id)}><span><BoardIcon name={template.icon as BoardIconName} size={20}/></span><strong>{template.title}</strong><small>{template.desc}</small></button>)}</div></section></div>}
     {panel!=="none"&&<aside className="wb-sidepanel">
         <div className="wb-panel-head"><strong>{panel==="chat"?"Чат доски":"Свойства"}</strong><button aria-label="Закрыть панель" onClick={()=>setPanel("none")}><BoardIcon name="close"/></button></div>
         {panel==="chat"?<><div className="wb-chat-messages">{messages.map(message=><article key={message.id}><small>{profiles[message.user_id]?.display_name||profiles[message.user_id]?.username||"Участник"} · {new Date(message.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</small><p>{message.content}</p></article>)}{!messages.length&&<p className="wb-panel-empty">Сообщений пока нет</p>}</div><form className="wb-chat-form" onSubmit={event=>void sendMessage(event)}><textarea value={chatDraft} onChange={event=>setChatDraft(event.target.value)} placeholder="Напиши сообщение…" maxLength={1000}/><button disabled={!chatDraft.trim()||mode!=="online"||!boardId}>Отправить</button></form></>:<div className="wb-properties">
