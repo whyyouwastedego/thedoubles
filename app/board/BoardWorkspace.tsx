@@ -157,6 +157,7 @@ export default function BoardWorkspace(){
   const [chatDraft,setChatDraft]=useState("");
   const [messages,setMessages]=useState<Message[]>([]);
   const [draftStroke,setDraftStroke]=useState<Item|null>(null);
+  const [draftConnector,setDraftConnector]=useState<{fromId:string;to:Point}|null>(null);
   const [lasso,setLasso]=useState<Box|null>(null);
   const [activeColor,setActiveColor]=useState(COLORS[0]);
   const [showColorPicker,setShowColorPicker]=useState(false);
@@ -181,6 +182,8 @@ export default function BoardWorkspace(){
   const strokeRef=useRef<Item|null>(null);
   const lassoRef=useRef<Point|null>(null);
   const connectFromRef=useRef<string|null>(null);
+  const connectorDragRef=useRef<string|null>(null);
+  const lastPointerRef=useRef({x:0,y:0});
   const historyRef=useRef<Item[][]>([]);
   const futureRef=useRef<Item[][]>([]);
   const clipboardRef=useRef<Item[]>([]);
@@ -574,6 +577,10 @@ export default function BoardWorkspace(){
     if(event.button!==0)return;
     event.stopPropagation();
     const point=canvasPoint(event);
+    if(tool==="select"&&event.altKey){
+      connectorDragRef.current=item.id;setDraftConnector({fromId:item.id,to:point});
+      viewportRef.current?.setPointerCapture(event.pointerId);return;
+    }
     if(tool==="connector"){
       const from=connectFromRef.current;
       if(!from){connectFromRef.current=item.id;setSelected([item.id]);setNotice("Выбери второй объект для соединения");}
@@ -582,6 +589,11 @@ export default function BoardWorkspace(){
         connectFromRef.current=null;setNotice("Связь добавлена");void commit([...itemsRef.current,connection],[connection.id],[]);
       }
       return;
+    }
+    if(tool==="pen"){
+      saveSnapshot();
+      const stroke:Item={id:makeId(),kind:"stroke",x:point.x,y:point.y,w:0,h:0,color:activeColor,points:[{x:0,y:0}]};
+      strokeRef.current=stroke;setDraftStroke(stroke);viewportRef.current?.setPointerCapture(event.pointerId);return;
     }
     if(tool==="hand"){panRef.current={start:{x:event.clientX,y:event.clientY},view:{...view}};event.currentTarget.setPointerCapture(event.pointerId);return;}
     if(tool!=="select")return;
@@ -627,6 +639,7 @@ export default function BoardWorkspace(){
 
   function onCanvasMove(event:ReactPointerEvent<HTMLDivElement>){
     const point=canvasPoint(event);
+    if(connectorDragRef.current){setDraftConnector({fromId:connectorDragRef.current,to:point});return;}
     if(panRef.current){
       const pan=panRef.current;
       setView({x:pan.view.x+(event.clientX-pan.start.x),y:pan.view.y+(event.clientY-pan.start.y)});
@@ -657,6 +670,12 @@ export default function BoardWorkspace(){
   }
 
   async function onCanvasUp(){
+    if(connectorDragRef.current){
+      const fromId=connectorDragRef.current;connectorDragRef.current=null;setDraftConnector(null);
+      const target=document.elementFromPoint(lastPointerRef.current.x,lastPointerRef.current.y)?.closest<HTMLElement>("[data-board-item]")?.dataset.boardItem;
+      if(target&&target!==fromId){const connection:Item={id:makeId(),kind:"connector",x:0,y:0,w:0,h:0,color:"#66758A",fromId,toId:target};await commit([...itemsRef.current,connection],[connection.id],[]);}
+      return;
+    }
     panRef.current=null;
     if(dragRef.current){
       const ids=dragRef.current.ids;dragRef.current=null;
@@ -911,7 +930,7 @@ export default function BoardWorkspace(){
           </div>
         </div>
 
-        <div ref={viewportRef} className={"wb-viewport"+(tool==="hand"?" hand-mode":"")} style={grid?gridStyle:{backgroundImage:"none"}} onPointerDown={onCanvasDown} onPointerMove={onCanvasMove} onPointerUp={()=>void onCanvasUp()} onPointerCancel={()=>void onCanvasUp()} onContextMenu={event=>event.preventDefault()}>
+        <div ref={viewportRef} className={"wb-viewport"+(tool==="hand"?" hand-mode":"")} style={grid?gridStyle:{backgroundImage:"none"}} onPointerDown={onCanvasDown} onPointerMove={event=>{lastPointerRef.current={x:event.clientX,y:event.clientY};onCanvasMove(event);}} onPointerUp={()=>void onCanvasUp()} onPointerCancel={()=>void onCanvasUp()} onContextMenu={event=>event.preventDefault()}>
           {loading?<div className="wb-loading">Загружаем доску…</div>:mode==="online"&&!boardId?<div className="wb-empty"><div><BoardIcon name="frame" size={42}/></div><strong>Создай совместную доску</strong><p>Или выбери уже существующую в верхней панели.</p></div>:null}
           <div className="wb-world" style={worldStyle}>
             <svg className="wb-connectors" viewBox="-100000 -100000 200000 200000" aria-hidden="true">
@@ -922,6 +941,7 @@ export default function BoardWorkspace(){
                 const points=connectorPoints(from,to);
                 return <g key={item.id}><path d={"M "+points.start.x+" "+points.start.y+" L "+points.end.x+" "+points.end.y} fill="none" stroke={item.color||"#68788d"} strokeWidth="2.2" markerEnd="url(#wb-arrow)"/><path d={"M "+points.start.x+" "+points.start.y+" L "+points.end.x+" "+points.end.y} fill="none" stroke="transparent" strokeWidth="16"/></g>;
               })}
+              {draftConnector&&(()=>{const from=items.find(value=>value.id===draftConnector.fromId);if(!from)return null;const b=itemBounds(from),start=edgePoint(from,draftConnector.to.x-(b.x+b.w/2),draftConnector.to.y-(b.y+b.h/2));return <path d={`M ${start.x} ${start.y} L ${draftConnector.to.x} ${draftConnector.to.y}`} fill="none" stroke="#397fe0" strokeWidth="2.5" strokeDasharray="6 5"/>;})()}
               {drawItems.filter(item=>item.kind==="stroke").map(item=><polyline key={item.id} points={(item.points||[]).map(point=>(item.x+point.x)+","+(item.y+point.y)).join(" ")} fill="none" stroke={item.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>)}
               {draftStroke&&<polyline points={(draftStroke.points||[]).map(point=>(draftStroke.x+point.x)+","+(draftStroke.y+point.y)).join(" ")} fill="none" stroke={draftStroke.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
             </svg>
