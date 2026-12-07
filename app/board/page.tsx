@@ -204,11 +204,17 @@ function BoardWorkspace() {
     const {data,error}=await supabase.from("board_items").select("data").eq("board_id",boardId).order("created_at");
     if(error){setNotice("Не удалось загрузить доску: "+error.message);setLoading(false);return;}
     const loaded=(data||[]).map(row=>row.data as Item);
+    const currentStored=itemsRef.current.map(({imageUrl,imageData,...item})=>item);
+    const boardDataChanged=JSON.stringify(currentStored)!==JSON.stringify(loaded);
+    const hasImages=loaded.some(item=>item.kind==="image"&&item.imagePath);
+    const renewImageUrls=hasImages&&Date.now()-signedImageRefreshAtRef.current>50*60*1000;
+    if(!boardDataChanged&&!renewImageUrls){setLoading(false);return;}
     const restored=await Promise.all(loaded.map(async item=>{
       if(item.kind!=="image"||!item.imagePath||!supabase)return item;
       const {data:signed}=await supabase.storage.from("board-images").createSignedUrl(item.imagePath,3600);
       return {...item,imageUrl:signed?.signedUrl};
     }));
+    if(hasImages)signedImageRefreshAtRef.current=Date.now();
     itemsRef.current=restored;setItems(restored);setLoading(false);
   },[mode,boardId]);
 
@@ -242,7 +248,7 @@ function BoardWorkspace() {
   useEffect(()=>{setLoading(true);setSelected(null);historyRef.current=[];futureRef.current=[];void refresh();},[refresh]);
   useEffect(()=>{
     if(mode!=="online"||!boardId)return;
-    const timer=window.setInterval(()=>{if(!dragRef.current&&!resizeRef.current&&!draft&&!editingId)void refresh();},3500);
+    const timer=window.setInterval(()=>{if(!dragRef.current&&!resizeRef.current&&!draft&&!editingId)void refresh();},15000);
     return()=>window.clearInterval(timer);
   },[mode,boardId,refresh,draft,editingId]);
 
@@ -266,11 +272,22 @@ function BoardWorkspace() {
       if(mode!=="online"||!supabase||!boardId){setMembers([]);setProfiles({});return;}
       const {data}=await supabase.from("board_members").select("user_id").eq("board_id",boardId);
       if(!active)return;
-      const ids=(data||[]).map(row=>row.user_id);setMembers(ids);
+      const ids=(data||[]).map(row=>row.user_id);
+      setMembers(current=>current.length===ids.length&&current.every(id=>ids.includes(id))?current:ids);
       if(ids.length){
         const {data:people}=await supabase.from("profiles").select("user_id,username,display_name,avatar_url,is_verified").in("user_id",ids);
-        if(active){const map:Record<string,Person>={};(people||[]).forEach(person=>map[person.user_id]=person as Person);setProfiles(map);}
-      }else setProfiles({});
+        if(active){
+          const map:Record<string,Person>={};(people||[]).forEach(person=>map[person.user_id]=person as Person);
+          setProfiles(current=>{
+            const oldIds=Object.keys(current),newIds=Object.keys(map);
+            const same=oldIds.length===newIds.length&&newIds.every(id=>{
+              const a=current[id],b=map[id];
+              return !!a&&a.username===b.username&&a.display_name===b.display_name&&a.avatar_url===b.avatar_url&&a.is_verified===b.is_verified;
+            });
+            return same?current:map;
+          });
+        }
+      }else setProfiles(current=>Object.keys(current).length?{}:current);
     };
     void load();const timer=window.setInterval(load,5000);
     return()=>{active=false;window.clearInterval(timer);};
@@ -281,7 +298,8 @@ function BoardWorkspace() {
     const channel=supabase.channel("miro-presence-"+boardId,{config:{presence:{key:userId}}});
     channel.on("presence",{event:"sync"},()=>{
       const state=channel.presenceState() as Record<string,{user_id:string}[]>;
-      setOnlineIds([...new Set(Object.values(state).flat().map(person=>person.user_id))]);
+      const next=[...new Set(Object.values(state).flat().map(person=>person.user_id))].sort();
+      setOnlineIds(current=>current.length===next.length&&current.every((id,index)=>id===next[index])?current:next);
     }).subscribe(async status=>{if(status==="SUBSCRIBED")await channel.track({user_id:userId});});
     return()=>{void supabase!.removeChannel(channel);};
   },[mode,boardId,userId]);
@@ -291,10 +309,12 @@ function BoardWorkspace() {
     let active=true;
     const load=async()=>{
       const {data}=await supabase!.from("board_chat_messages").select("id,user_id,content,created_at").eq("board_id",boardId).order("created_at",{ascending:true}).limit(100);
-      if(active)setMessages((data||[]) as BoardMessage[]);
+      if(!active)return;
+      const next=(data||[]) as BoardMessage[];
+      setMessages(current=>current.length===next.length&&current.every((message,index)=>message.id===next[index]?.id&&message.content===next[index]?.content)?current:next);
     };
-    void load();const timer=window.setInterval(load,2500);
-    return()=>{active=false;window.clearInterval(timer);};
+    void load();
+    return()=>{active=false;};
   },[mode,boardId]);
 
   async function createBoard(){
