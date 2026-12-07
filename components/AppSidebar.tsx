@@ -39,7 +39,6 @@ const links: { href: string; label: string; icon: IconName; group: string }[] = 
   { href: "/library", label: "Библиотека", icon: "library", group: "РАБОТА" },
   { href: "/games", label: "Игры", icon: "games", group: "РАБОТА" },
   { href: "/tools", label: "Все инструменты", icon: "tools", group: "ИНСТРУМЕНТЫ" },
-  { href: "/tools/page-builder", label: "Конструктор страницы", icon: "builder", group: "ИНСТРУМЕНТЫ" },
   { href: "/feedback", label: "Обратная связь", icon: "feedback", group: "ДРУГОЕ" },
 ];
 
