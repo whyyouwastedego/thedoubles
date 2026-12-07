@@ -100,33 +100,55 @@ export default function AppSidebar() {
     return () => { active = false; window.removeEventListener("notifications-updated", refreshUnread); };
   }, []);
 
+  const mobileLinks: { href:string; label:string; icon:IconName }[] = [
+    { href:"/feed",label:"Лента",icon:"feed" },
+    { href:"/chats",label:"Чаты",icon:"chat" },
+    { href:"/board",label:"Доска",icon:"board" },
+    { href:"/library",label:"Книги",icon:"library" },
+  ];
+
   return (
-    <aside className={"app-sidebar" + (mobileOpen ? " mobile-open" : "")}>
-      <button type="button" className="sidebar-menu-toggle" aria-label={mobileOpen ? "Закрыть меню" : "Открыть меню"} aria-expanded={mobileOpen} onClick={() => setMobileOpen(value => !value)}>{mobileOpen ? "×" : "☰"}</button>
-      <a className="sidebar-brand" href="/feed"><DoubleLogo style={{ height: 30, color: "var(--chrome)" }} /></a>
-      <div className="sidebar-caption">ВАШЕ ПРОСТРАНСТВО</div>
-      {["СООБЩЕСТВО", "РАБОТА", "ИНСТРУМЕНТЫ", "ДРУГОЕ"].map((group) => {
-        const groupLinks = links.filter((link) => link.group === group);
-        if (!groupLinks.length) return null;
-        return (
-          <section className="sidebar-group" key={group}>
-            <p>{group}</p>
-            {groupLinks.map((link) => {
-              const href = link.label === "Мой профиль" ? profilePath : link.href;
-              const active = pathname === href || (link.href === "/tools" && pathname.startsWith("/tools/")) || (link.label === "Мой профиль" && pathname.startsWith("/profile/"));
-              return (
-                <a key={link.label} href={href} onClick={() => setMobileOpen(false)} className={active ? "sidebar-link active" : "sidebar-link"}>
-                  <span className="sidebar-icon"><SidebarIcon name={link.icon} /></span>
-                  <span>{link.label}</span>{link.href === "/notifications" && unreadCount > 0 && <span className="sidebar-unread-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
-                </a>
-              );
-            })}
-          </section>
-        );
-      })}
-      {isAdmin && <a className={pathname === "/admin" ? "sidebar-link active sidebar-admin-link" : "sidebar-link sidebar-admin-link"} href="/admin" onClick={() => setMobileOpen(false)}><span className="sidebar-icon">⚙</span><span>Админ-панель</span></a>}
-      <a className="sidebar-account" href="/account/settings" onClick={() => setMobileOpen(false)}>Настройки аккаунта <span>↗</span></a>
-      <ThemeToggle />
-    </aside>
+    <>
+      {mobileOpen && <button type="button" className="sidebar-mobile-backdrop" aria-label="Закрыть меню" onClick={() => setMobileOpen(false)} />}
+      <aside className={"app-sidebar" + (mobileOpen ? " mobile-open" : "")}>
+        <button type="button" className="sidebar-menu-toggle" aria-label="Закрыть меню" aria-expanded={mobileOpen} onClick={() => setMobileOpen(false)}>×</button>
+        <a className="sidebar-brand" href="/feed"><DoubleLogo style={{ height: 30, color: "var(--chrome)" }} /></a>
+        <div className="sidebar-caption">ВАШЕ ПРОСТРАНСТВО</div>
+        {["СООБЩЕСТВО", "РАБОТА", "ИНСТРУМЕНТЫ", "ДРУГОЕ"].map((group) => {
+          const groupLinks = links.filter((link) => link.group === group);
+          if (!groupLinks.length) return null;
+          return (
+            <section className="sidebar-group" key={group}>
+              <p>{group}</p>
+              {groupLinks.map((link) => {
+                const href = link.label === "Мой профиль" ? profilePath : link.href;
+                const active = pathname === href || (link.href === "/tools" && pathname.startsWith("/tools/")) || (link.label === "Мой профиль" && pathname.startsWith("/profile/"));
+                return (
+                  <a key={link.label} href={href} onClick={() => setMobileOpen(false)} className={active ? "sidebar-link active" : "sidebar-link"}>
+                    <span className="sidebar-icon"><SidebarIcon name={link.icon} /></span>
+                    <span>{link.label}</span>{link.href === "/notifications" && unreadCount > 0 && <span className="sidebar-unread-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
+                  </a>
+                );
+              })}
+            </section>
+          );
+        })}
+        {isAdmin && <a className={pathname === "/admin" ? "sidebar-link active sidebar-admin-link" : "sidebar-link sidebar-admin-link"} href="/admin" onClick={() => setMobileOpen(false)}><span className="sidebar-icon">⚙</span><span>Админ-панель</span></a>}
+        <a className="sidebar-account" href="/account/settings" onClick={() => setMobileOpen(false)}>Настройки аккаунта <span>↗</span></a>
+        <ThemeToggle />
+      </aside>
+      <nav className="sidebar-mobile-dock" aria-label="Быстрая навигация">
+        {mobileLinks.map((link) => (
+          <a key={link.href} href={link.href} onClick={() => setMobileOpen(false)} className={pathname === link.href || (link.href === "/tools" && pathname.startsWith("/tools/")) ? "active" : ""}>
+            <span className="sidebar-icon"><SidebarIcon name={link.icon}/></span>
+            <span>{link.label}</span>
+          </a>
+        ))}
+        <button type="button" onClick={() => setMobileOpen(true)} aria-label="Открыть меню" aria-expanded={mobileOpen}>
+          <span className="sidebar-icon"><SidebarIcon name="tools"/></span><span>Ещё</span>
+          {unreadCount > 0 && <i>{unreadCount > 99 ? "99+" : unreadCount}</i>}
+        </button>
+      </nav>
+    </>
   );
 }
