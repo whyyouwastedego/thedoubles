@@ -243,3 +243,7 @@ body.board-page-sidebar-collapsed .wb-shell:not(.wb-fullscreen){left:0!important
  .wb-top-actions .wb-top-button:nth-child(2) .wb-icon,.wb-top-actions .wb-fullscreen-toggle .wb-icon,.wb-top-actions .wb-primary .wb-icon{margin:0}
  .wb-mode-switch button{padding:0 6px}
 }
+
+@media(max-width:820px){
+ .wb-shell{left:0!important}
+}
