@@ -92,7 +92,7 @@ function escapeMarkdown(value:string){
 function BoardWorkspace() {
   const [boardAccess,setBoardAccess] = useState<"checking"|"allowed"|"denied">("checking");
   const [mode,setMode] = useState<"offline"|"online">("offline");
-  useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get("mode")==="shared")setMode("online");if(params.get("panel")==="notes"){setShowNotes(true);setShowInspector(false);}},[]);
+  useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get("mode")==="shared"||params.has("board"))setMode("online");if(params.get("panel")==="notes"){setShowNotes(true);setShowInspector(false);}},[]);
   const [items,setItems] = useState<Item[]>([]);
   const [tool,setTool] = useState<Tool>("select");
   const [color,setColor] = useState(COLORS[0]);
@@ -602,7 +602,7 @@ function BoardWorkspace() {
 
   const shareLink=async()=>{
     if(!boardId)return;
-    const link=window.location.origin+"/board?board="+boardId;
+    const link=window.location.origin+"/board?mode=shared&board="+encodeURIComponent(boardId);
     try{await navigator.clipboard.writeText(link);setNotice("Ссылка на доску скопирована");}
     catch{setNotice(link);}
   };
@@ -720,7 +720,7 @@ function BoardWorkspace() {
             <div className="miro-canvas-tip">Двойной щелчок — редактировать текст · Потяни за синюю точку объекта, чтобы соединить · Ctrl+D — дублировать</div>
           </div>
         </section>
-        {(showInspector||showChat||showNotes)&&<aside className="miro-right-panel">
+        {(showInspector||showChat||showNotes)&&<aside className={"miro-right-panel"+(showNotes?" miro-right-panel-notes":"")}>
           {showNotes&&<section className="board-notes-panel">
             <div className="miro-panel-heading"><strong>Заметки</strong><button onClick={()=>setShowNotes(false)}>×</button></div>
             <p className="board-notes-intro">Личные записи · Markdown · фото · экспорт</p>
