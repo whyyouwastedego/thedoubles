@@ -142,7 +142,7 @@ function BoardWorkspace() {
   const panRef = useRef<{clientX:number;clientY:number;x:number;y:number;currentX:number;currentY:number;scale:number}|null>(null);
   const changedRef = useRef(false);
   const remoteRefreshPendingRef = useRef(false);
-  const remoteRefreshTimerRef = useRef<ReturnType<typeof setTimeout>|null>(null);
+  const remoteRefreshTimerRef = useRef<number|null>(null);
   const boardSyncChannelRef = useRef<{send:(payload:{type:"broadcast";event:string;payload?:Record<string,unknown>})=>Promise<unknown>}|null>(null);
   const lastTextClickRef = useRef<{id:string;at:number}|null>(null);
   const historyRef = useRef<Item[][]>([]);
