@@ -78,13 +78,14 @@ function BoardToolIcon({id}:{id:Tool}) {
     case "erase": return <svg {...common}><path d="m8 4 12 12-5 5H8L3 16l5-12Z"/><path d="m8 4 9 9M12 21h8"/></svg>;
   }
 }
-function connectorBoundary(item:Item,ux:number,uy:number,padding:number){
- const halfW=Math.max(12,Math.abs(item.w)/2),halfH=Math.max(12,Math.abs(item.h)/2);
+function connectorBoundary(item:Item,ux:number,uy:number,padding:number,bounds?:{x:number;y:number;w:number;h:number}){
+ const box=bounds||{x:item.x,y:item.y,w:item.w,h:item.h};
+ const halfW=Math.max(12,Math.abs(box.w)/2),halfH=Math.max(12,Math.abs(box.h)/2);
  let distance:number;
  if(item.kind==="ellipse")distance=1/Math.sqrt((ux/halfW)**2+(uy/halfH)**2);
  else if(item.kind==="diamond")distance=1/(Math.abs(ux)/halfW+Math.abs(uy)/halfH);
  else distance=Math.min(Math.abs(ux)>0.0001?halfW/Math.abs(ux):Infinity,Math.abs(uy)>0.0001?halfH/Math.abs(uy):Infinity);
- return {x:item.x+item.w/2+ux*(distance+padding),y:item.y+item.h/2+uy*(distance+padding)};
+ return {x:box.x+box.w/2+ux*(distance+padding),y:box.y+box.h/2+uy*(distance+padding)};
 }
 function escapeMarkdown(value:string){
  return value.split("\\").join("\\\\").split("*").join("\\*").split("_").join("\\_").split("[").join("\\[").split("]").join("\\]").split("#").join("\\#").split(">").join("\\>");
@@ -141,6 +142,7 @@ function BoardWorkspace() {
   const panRef = useRef<{clientX:number;clientY:number;x:number;y:number;currentX:number;currentY:number;scale:number}|null>(null);
   const changedRef = useRef(false);
   const remoteRefreshPendingRef = useRef(false);
+  const remoteRefreshTimerRef = useRef<ReturnType<typeof setTimeout>|null>(null);
   const lastTextClickRef = useRef<{id:string;at:number}|null>(null);
   const historyRef = useRef<Item[][]>([]);
   const futureRef = useRef<Item[][]>([]);
@@ -249,24 +251,19 @@ function BoardWorkspace() {
   useEffect(()=>{if(mode==="online"&&userId)void loadBoards();},[mode,userId,loadBoards]);
   useEffect(()=>{setLoading(true);setSelected(null);historyRef.current=[];futureRef.current=[];void refresh();},[refresh]);
   useEffect(()=>{
-    if(mode!=="online"||!boardId)return;
-    const timer=window.setInterval(()=>{if(!dragRef.current&&!resizeRef.current&&!draft&&!editingId)void refresh();},15000);
-    return()=>window.clearInterval(timer);
-  },[mode,boardId,refresh,draft,editingId]);
-
-  useEffect(()=>{
     if(mode!=="online"||!boardId||!supabase)return;
     const channel=supabase.channel("miro-sync-"+boardId)
       .on("postgres_changes",{event:"*",schema:"public",table:"board_items",filter:"board_id=eq."+boardId},()=>{
         if(dragRef.current||resizeRef.current||draft||editingId){remoteRefreshPendingRef.current=true;return;}
-        void refresh();
+        if(remoteRefreshTimerRef.current)window.clearTimeout(remoteRefreshTimerRef.current);
+        remoteRefreshTimerRef.current=window.setTimeout(()=>{remoteRefreshTimerRef.current=null;void refresh();},120);
       })
       .on("postgres_changes",{event:"*",schema:"public",table:"board_chat_messages",filter:"board_id=eq."+boardId},async()=>{
         const {data}=await supabase!.from("board_chat_messages").select("id,user_id,content,created_at")
           .eq("board_id",boardId).order("created_at",{ascending:true}).limit(100);
         setMessages((data||[]) as BoardMessage[]);
       }).subscribe();
-    return()=>{void supabase!.removeChannel(channel);};
+    return()=>{if(remoteRefreshTimerRef.current){window.clearTimeout(remoteRefreshTimerRef.current);remoteRefreshTimerRef.current=null;}void supabase!.removeChannel(channel);};
   },[mode,boardId,refresh,draft,editingId]);
 
   useEffect(()=>{
@@ -292,8 +289,8 @@ function BoardWorkspace() {
         }
       }else setProfiles(current=>Object.keys(current).length?{}:current);
     };
-    void load();const timer=window.setInterval(load,5000);
-    return()=>{active=false;window.clearInterval(timer);};
+    void load();
+    return()=>{active=false;};
   },[mode,boardId]);
 
   useEffect(()=>{
@@ -486,6 +483,27 @@ function BoardWorkspace() {
     }
   }
 
+  function connectorTextBounds(item:Item){
+    const group=svgRef.current?.querySelector<SVGGElement>('[data-item="'+item.id+'"]');
+    const content=group?.querySelector<HTMLElement>(".miro-note-content,.miro-text-content,.miro-frame-title");
+    const svg=svgRef.current;
+    if(!content||!svg)return null;
+    const range=document.createRange();range.selectNodeContents(content);
+    const rect=range.getBoundingClientRect(),matrix=svg.getScreenCTM();
+    if(!rect.width||!rect.height||!matrix)return null;
+    const inverse=matrix.inverse();
+    const point=svg.createSVGPoint();
+    point.x=rect.left;point.y=rect.top;const a=point.matrixTransform(inverse);
+    point.x=rect.right;point.y=rect.bottom;const b=point.matrixTransform(inverse);
+    const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(b.x-a.x),h=Math.abs(b.y-a.y);
+    return w>1&&h>1?{x,y,w,h}:null;
+  }
+
+  function connectorBounds(item:Item){
+    if(["note","text","checklist","frame"].includes(item.kind))return connectorTextBounds(item)||{x:item.x,y:item.y,w:item.w,h:item.h};
+    return {x:item.x,y:item.y,w:item.w,h:item.h};
+  }
+
   function updateConnectorGeometry(active:Item){
     for(const link of connectedLinksRef.current){
       const from=link.activeIsFrom?active:link.other;
@@ -493,8 +511,8 @@ function BoardWorkspace() {
       const vx=to.x+to.w/2-(from.x+from.w/2);
       const vy=to.y+to.h/2-(from.y+from.h/2);
       const length=Math.hypot(vx,vy)||1,ux=vx/length,uy=vy/length;
-      const start=connectorBoundary(from,ux,uy,4);
-      const end=connectorBoundary(to,-ux,-uy,4);
+      const start=connectorBoundary(from,ux,uy,4,connectorBounds(from));
+      const end=connectorBoundary(to,-ux,-uy,4,connectorBounds(to));
       for(const line of link.lines){
         line.setAttribute("x1",String(start.x));
         line.setAttribute("y1",String(start.y));
@@ -742,6 +760,26 @@ function BoardWorkspace() {
     }catch(error){setNotice("Не удалось импортировать: "+(error instanceof Error?error.message:"ошибка файла"));}
   };
 
+  const clearBoard=async()=>{
+    if(!itemsRef.current.length)return;
+    if(mode==="online"&&!isOwner){setNotice("Очистить общую доску может только владелец");return;}
+    if(!window.confirm("Очистить всю "+(mode==="online"?"общую":"личную")+" доску? Это действие удалит все объекты и связи."))return;
+    const previous=itemsRef.current.map(item=>({...item}));
+    historyRef.current=[...historyRef.current.slice(-39),previous];futureRef.current=[];
+    if(mode==="offline"){
+      try{window.localStorage.setItem(LOCAL_KEY,"[]");}
+      catch{setNotice("Не удалось очистить личную доску");return;}
+    }else{
+      if(!supabase||!boardId){setNotice("Общая доска не выбрана");return;}
+      setSaving(true);
+      const {error}=await supabase.rpc("clear_board_items",{p_board_id:boardId});
+      setSaving(false);
+      if(error){setNotice("Не удалось очистить общую доску: "+error.message);return;}
+    }
+    itemsRef.current=[];setItems([]);setSelected(null);setEditingId(null);setDraft(null);
+    setNotice(mode==="online"?"Общая доска очищена":"Личная доска очищена");
+  };
+
   const shareLink=async()=>{
     if(!boardId)return;
     const link=window.location.origin+"/board?mode=shared&board="+encodeURIComponent(boardId);
@@ -811,6 +849,7 @@ function BoardWorkspace() {
               <span className="miro-toolbar-divider"/>
               <button onClick={duplicateSelected} disabled={!selectedItem} title="Дублировать · Ctrl+D">▣</button>
               <button onClick={removeSelected} disabled={!selectedItem} title="Удалить · Delete">⌫</button>
+              <button className="miro-clear-board" onClick={()=>void clearBoard()} disabled={!items.length||(mode==="online"&&!isOwner)} title={mode==="online"&&!isOwner?"Очистить может только владелец":"Очистить все объекты и связи"}>Очистить всё</button>
             </div>
             <div className="miro-toolbar-group">
               <button onClick={()=>exportInvestigation("json")} title="Экспортировать расследование">Экспорт JSON</button>
@@ -840,7 +879,7 @@ function BoardWorkspace() {
                 if(!from||!to)return null;
                 const dx=to.x+to.w/2-(from.x+from.w/2),dy=to.y+to.h/2-(from.y+from.h/2);
                 const length=Math.hypot(dx,dy)||1,ux=dx/length,uy=dy/length;
-                const start=connectorBoundary(from,ux,uy,4),end=connectorBoundary(to,-ux,-uy,4);
+                const start=connectorBoundary(from,ux,uy,4,connectorBounds(from)),end=connectorBoundary(to,-ux,-uy,4,connectorBounds(to));
                 return <g key={item.id} data-item={item.id} data-connector-from={item.fromId} data-connector-to={item.toId}><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={item.color||"#687481"} strokeWidth="2.4" markerEnd="url(#miro-arrow)"/><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="transparent" strokeWidth="16"/></g>;
               })}
               {items.filter(item=>item.kind!=="connector"&&item.kind!=="line").map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"miro-object-selected":""} filter={item.kind==="note"||item.kind==="image"?"url(#miro-shadow)":undefined}>
