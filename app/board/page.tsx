@@ -136,6 +136,7 @@ function BoardWorkspace() {
   const resizeRef = useRef<{id:string;startX:number;startY:number;w:number;h:number}|null>(null);
   const panRef = useRef<{clientX:number;clientY:number;x:number;y:number}|null>(null);
   const changedRef = useRef(false);
+  const lastTextClickRef = useRef<{id:string;at:number}|null>(null);
   const historyRef = useRef<Item[][]>([]);
   const futureRef = useRef<Item[][]>([]);
   const selectedItem = items.find(item=>item.id===selected) || null;
@@ -363,6 +364,27 @@ function BoardWorkspace() {
     }
     const itemEl=target.closest("[data-item]") as SVGElement|null;
     const itemId=itemEl?.getAttribute("data-item");
+    if(tool==="select"&&itemId){
+      const textItem=itemsRef.current.find(value=>value.id===itemId);
+      if(textItem&&["note","text","frame","checklist"].includes(textItem.kind)){
+        const now=Date.now();
+        const previousClick=lastTextClickRef.current;
+        if(previousClick?.id===itemId&&now-previousClick.at<=700){
+          lastTextClickRef.current=null;
+          event.preventDefault();
+          event.stopPropagation();
+          setSelected(textItem.id);
+          setEditingId(textItem.id);
+          setEditingText(textItem.text||"");
+          return;
+        }
+        lastTextClickRef.current={id:itemId,at:now};
+      }else{
+        lastTextClickRef.current=null;
+      }
+    }else{
+      lastTextClickRef.current=null;
+    }
     if(tool==="connector"&&itemId){
       const targetItem=itemsRef.current.find(value=>value.id===itemId);
       if(targetItem&&["note","text","rect","ellipse","diamond","checklist","image","frame"].includes(targetItem.kind)){
@@ -451,21 +473,6 @@ function BoardWorkspace() {
       dragRef.current=null;resizeRef.current=null;
       if(changedRef.current){changedRef.current=false;await persist(itemsRef.current);}
     }
-  }
-
-  function beginTextEdit(event: React.MouseEvent<SVGSVGElement>){
-    const target=event.target as Element;
-    if(target.closest(".miro-inline-editor"))return;
-    const itemEl=target.closest("[data-item]");
-    const itemId=itemEl?.getAttribute("data-item");
-    if(!itemId)return;
-    const item=itemsRef.current.find(value=>value.id===itemId);
-    if(!item||!["note","text","frame","checklist"].includes(item.kind))return;
-    event.preventDefault();
-    event.stopPropagation();
-    setSelected(item.id);
-    setEditingId(item.id);
-    setEditingText(item.text||"");
   }
 
   async function saveText(){
@@ -685,7 +692,7 @@ function BoardWorkspace() {
             <div className="miro-toolbar-status">{saving?"Сохранение…":notice}</div>
           </div>
           <div className="miro-canvas-stage" onContextMenu={event=>event.preventDefault()}>
-            {loading?<div className="miro-loading">Открываем рабочее пространство…</div>:mode==="online"&&!boardId?<div className="miro-empty"><span>▧</span><strong>Создай общую доску</strong><p>Она появится здесь, и ты сможешь пригласить коллег.</p></div>:<svg ref={svgRef} className={"miro-canvas "+(tool==="hand"?"is-hand":"")} viewBox={origin.x+" "+origin.y+" "+2400/zoom+" "+1500/zoom} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onDoubleClick={beginTextEdit} onPointerCancel={event=>{connectionDragRef.current=null;setConnectionPreview(null);setConnectionStart(null);void pointerUp(event);}}>
+            {loading?<div className="miro-loading">Открываем рабочее пространство…</div>:mode==="online"&&!boardId?<div className="miro-empty"><span>▧</span><strong>Создай общую доску</strong><p>Она появится здесь, и ты сможешь пригласить коллег.</p></div>:<svg ref={svgRef} className={"miro-canvas "+(tool==="hand"?"is-hand":"")} viewBox={origin.x+" "+origin.y+" "+2400/zoom+" "+1500/zoom} preserveAspectRatio="xMidYMid meet" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={event=>{connectionDragRef.current=null;setConnectionPreview(null);setConnectionStart(null);void pointerUp(event);}}>
               <defs>
                 <pattern id="miro-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.2" r="1.1" fill="#aab2ba"/></pattern>
                 <marker id="miro-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 z" fill="#65717f"/></marker>
@@ -709,7 +716,7 @@ function BoardWorkspace() {
                 {item.kind==="ellipse"&&<ellipse cx={item.x+item.w/2} cy={item.y+item.h/2} rx={item.w/2} ry={item.h/2} fill={item.color+"20"} stroke={item.color} strokeWidth="5"/>}
                 {item.kind==="diamond"&&<polygon points={`${item.x+item.w/2},${item.y} ${item.x+item.w},${item.y+item.h/2} ${item.x+item.w/2},${item.y+item.h} ${item.x},${item.y+item.h/2}`} fill={item.color+"25"} stroke={item.color} strokeWidth="5"/>}
                 {item.kind==="checklist"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="7" fill="#fff" stroke="#d7dfe8" strokeWidth="2"/><rect x={item.x} y={item.y} width={item.w} height="42" rx="7" fill="#edf2f7"/><text x={item.x+14} y={item.y+27} fill="#465466" fontSize="16" fontWeight="700">Список задач</text><foreignObject x={item.x+14} y={item.y+50} width={item.w-28} height={item.h-60}>{editingId===item.id?<textarea className="miro-inline-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){event.preventDefault();void saveText();}}}/>:<div className="miro-note-content">{item.text}</div>}</foreignObject></g>}
-                {item.kind==="frame"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="8" fill="#fff" fillOpacity=".23" stroke="#82909d" strokeWidth="3" strokeDasharray="12 8"/><rect x={item.x} y={item.y} width={item.w} height="48" rx="8" fill="#e8edf2"/><foreignObject x={item.x+16} y={item.y+7} width={item.w-32} height="36">{editingId===item.id?<input className="miro-frame-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText}/>:<div className="miro-frame-title">{item.text||"Область"}</div>}</foreignObject></g>}
+                {item.kind==="frame"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="8" fill="#fff" fillOpacity=".23" stroke="#82909d" strokeWidth="3" strokeDasharray="12 8"/><rect x={item.x} y={item.y} width={item.w} height="48" rx="8" fill="#e8edf2"/><foreignObject x={item.x+16} y={item.y+7} width={item.w-32} height="36">{editingId===item.id?<input className="miro-frame-editor" autoFocus value={editingText} onChange={event=>setEditingText(event.target.value)} onBlur={saveText} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();void saveText();}}}/>:<div className="miro-frame-title">{item.text||"Область"}</div>}</foreignObject></g>}
                 {item.kind==="image"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="4" fill="#fff" stroke="#d1d8df" strokeWidth="2"/>{item.imageUrl&&<image href={item.imageUrl} x={item.x+4} y={item.y+4} width={item.w-8} height={item.h-8} preserveAspectRatio="xMidYMid meet" pointerEvents="none"/>}</g>}
                 {selected===item.id&&<g><rect x={item.x-4} y={item.y-4} width={item.w+8} height={item.h+8} rx="5" fill="none" stroke="#2775e8" strokeWidth="2" strokeDasharray="7 4"/><rect data-resize-id={item.id} x={item.x+item.w-9} y={item.y+item.h-9} width="18" height="18" rx="4" fill="#2775e8" stroke="#fff" strokeWidth="2" style={{cursor:"nwse-resize"}}/>{[[item.x+item.w/2,item.y-5],[item.x+item.w+5,item.y+item.h/2],[item.x+item.w/2,item.y+item.h+5],[item.x-5,item.y+item.h/2]].map(([cx,cy],index)=><circle key={index} data-connect-id={item.id} cx={cx} cy={cy} r="7" fill="#fff" stroke="#2775e8" strokeWidth="3" style={{cursor:"crosshair"}}/> )}</g>}
               </g>)}
