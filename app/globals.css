@@ -4087,3 +4087,17 @@ input[type="checkbox"]:focus-visible,
     flex-basis:auto;
   }
 }
+
+
+/* Compact official marks in feed and messaging; profile badges keep their full size. */
+.feed-author .verified-badge,
+.post-comment-author .verified-badge,
+.chat-conversation-copy .verified-badge,
+.chat-discover-identity .verified-badge,
+.chat-window-head .verified-badge{
+  width:11px!important;
+  min-width:11px!important;
+  height:9px!important;
+  flex-basis:11px!important;
+  margin-left:3px!important;
+}
