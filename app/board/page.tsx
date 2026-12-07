@@ -462,6 +462,9 @@ function BoardWorkspace() {
         historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(value=>({...value}))];futureRef.current=[];
         setSelected(itemId);
         captureConnectedLinks(itemId);
+        const activeGroup=svgRef.current?.querySelector<SVGGElement>('[data-item="'+itemId+'"]');
+        if(activeGroup)activeGroup.style.willChange="transform";
+        event.currentTarget.classList.add("is-dragging");
         dragRef.current={id:itemId,item,startX:point.x,startY:point.y,originX:item.x,originY:item.y,currentX:item.x,currentY:item.y};
         changedRef.current=false;event.currentTarget.setPointerCapture(event.pointerId);
       }
@@ -538,6 +541,7 @@ function BoardWorkspace() {
 
     async function pointerUp(event:PointerEvent<SVGSVGElement>){
     pointerMapRef.current=null;
+    event.currentTarget.classList.remove("is-dragging");
     if(panRef.current){
       const pan=panRef.current;panRef.current=null;
       setOrigin({x:pan.currentX,y:pan.currentY});
@@ -569,7 +573,9 @@ function BoardWorkspace() {
         let next=itemsRef.current;
         if(drag){
           next=next.map(item=>item.id===drag.id?{...item,x:drag.currentX,y:drag.currentY}:item);
-          svgRef.current?.querySelector<SVGGElement>('[data-item="'+drag.id+'"]')?.removeAttribute("transform");
+          const movedGroup=svgRef.current?.querySelector<SVGGElement>('[data-item="'+drag.id+'"]');
+          movedGroup?.removeAttribute("transform");
+          if(movedGroup)movedGroup.style.willChange="";
         }
         if(resize){
           next=next.map(item=>item.id===resize.id?{...item,w:resize.currentW,h:resize.currentH}:item);
