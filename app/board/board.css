@@ -212,3 +212,32 @@ body.board-page-sidebar-collapsed .app-main{margin-left:0!important}
  .wb-top-actions{gap:3px}
  .wb-fullscreen-toggle{max-width:75px;white-space:normal;line-height:1.1}
 }
+
+/* Consistent, crisp SVG controls throughout the whiteboard. */
+.wb-icon{display:block;flex:0 0 auto;overflow:visible}
+.wb-top-button .wb-icon,.wb-primary .wb-icon{margin-right:6px}
+.wb-tool>.wb-tool-icon{width:25px;height:25px;display:grid;place-items:center;font-size:0;line-height:0}
+.wb-tool>.wb-tool-icon .wb-icon{width:20px;height:20px}
+.wb-tool small{display:block}
+.wb-action-group button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.wb-action-group button .wb-icon{width:17px;height:17px}
+.wb-zoom button{display:grid;place-items:center}
+.wb-zoom button .wb-icon{width:16px;height:16px}
+.wb-panel-head button{display:grid;place-items:center}
+.wb-template-grid>button>span{display:grid;place-items:center}
+.wb-template-grid>button>span .wb-icon{width:20px;height:20px}
+.wb-comment-card>span{display:grid;place-items:center}
+.wb-comment-card>span .wb-icon{width:16px;height:16px}
+.wb-remote-cursor>span .wb-icon{width:18px;height:18px}
+.wb-create-board button{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+@media(max-width:760px){
+ .wb-topbar{min-width:0}
+ .wb-top-actions .wb-fullscreen-toggle{max-width:90px;white-space:normal;line-height:1.1}
+ .wb-top-button .wb-icon,.wb-primary .wb-icon{margin-right:4px}
+ .wb-tool>.wb-tool-icon{width:22px;height:22px}
+ .wb-tool>.wb-tool-icon .wb-icon{width:18px;height:18px}
+}
+@media(max-width:430px){
+ .wb-top-actions .wb-fullscreen-toggle{display:none}
+ .wb-mode-switch button{padding:0 6px}
+}
