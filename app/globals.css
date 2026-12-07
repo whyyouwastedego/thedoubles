@@ -4271,3 +4271,469 @@ input[type="checkbox"]:focus-visible,
 .miro-toolbar-group button.miro-clear-board:hover{color:#8f2929;background:#fff0f0;border-color:#e8bcbc}
 .miro-toolbar-group button.miro-clear-board:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:760px){.miro-toolbar-group button.miro-clear-board{padding:0 6px;font-size:11px}}
+
+
+/* =========================================================
+   THE DOUBLE — unified responsive system
+   Mobile navigation, page containers and touch-safe layouts.
+   ========================================================= */
+
+html{min-width:320px;-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:16px}
+body{min-width:320px;overflow-x:hidden}
+img,video,canvas,svg,iframe{max-width:100%}
+.app-frame{min-height:100dvh}
+.app-main{min-width:0}
+.app-main>*{min-width:0;max-width:100%}
+.app-main :where(h1,h2,h3,p,a,button,small,strong,span,time,label){overflow-wrap:break-word}
+.app-main :where(input,textarea,select,button){max-width:100%}
+.app-main :where(input,textarea,select){min-width:0}
+.app-main :where(table){max-width:100%}
+.sidebar-mobile-dock,.sidebar-mobile-backdrop{display:none}
+
+/* Global authenticated-page content widths */
+.app-main .tool-page{min-width:0;max-width:100%;overflow-x:clip}
+.app-main .tool-content,
+.app-main .feature-content,
+.app-main .feed-content,
+.app-main .account-content,
+.app-main .friends-content,
+.app-main .chats-content,
+.app-main .tools-content,
+.app-main .search-page-content,
+.app-main .personal-tool-content{
+  box-sizing:border-box;
+  min-width:0;
+  max-width:100%;
+}
+.app-main .tool-panel,
+.app-main .tool-warning,
+.app-main .tool-book,
+.app-main .feed-post,
+.app-main .public-profile-card,
+.app-main .feature-notification,
+.app-main .feature-bookmark,
+.app-main .friend-card,
+.app-main .user-card,
+.app-main .personal-tool-editor{
+  min-width:0;
+  max-width:100%;
+}
+.app-main :where(button,a,.tool-primary,.tool-secondary,.tool-danger){touch-action:manipulation}
+.app-main :where(button,.tool-primary,.tool-secondary,.tool-danger){min-height:36px}
+.app-main :where(input,select,textarea){max-width:100%}
+.app-main :where(pre,code){max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap}
+.app-main :where(iframe){display:block;width:100%;max-width:100%}
+.app-main :where(.tool-status,.tool-file-info,.tool-footnote){overflow-wrap:anywhere}
+
+/* Forms and action rows must shrink instead of pushing the viewport wider. */
+.app-main .tool-field,
+.app-main .tool-label,
+.app-main .tool-form-grid,
+.app-main .tool-panel,
+.app-main .profile-panel,
+.app-main .personal-tool-editor{min-width:0}
+.app-main .tool-field input,
+.app-main .tool-field textarea,
+.app-main .tool-input,
+.app-main .tool-textarea,
+.app-main .tool-output,
+.app-main .tool-panel select,
+.app-main .tool-panel input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.app-main .tool-panel textarea{box-sizing:border-box;max-width:100%;min-width:0}
+.app-main .tool-actions,
+.app-main .tool-tabs,
+.app-main .personal-tool-actions,
+.app-main .profile-socials,
+.app-main .profile-builder-links,
+.app-main .public-profile-social-actions,
+.app-main .profile-post-actions,
+.app-main .admin-actions{min-width:0;flex-wrap:wrap}
+.app-main .tool-actions>*,
+.app-main .personal-tool-actions>*,
+.app-main .profile-post-actions>*{max-width:100%}
+
+/* Community feed and post cards */
+.app-main .feed-list{min-width:0;width:100%;max-width:100%}
+.app-main .feed-post-head,
+.app-main .feed-title-row,
+.app-main .feed-dashboard-actions,
+.app-main .post-compose-footer,
+.app-main .post-extra-controls,
+.app-main .post-comment-form,
+.app-main .profile-post-toolbar{min-width:0;flex-wrap:wrap}
+.app-main .feed-post-content{max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+.app-main .feed-post-image-link,
+.app-main .feed-post-image{max-width:100%}
+.app-main .feed-post-image{display:block;width:100%;height:auto;object-fit:contain}
+.app-main .post-actions{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;min-width:0}
+.app-main .post-actions>*{max-width:100%}
+.app-main .post-comment{min-width:0}
+.app-main .post-comment-body{min-width:0;overflow-wrap:anywhere}
+.app-main .post-comment-body p{overflow-wrap:anywhere;word-break:break-word}
+.app-main .post-comment-form input{min-width:0;flex:1 1 180px}
+.app-main .post-comment-form button{flex:0 0 auto}
+.app-main .poll-option-edit{min-width:0}
+.app-main .poll-option-edit input{min-width:0;flex:1 1 140px}
+
+/* Profiles, friends, notifications and search */
+.app-main .public-profile-card{overflow:hidden}
+.app-main .public-profile-banner{max-width:100%;background-size:cover;background-position:center}
+.app-main .public-profile-main{min-width:0;flex-wrap:wrap}
+.app-main .public-profile-identity{min-width:0;flex:1 1 180px}
+.app-main .public-profile-identity h1{overflow-wrap:anywhere}
+.app-main .public-profile-social-actions{display:flex;gap:8px;flex-wrap:wrap}
+.app-main .public-profile-stats{display:flex;gap:10px;flex-wrap:wrap}
+.app-main .public-profile-stats>div{min-width:0}
+.app-main .profile-socials a,
+.app-main .profile-builder-links a,
+.app-main .profile-anonymous-link{max-width:100%;overflow-wrap:anywhere}
+.app-main .friends-grid,
+.app-main .feature-people-grid{min-width:0}
+.app-main .friend-card,
+.app-main .feature-person{min-width:0;max-width:100%}
+.app-main .friend-card-person,
+.app-main .feature-person>span:last-child{min-width:0;overflow-wrap:anywhere}
+.app-main .feature-notification-copy{min-width:0;overflow-wrap:anywhere}
+.app-main .feature-bookmark{min-width:0;overflow-wrap:anywhere}
+.app-main .feature-bookmark-image img{display:block;max-width:100%;height:auto;object-fit:cover}
+.app-main .feature-search-form{min-width:0}
+.app-main .feature-search-form input{min-width:0;max-width:100%}
+
+/* Library, games and admin */
+.app-main .tool-book-list{min-width:0}
+.app-main .tool-book{overflow-wrap:anywhere}
+.app-main .tool-book-content{max-width:100%;overflow-wrap:anywhere}
+.app-main .book-pdf-reader iframe{max-width:100%}
+.app-main .admin-tabs{display:flex;gap:7px;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:5px}
+.app-main .admin-tabs>*{flex:0 0 auto}
+.app-main .admin-actions{display:flex;gap:7px;flex-wrap:wrap}
+.app-main .chess-content{min-width:0}
+.app-main .chess-board-wrap{min-width:0;max-width:100%}
+.app-main .chess-board{width:min(100%,720px);max-width:100%;aspect-ratio:1/1}
+.app-main .chess-panel{min-width:0;max-width:100%}
+.app-main .chess-history{max-width:100%;overflow:auto}
+.app-main .chess-online-tools,
+.app-main .chess-engine-settings,
+.app-main .chess-controls{min-width:0;flex-wrap:wrap}
+.app-main .chess-invite-box{min-width:0;max-width:100%}
+.app-main .chess-invite-box input{min-width:0;max-width:100%}
+
+/* Tools dashboard and utilities */
+.app-main .tools-category-grid,
+.app-main .tools-grid,
+.app-main .tools-extra-grid{min-width:0}
+.app-main .tools-category-card,
+.app-main .tools-tool-card,
+.app-main .tools-extra-card{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.app-main .tools-category-copy,
+.app-main .tools-tool-copy{min-width:0;overflow-wrap:anywhere}
+.app-main .tools-hero{min-width:0}
+.app-main .tools-hero-copy{min-width:0;max-width:100%}
+.app-main .keys-value,
+.app-main .tool-output,
+.app-main .text-tools-input{overflow-wrap:anywhere;word-break:break-word}
+.app-main .text-tools-stats{min-width:0}
+.app-main .text-tools-stats>*{min-width:0}
+.app-main .console-grid,
+.app-main .detect-layout,
+.app-main .enigma-layout,
+.app-main .keys-options{min-width:0;max-width:100%}
+.app-main .console-grid>*,
+.app-main .detect-layout>*,
+.app-main .enigma-layout>*{min-width:0;max-width:100%}
+
+/* Tablet and phone navigation: four shortcuts plus a full menu drawer. */
+@media(max-width:820px){
+  .app-main{width:100%!important;margin-left:0!important;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+  .app-sidebar:not(.mobile-open){display:none!important}
+  .app-sidebar.mobile-open{
+    display:flex!important;position:fixed!important;z-index:120!important;
+    inset:0 auto 0 0!important;width:min(320px,88vw)!important;height:100dvh!important;
+    max-height:100dvh!important;padding:20px 14px max(18px,env(safe-area-inset-bottom))!important;
+    flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+    gap:4px!important;overflow-x:hidden!important;overflow-y:auto!important;
+    background:var(--bg-pane)!important;border-right:1px solid var(--line-hair)!important;
+    border-top:0!important;box-shadow:18px 0 48px rgba(0,0,0,.34)!important;
+  }
+  .app-sidebar.mobile-open .sidebar-brand{display:flex!important;padding:4px 54px 18px 8px!important}
+  .app-sidebar.mobile-open .sidebar-caption{display:block!important;padding:18px 9px 8px!important}
+  .app-sidebar.mobile-open .sidebar-group{display:grid!important;flex:0 0 auto!important;width:100%!important;margin:7px 0!important}
+  .app-sidebar.mobile-open .sidebar-group>p{display:block!important}
+  .app-sidebar.mobile-open .sidebar-link,
+  .app-sidebar.mobile-open .sidebar-group .sidebar-link{
+    display:flex!important;flex:0 0 auto!important;flex-direction:row!important;
+    align-items:center!important;justify-content:flex-start!important;width:100%!important;
+    min-width:0!important;min-height:42px!important;padding:7px 10px!important;
+    gap:11px!important;font-size:12px!important;
+  }
+  .app-sidebar.mobile-open .sidebar-account{display:flex!important;margin-top:auto!important}
+  .app-sidebar.mobile-open .theme-toggle{position:static!important;inset:auto!important;margin:14px 0 0 auto!important;width:42px!important;height:42px!important}
+  .sidebar-menu-toggle{display:none!important}
+  .app-sidebar.mobile-open .sidebar-menu-toggle{
+    display:grid!important;place-items:center!important;position:absolute!important;
+    top:13px!important;right:13px!important;bottom:auto!important;z-index:3!important;
+    width:38px!important;height:38px!important;border:1px solid var(--line-hair)!important;
+    border-radius:8px!important;background:var(--bg-active)!important;color:var(--ink-primary)!important;
+    box-shadow:none!important;font-size:20px!important;
+  }
+  .sidebar-mobile-backdrop{
+    display:block!important;position:fixed!important;inset:0!important;z-index:115!important;
+    width:100%!important;height:100%!important;border:0!important;background:rgba(0,0,0,.52)!important;
+    cursor:pointer;
+  }
+  .sidebar-mobile-dock{
+    position:fixed!important;z-index:110!important;left:0!important;right:0!important;bottom:0!important;
+    display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    align-items:stretch!important;gap:2px!important;
+    min-height:62px!important;height:calc(62px + env(safe-area-inset-bottom))!important;
+    padding:5px 7px max(5px,env(safe-area-inset-bottom))!important;
+    border-top:1px solid var(--line-hair)!important;
+    background:color-mix(in srgb,var(--bg-pane) 96%,transparent)!important;
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  }
+  .sidebar-mobile-dock>a,.sidebar-mobile-dock>button{
+    position:relative!important;display:flex!important;min-width:0!important;min-height:48px!important;
+    padding:4px 2px!important;flex-direction:column!important;align-items:center!important;
+    justify-content:center!important;gap:2px!important;border:0!important;border-radius:7px!important;
+    background:transparent!important;color:var(--ink-muted)!important;text-decoration:none!important;
+    font:inherit!important;font-size:9px!important;line-height:1.25!important;cursor:pointer!important;
+  }
+  .sidebar-mobile-dock .sidebar-icon{display:grid!important;place-items:center!important;width:22px!important;height:22px!important;color:inherit!important;font-size:16px!important}
+  .sidebar-mobile-dock .sidebar-icon svg{display:block;width:20px;height:20px}
+  .sidebar-mobile-dock>a.active{background:var(--bg-active)!important;color:var(--ink-primary)!important}
+  .sidebar-mobile-dock>a.active .sidebar-icon{color:var(--brass)!important}
+  .sidebar-mobile-dock>button i{
+    position:absolute;top:1px;right:calc(50% - 19px);min-width:15px;height:15px;
+    padding:0 3px;display:grid;place-items:center;border-radius:20px;
+    background:var(--brass);color:#151612;font-size:8px;font-style:normal;font-weight:700;
+  }
+  .app-main .tool-content,
+  .app-main .feature-content,
+  .app-main .feed-content,
+  .app-main .account-content,
+  .app-main .friends-content,
+  .app-main .chats-content,
+  .app-main .tools-content,
+  .app-main .personal-tool-content{
+    width:min(100% - 28px,1120px)!important;max-width:1120px!important;
+    margin-left:auto!important;margin-right:auto!important;padding:30px 0 34px!important;
+  }
+  .app-main .search-page{padding-bottom:20px!important}
+  .app-main .search-page-content{width:100%!important;padding:30px 0 34px!important}
+  .app-main .tool-content h1{font-size:clamp(27px,6vw,40px);letter-spacing:-.8px}
+  .app-main .tool-intro{margin-bottom:20px;line-height:1.65}
+  .app-main .tool-panel,.app-main .tool-warning,.app-main .tool-book,
+  .app-main .personal-tool-editor{padding:16px}
+  .app-main .tool-library-head,.app-main .feature-heading,.app-main .friends-heading,
+  .app-main .chess-heading,.app-main .personal-tool-heading{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  }
+  .app-main .feed-title-row{align-items:flex-start;gap:12px}
+  .app-main .feed-title-row>div:first-child{min-width:0;flex:1 1 230px}
+  .app-main .feed-dashboard-actions{flex:0 0 auto;justify-content:flex-end}
+  .app-main .feed-post{padding:16px}
+  .app-main .public-profile-main{padding:16px}
+  .app-main .public-profile-social-actions{flex:1 1 100%}
+  .app-main .friends-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .app-main .feature-people-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-main .tools-category-grid,.app-main .tools-grid,.app-main .tools-extra-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-main .tools-category-card,.app-main .tools-extra-card{min-height:150px}
+  .app-main .tool-form-grid,.app-main .tool-checks,.app-main .keys-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-main .console-grid{grid-template-columns:minmax(0,1fr)!important;min-height:0!important}
+  .app-main .console-grid>*{width:100%;max-width:100%}
+  .app-main .pane-textarea{min-height:190px!important}
+  .app-main .toolbar{max-width:100%;flex-wrap:wrap}
+  .app-main .book-pdf-reader iframe{height:60dvh;min-height:360px}
+  .app-main .chess-layout{grid-template-columns:minmax(0,1fr)!important;gap:14px}
+  .app-main .chess-board-wrap{width:min(100%,640px);margin:0 auto}
+  .app-main .chess-panel{order:2}
+  .app-main .chess-engine-settings{align-items:flex-start;flex-wrap:wrap}
+  .app-main .admin-tabs{width:100%}
+  .app-main .admin-actions>*{flex:0 1 auto}
+  .app-main .chat-layout{min-width:0}
+  .app-main .chat-window-head{min-width:0}
+  .app-main .profile-post-toolbar{align-items:flex-start;gap:8px}
+  .app-main .profile-post-actions{width:100%;display:flex;flex-wrap:wrap}
+  .app-main .profile-builder-panel{margin-left:0;margin-right:0}
+  .app-main .text-tools-panel{min-width:0}
+  .app-main .decrypt-legacy-shell .console-header{padding:18px 14px}
+  .app-main .decrypt-legacy-shell .console-grid{padding:10px}
+  .app-main .keys-topbar{min-height:56px;padding:0 16px;gap:12px}
+  .app-main .keys-content{width:min(100% - 28px,760px);padding:34px 0 40px}
+  .app-main .keys-panel{padding:18px}
+  .app-main .landing-page{padding-left:20px;padding-right:20px}
+  .app-main .tool-empty{overflow-wrap:anywhere}
+  .app-main :where(.tool-panel,.feed-post,.feature-notification,.feature-bookmark,.friend-card,.tool-book){overflow-wrap:anywhere}
+}
+
+/* Small phones: single-column content, readable controls and safe-area spacing. */
+@media(max-width:600px){
+  .sidebar-mobile-dock{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+  .app-main .tool-content,
+  .app-main .feature-content,
+  .app-main .feed-content,
+  .app-main .account-content,
+  .app-main .friends-content,
+  .app-main .chats-content,
+  .app-main .tools-content,
+  .app-main .personal-tool-content{
+    width:calc(100% - 22px)!important;padding:23px 0 28px!important;
+  }
+  .app-main .search-page{padding-left:11px!important;padding-right:11px!important}
+  .app-main .tool-content h1{font-size:clamp(25px,8vw,34px);line-height:1.12}
+  .app-main .tool-eyebrow{font-size:9px;letter-spacing:.9px;margin-bottom:10px}
+  .app-main .tool-intro{font-size:12px;line-height:1.65;margin-bottom:17px}
+  .app-main .tool-panel,.app-main .tool-warning,.app-main .tool-book,
+  .app-main .personal-tool-editor{padding:13px;margin-top:12px}
+  .app-main .tool-field{margin-bottom:14px;gap:7px}
+  .app-main input:not([type=checkbox]):not([type=radio]):not([type=file]),
+  .app-main select,
+  .app-main textarea{font-size:16px!important}
+  .app-main input:not([type=checkbox]):not([type=radio]):not([type=file]),
+  .app-main select{min-height:42px}
+  .app-main textarea{max-width:100%}
+  .app-main .tool-actions,
+  .app-main .personal-tool-actions,
+  .app-main .text-tools-actions{display:flex;gap:7px;flex-wrap:wrap}
+  .app-main .tool-actions>*,
+  .app-main .personal-tool-actions>*{flex:1 1 130px;min-width:0;justify-content:center;text-align:center}
+  .app-main .tool-form-grid,
+  .app-main .tool-checks,
+  .app-main .keys-options,
+  .app-main .friends-grid,
+  .app-main .feature-people-grid,
+  .app-main .tools-category-grid,
+  .app-main .tools-grid,
+  .app-main .tools-extra-grid{grid-template-columns:minmax(0,1fr)!important}
+  .app-main .tools-category-card,.app-main .tools-extra-card{min-height:0;padding:16px}
+  .app-main .tools-category-copy h2,.app-main .tools-tool-copy h2{font-size:17px}
+  .app-main .feed-title-row{display:flex;flex-direction:row;align-items:flex-start;gap:10px}
+  .app-main .feed-title-row>div:first-child{flex:1 1 auto;min-width:0}
+  .app-main .feed-dashboard-actions{flex:0 0 auto}
+  .app-main .feed-add-button{width:38px;height:38px;flex-basis:38px}
+  .app-main .feed-post{padding:12px;margin-left:0;margin-right:0}
+  .app-main .feed-post-head{align-items:flex-start;gap:9px}
+  .app-main .feed-author-avatar{width:38px;height:38px;flex:0 0 38px}
+  .app-main .feed-author{min-width:0;flex:1;overflow-wrap:anywhere}
+  .app-main .feed-author>span{font-size:10px;overflow-wrap:anywhere}
+  .app-main .post-delete{flex:0 0 auto}
+  .app-main .post-actions{gap:7px 10px;font-size:11px}
+  .app-main .post-actions>*{font-size:11px}
+  .app-main .post-comment{align-items:flex-start;gap:8px}
+  .app-main .post-comment-avatar{width:30px;height:30px;flex:0 0 30px}
+  .app-main .post-comment-body{flex:1;min-width:0}
+  .app-main .post-comment-delete{flex:0 0 auto}
+  .app-main .post-comment-form{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+  .app-main .post-comment-form input,.app-main .post-comment-form button{width:100%;min-width:0;min-height:42px}
+  .app-main .post-extra-controls{align-items:flex-start}
+  .app-main .post-compose-footer{align-items:center;gap:8px}
+  .app-main .post-compose-footer .tool-primary{width:100%}
+  .app-main .public-profile-main{display:flex;align-items:flex-start;gap:12px;padding:13px}
+  .app-main .public-profile-avatar{width:64px;height:64px;flex:0 0 64px}
+  .app-main .public-profile-identity{flex:1 1 150px;min-width:0}
+  .app-main .public-profile-identity h1{font-size:21px}
+  .app-main .public-profile-social-actions{display:flex;flex:1 1 100%;gap:7px;flex-wrap:wrap}
+  .app-main .public-profile-social-actions>*{flex:1 1 130px;min-width:0}
+  .app-main .public-profile-bio,.app-main .profile-socials,.app-main .public-profile-stats{margin-left:13px;margin-right:13px}
+  .app-main .profile-socials{display:flex;gap:7px;flex-wrap:wrap}
+  .app-main .profile-socials a{max-width:100%;overflow-wrap:anywhere}
+  .app-main .public-profile-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .app-main .public-profile-stats>div{padding:10px}
+  .app-main .profile-post-toolbar{display:flex;align-items:flex-start;flex-direction:column;gap:8px}
+  .app-main .profile-post-actions{display:flex;gap:6px}
+  .app-main .profile-post-actions button{flex:1 1 115px;min-width:0}
+  .app-main .profile-public-answers article{padding:12px}
+  .app-main .friend-card{padding:12px;gap:10px}
+  .app-main .friend-card-avatar{width:42px;height:42px;flex:0 0 42px}
+  .app-main .feature-notification{padding:12px;gap:9px}
+  .app-main .feature-notification-copy{flex:1 1 100%;min-width:0}
+  .app-main .feature-mark-read,.app-main .feature-open-link{margin-left:0}
+  .app-main .feature-bookmark{padding:13px}
+  .app-main .feature-bookmark-meta{display:flex;align-items:flex-start;flex-direction:column;gap:5px}
+  .app-main .feature-bookmark-actions{display:flex;flex-wrap:wrap;gap:7px}
+  .app-main .feature-bookmark-actions>*{flex:1 1 130px}
+  .app-main .admin-tabs{max-width:calc(100vw - 22px)}
+  .app-main .admin-tabs button{min-height:40px;padding:8px 10px;white-space:nowrap}
+  .app-main .admin-actions>*{flex:1 1 130px}
+  .app-main .book-pdf-reader iframe{height:48dvh;min-height:300px}
+  .app-main .tool-library-head{align-items:flex-start;flex-direction:column}
+  .app-main .chess-content{padding-top:20px!important}
+  .app-main .chess-heading{align-items:flex-start;flex-direction:column}
+  .app-main .chess-board-wrap{width:100%;padding:7px}
+  .app-main .chess-board{width:100%;height:auto;aspect-ratio:1/1}
+  .app-main .chess-square{font-size:clamp(22px,8vw,40px)}
+  .app-main .chess-panel{padding:13px}
+  .app-main .chess-controls{display:flex;flex-wrap:wrap;gap:7px}
+  .app-main .chess-controls button{flex:1 1 100px;min-width:0}
+  .app-main .chess-history>div{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr);gap:5px}
+  .app-main .text-tools-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-main .text-tools-input,.app-main .tool-output,.app-main .keys-value{font-size:13px!important;overflow-wrap:anywhere}
+  .app-main .keys-topbar{padding:0 11px}
+  .app-main .keys-topbar nav{display:flex;gap:9px;flex-wrap:wrap}
+  .app-main .keys-topbar nav a{font-size:10px}
+  .app-main .keys-content{width:calc(100% - 24px);padding-top:26px}
+  .app-main .keys-content h1{font-size:30px}
+  .app-main .keys-panel{padding:13px}
+  .app-main .keys-output-head{display:flex;align-items:flex-start;flex-direction:column;gap:5px}
+  .app-main .keys-actions{display:grid;grid-template-columns:1fr}
+  .app-main .keys-actions button{width:100%;min-height:42px}
+  .app-main .decrypt-legacy-shell .console-header{padding:15px 12px}
+  .app-main .decrypt-legacy-shell .console-grid{padding:7px;gap:7px}
+  .app-main .decrypt-legacy-shell .pane{padding:11px}
+  .app-main .decrypt-legacy-shell .toolbar{padding:11px}
+  .app-main .decrypt-legacy-shell .pane-textarea{min-height:170px;font-size:16px}
+  .app-main .landing-nav{height:auto;min-height:62px;gap:12px;flex-wrap:wrap;padding:10px 0}
+  .app-main .landing-nav nav{display:flex;gap:10px 14px;flex-wrap:wrap}
+  .app-main .landing-nav nav a{font-size:11px}
+  .app-main .landing-hero{padding:56px 0 50px}
+  .app-main .landing-hero h1{font-size:clamp(40px,12vw,64px);letter-spacing:-2px}
+  .app-main .landing-lead{font-size:14px}
+  .app-main .landing-actions{gap:12px;align-items:stretch;flex-direction:column}
+  .app-main .landing-cta{justify-content:center;text-align:center}
+  .app-main .landing-feature-grid{grid-template-columns:minmax(0,1fr)}
+  .app-main .landing-feature-grid article{min-height:0;padding:18px}
+  .app-main .landing-footer{flex-wrap:wrap;gap:8px}
+  .app-main .post-share-menu[open]>div{right:-7px;min-width:min(240px,calc(100vw - 34px))}
+}
+
+/* Very narrow phones and landscape devices */
+@media(max-width:380px){
+  .sidebar-mobile-dock{padding-left:3px!important;padding-right:3px!important}
+  .sidebar-mobile-dock>a,.sidebar-mobile-dock>button{font-size:8px!important}
+  .sidebar-mobile-dock .sidebar-icon svg{width:18px;height:18px}
+  .app-main .tool-content,
+  .app-main .feature-content,
+  .app-main .feed-content,
+  .app-main .account-content,
+  .app-main .friends-content,
+  .app-main .chats-content,
+  .app-main .tools-content,
+  .app-main .personal-tool-content{width:calc(100% - 18px)!important}
+  .app-main .public-profile-avatar{width:56px;height:56px;flex-basis:56px}
+  .app-main .feed-post{padding:10px}
+  .app-main .post-actions{gap:6px 8px}
+  .app-main .tool-actions>*,
+  .app-main .personal-tool-actions>*{flex-basis:100%}
+  .app-main .keys-content h1{font-size:27px}
+}
+
+/* Landscape phones get a scrollable, compact bottom dock and no clipped content. */
+@media(max-width:820px) and (orientation:landscape){
+  .sidebar-mobile-dock{min-height:52px!important;height:calc(52px + env(safe-area-inset-bottom))!important}
+  .sidebar-mobile-dock>a,.sidebar-mobile-dock>button{min-height:40px!important}
+  .app-main{padding-bottom:calc(64px + env(safe-area-inset-bottom))!important}
+  .app-main .tool-content,
+  .app-main .feature-content,
+  .app-main .feed-content,
+  .app-main .account-content,
+  .app-main .friends-content,
+  .app-main .chats-content,
+  .app-main .tools-content,
+  .app-main .personal-tool-content{padding-top:18px!important;padding-bottom:22px!important}
+}
+
+/* Keep the full-screen canvas unobstructed when available; dock remains on standard board view. */
+@media(max-width:820px){
+  .wb-shell:not(.wb-fullscreen):not(:fullscreen){bottom:calc(62px + env(safe-area-inset-bottom))!important}
+  .wb-shell.wb-fullscreen,.wb-shell:fullscreen{bottom:0!important}
+}
