@@ -105,6 +105,7 @@ export default function BoardWorkspace(){
   const [lasso,setLasso]=useState<Box|null>(null);
   const [activeColor,setActiveColor]=useState(COLORS[0]);
   const [showColorPicker,setShowColorPicker]=useState(false);
+  const [templateOpen,setTemplateOpen]=useState(false);
 
   const itemsRef=useRef<Item[]>([]);
   const viewportRef=useRef<HTMLDivElement>(null);
@@ -561,6 +562,54 @@ export default function BoardWorkspace(){
     await commit(snapshot,newIds.filter(id=>!oldIds.includes(id)||JSON.stringify(itemsRef.current.find(item=>item.id===id))!==JSON.stringify(snapshot.find(item=>item.id===id))),oldIds.filter(id=>!newIds.includes(id)),false);
   }
 
+  function applyTemplate(template:string){
+    const rect=viewportRef.current?.getBoundingClientRect();
+    const center={x:(rect?(rect.width/2-view.x)/zoom:0)-420,y:(rect?(rect.height/2-view.y)/zoom:0)-180};
+    const fresh:Item[]=[];
+    const addText=(value:string,x:number,y:number)=>fresh.push({id:makeId(),kind:"text",x,y,w:560,h:64,text:value,color:"#3b4653",fontSize:30,bold:true});
+    const addNote=(value:string,x:number,y:number,color:string)=>fresh.push({id:makeId(),kind:"note",x,y,w:220,h:160,text:value,color});
+    const addFrame=(value:string,x:number,y:number)=>fresh.push({id:makeId(),kind:"frame",x,y,w:245,h:410,text:value,color:"#9aa9b8"});
+    const addLink=(from:Item,to:Item)=>fresh.push({id:makeId(),kind:"connector",x:0,y:0,w:0,h:0,color:"#8292a5",fromId:from.id,toId:to.id});
+    if(template==="flow"){
+      addText("БЛОК-СХЕМА",center.x,center.y-100);
+      const nodes:Item[]=[
+        {id:makeId(),kind:"ellipse",x:center.x,y:center.y+20,w:170,h:100,text:"Старт",color:"#81B6A5"},
+        {id:makeId(),kind:"rect",x:center.x+260,y:center.y+20,w:190,h:110,text:"Шаг 1",color:"#85A9D5"},
+        {id:makeId(),kind:"rect",x:center.x+540,y:center.y+20,w:190,h:110,text:"Шаг 2",color:"#85A9D5"},
+        {id:makeId(),kind:"ellipse",x:center.x+830,y:center.y+20,w:170,h:100,text:"Финиш",color:"#81B6A5"}
+      ];
+      fresh.push(...nodes);for(let i=0;i<nodes.length-1;i++)addLink(nodes[i],nodes[i+1]);
+    }else if(template==="retro"){
+      addText("РЕТРОСПЕКТИВА",center.x,center.y-110);
+      ["ПОЛУЧИЛОСЬ","УЛУЧШИТЬ","ДЕЙСТВИЯ"].forEach((label,index)=>{
+        const x=center.x+index*280;addFrame(label,x,center.y);
+        addNote("Добавь наблюдения…",x+13,center.y+58,COLORS[index]);
+        addNote("Следующая идея…",x+13,center.y+238,COLORS[index+3]);
+      });
+    }else if(template==="mind"){
+      addText("КАРТА МЫСЛЕЙ",center.x+180,center.y-160);
+      const root:Item={id:makeId(),kind:"note",x:center.x+360,y:center.y+100,w:230,h:150,text:"Главная идея",color:COLORS[0]};fresh.push(root);
+      [["Ветка 1",center.x,center.y-70],["Ветка 2",center.x+850,center.y-70],["Ветка 3",center.x,center.y+380],["Ветка 4",center.x+850,center.y+380]].forEach(([label,x,y])=>{
+        const branch:Item={id:makeId(),kind:"note",x:Number(x),y:Number(y),w:210,h:140,text:String(label),color:COLORS[3]};fresh.push(branch);addLink(root,branch);
+      });
+    }else if(template==="business"){
+      addText("БИЗНЕС-МОДЕЛЬ",center.x,center.y-110);
+      ["Партнёры","Активности","Ресурсы","Ценность","Отношения","Каналы","Сегменты","Расходы","Доходы"].forEach((label,index)=>{
+        const x=center.x+(index%3)*270,y=center.y+Math.floor(index/3)*230;addFrame(label,x,y);addNote("Добавь идеи…",x+13,y+58,COLORS[index%COLORS.length]);
+      });
+    }else if(template==="roadmap"){
+      addText("ДОРОЖНАЯ КАРТА",center.x,center.y-110);
+      ["СЕЙЧАС","СЛЕДОМ","ПОЗЖЕ","КОГДА-НИБУДЬ"].forEach((label,index)=>{
+        const x=center.x+index*270;addFrame(label,x,center.y);addNote("Новая задача",x+13,center.y+58,COLORS[index]);addNote("Ещё одна задача",x+13,center.y+238,COLORS[index+4]);
+      });
+    }else{
+      addText("МОЗГОВОЙ ШТУРМ",center.x,center.y-110);
+      ["Идея 1","Идея 2","Идея 3","Идея 4","Идея 5","Идея 6"].forEach((label,index)=>addNote(label,center.x+(index%3)*260,center.y+Math.floor(index/3)*190,COLORS[index]));
+    }
+    const next=[...itemsRef.current,...fresh];setSelected(fresh.filter(item=>item.kind!=="connector").map(item=>item.id));
+    void commit(next,fresh.map(item=>item.id),[]);setTemplateOpen(false);setTool("select");setNotice("Шаблон добавлен на доску");
+  }
+
   function fitBoard(){
     if(!items.length){setZoom(1);const rect=viewportRef.current?.getBoundingClientRect();if(rect)setView({x:rect.width/2,y:rect.height/2});return;}
     const boxes=items.map(item=>itemBounds(item));
@@ -665,6 +714,7 @@ export default function BoardWorkspace(){
         </div>
         <div className="wb-tool-bottom">
           <label className="wb-tool wb-upload" title="Добавить изображение"><span>▧</span><small>Фото</small><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event=>{void addImage(event.target.files?.[0]);event.currentTarget.value="";}}/></label>
+          <button className="wb-tool" title="Шаблоны" onClick={()=>setTemplateOpen(true)}><span>▦</span><small>Шаблоны</small></button>
           <button className="wb-tool" title="Свойства" onClick={()=>setPanel(panel==="properties"?"none":"properties")}><span>⚙</span><small>Свойства</small></button>
         </div>
       </aside>
@@ -678,6 +728,7 @@ export default function BoardWorkspace(){
             <button title="Дублировать · Ctrl+D" onClick={()=>void duplicateSelected()} disabled={!selected.length}>▣</button>
             <button title="Удалить · Delete" onClick={()=>void deleteSelected()} disabled={!selected.length}>⌫</button>
           </div>
+          <div className="wb-color-strip" aria-label="Цвет объектов">{COLORS.slice(0,8).map(color=><button key={color} title={"Цвет "+color} className={activeColor===color?"active":""} style={{background:color}} onClick={()=>{setActiveColor(color);if(selected.length)updateSelected({color});}}/>)}</div>
           <div className="wb-action-group">
             <button title="Очистить доску" className="wb-danger" onClick={()=>void clearBoard()} disabled={!items.length||(mode==="online"&&!isOwner)}>Очистить всё</button>
             <button title="Показать все объекты" onClick={fitBoard}>Вписать</button>
@@ -719,7 +770,8 @@ export default function BoardWorkspace(){
         <div className="wb-statusbar"><span><i className={mode==="online"?"online":""}/>{mode==="online"?"Совместный режим":"Личный режим"}</span><span>{items.length} объектов</span><span>{saving?"Сохраняем…":notice}</span></div>
       </section>
 
-      {panel!=="none"&&<aside className="wb-sidepanel">
+      {templateOpen&&<div className="wb-modal-backdrop" onPointerDown={event=>{if(event.target===event.currentTarget)setTemplateOpen(false);}}><section className="wb-template-modal"><header><div><span>БЫСТРЫЙ СТАРТ</span><h2>Шаблоны доски</h2></div><button onClick={()=>setTemplateOpen(false)}>×</button></header><div className="wb-template-grid">{[{id:"brain",title:"Мозговой штурм",desc:"Свободное поле для идей",icon:"✦"},{id:"flow",title:"Блок-схема",desc:"Последовательность шагов",icon:"↗"},{id:"mind",title:"Карта мыслей",desc:"Центральная идея и ветви",icon:"◎"},{id:"retro",title:"Ретроспектива",desc:"Что сработало и что улучшить",icon:"◫"},{id:"business",title:"Бизнес-модель",desc:"Девять ключевых блоков",icon:"▦"},{id:"roadmap",title:"Дорожная карта",desc:"Приоритеты по времени",icon:"→"}].map(template=><button key={template.id} onClick={()=>applyTemplate(template.id)}><span>{template.icon}</span><strong>{template.title}</strong><small>{template.desc}</small></button>)}</div></section></div>}
+    {panel!=="none"&&<aside className="wb-sidepanel">
         <div className="wb-panel-head"><strong>{panel==="chat"?"Чат доски":"Свойства"}</strong><button onClick={()=>setPanel("none")}>×</button></div>
         {panel==="chat"?<><div className="wb-chat-messages">{messages.map(message=><article key={message.id}><small>{profiles[message.user_id]?.display_name||profiles[message.user_id]?.username||"Участник"} · {new Date(message.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</small><p>{message.content}</p></article>)}{!messages.length&&<p className="wb-panel-empty">Сообщений пока нет</p>}</div><form className="wb-chat-form" onSubmit={event=>void sendMessage(event)}><textarea value={chatDraft} onChange={event=>setChatDraft(event.target.value)} placeholder="Напиши сообщение…" maxLength={1000}/><button disabled={!chatDraft.trim()||mode!=="online"||!boardId}>Отправить</button></form></>:<div className="wb-properties">
           {!selectedItem?<p className="wb-panel-empty">Выбери объект на доске, чтобы изменить его параметры.</p>:<>
