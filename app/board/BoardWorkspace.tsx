@@ -122,6 +122,7 @@ export default function BoardWorkspace(){
   const connectFromRef=useRef<string|null>(null);
   const historyRef=useRef<Item[][]>([]);
   const futureRef=useRef<Item[][]>([]);
+  const clipboardRef=useRef<Item[]>([]);
   const persistQueueRef=useRef<Promise<void>>(Promise.resolve());
   const lastCursorAtRef=useRef(0);
   const profileRef=useRef<Profile|null>(null);
@@ -553,6 +554,21 @@ export default function BoardWorkspace(){
     const next=[...itemsRef.current,...clones];setSelected(clones.map(item=>item.id));await commit(next,clones.map(item=>item.id),[]);
   }
 
+  function copySelected(){
+    if(!selected.length)return;
+    const chosen=itemsRef.current.filter(item=>selected.includes(item.id));
+    const ids=new Set(chosen.map(item=>item.id));
+    const connected=itemsRef.current.filter(item=>(item.kind==="connector"||item.kind==="line")&&!!item.fromId&&!!item.toId&&ids.has(item.fromId)&&ids.has(item.toId));
+    clipboardRef.current=copyItems([...chosen,...connected]);setNotice("Скопировано объектов: "+chosen.length);
+  }
+
+  async function pasteCopied(){
+    if(!clipboardRef.current.length)return;
+    const map=new Map<string,string>();clipboardRef.current.forEach(item=>map.set(item.id,makeId()));
+    const clones=clipboardRef.current.map(item=>({...item,id:map.get(item.id)||makeId(),x:item.x+32,y:item.y+32,fromId:item.fromId?(map.get(item.fromId)||item.fromId):undefined,toId:item.toId?(map.get(item.toId)||item.toId):undefined,points:item.points?.map(point=>({...point}))}));
+    const next=[...itemsRef.current,...clones];setSelected(clones.filter(item=>item.kind!=="connector"&&item.kind!=="line").map(item=>item.id));await commit(next,clones.map(item=>item.id),[]);
+  }
+
   async function undo(){
     const snapshot=historyRef.current.pop();if(!snapshot)return;
     futureRef.current=[...futureRef.current,copyItems(itemsRef.current)];
@@ -642,6 +658,8 @@ export default function BoardWorkspace(){
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="z"){event.preventDefault();if(event.shiftKey)void redo();else void undo();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="y"){event.preventDefault();void redo();return;}
       if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();void duplicateSelected();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="c"){event.preventDefault();copySelected();return;}
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="v"){event.preventDefault();void pasteCopied();return;}
       if(event.key==="Delete"||event.key==="Backspace"){event.preventDefault();void deleteSelected();return;}
       if(event.key==="Escape"){setSelected([]);setEditingId(null);setTool("select");connectFromRef.current=null;return;}
       if(event.code==="Space"){event.preventDefault();setTool("hand");return;}
@@ -732,6 +750,8 @@ export default function BoardWorkspace(){
             <button title="Повторить · Ctrl+Shift+Z" onClick={()=>void redo()} disabled={!futureRef.current.length}>↷</button>
             <i/>
             <button title="Дублировать · Ctrl+D" onClick={()=>void duplicateSelected()} disabled={!selected.length}>▣</button>
+            <button title="Копировать · Ctrl+C" onClick={copySelected} disabled={!selected.length}>⧉</button>
+            <button title="Вставить · Ctrl+V" onClick={()=>void pasteCopied()} disabled={!clipboardRef.current.length}>↧</button>
             <button title="Удалить · Delete" onClick={()=>void deleteSelected()} disabled={!selected.length}>⌫</button>
           </div>
           <div className="wb-color-strip" aria-label="Цвет объектов">{COLORS.slice(0,8).map(color=><button key={color} title={"Цвет "+color} className={activeColor===color?"active":""} style={{background:color}} onClick={()=>{setActiveColor(color);if(selected.length)updateSelected({color});}}/>)}</div>
