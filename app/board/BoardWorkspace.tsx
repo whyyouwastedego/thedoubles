@@ -21,7 +21,7 @@ type Box = { x:number; y:number; w:number; h:number };
 
 const LOCAL_KEY = "the-double-miro-board-v2";
 const COLORS = ["#F9E58A","#F7B8B8","#FFD4A8","#C7E9C0","#B8E6F5","#D5C8FA","#F2C6E8","#F4F5F6","#343A40"];
-type BoardIconName = "select"|"hand"|"note"|"text"|"rect"|"ellipse"|"diamond"|"connector"|"pen"|"frame"|"checklist"|"comment"|"sticker"|"image"|"template"|"settings"|"panelClose"|"panelOpen"|"chat"|"download"|"upload"|"share"|"undo"|"redo"|"duplicate"|"copy"|"paste"|"delete"|"fit"|"grid"|"zoomOut"|"zoomIn"|"close"|"alignLeft"|"alignCenter"|"alignRight";
+type BoardIconName = "select"|"hand"|"note"|"text"|"rect"|"ellipse"|"diamond"|"connector"|"pen"|"frame"|"checklist"|"comment"|"sticker"|"image"|"template"|"settings"|"panelClose"|"panelOpen"|"chat"|"download"|"upload"|"share"|"undo"|"redo"|"duplicate"|"copy"|"paste"|"delete"|"fit"|"grid"|"zoomOut"|"zoomIn"|"close"|"alignLeft"|"alignCenter"|"alignRight"|"plus";
 
 function BoardIcon({name,size=18}:{name:BoardIconName;size?:number}){
   const shapes:Record<BoardIconName,ReactNode>={
@@ -60,7 +60,8 @@ function BoardIcon({name,size=18}:{name:BoardIconName;size?:number}){
     close:<path d="m6 6 12 12M18 6 6 18"/>,
     alignLeft:<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>,
     alignCenter:<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>,
-    alignRight:<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>
+    alignRight:<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>,
+    plus:<path d="M12 5v14M5 12h14"/>
   };
   return <svg className="wb-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shapes[name]}</svg>;
 }
@@ -865,7 +866,7 @@ export default function BoardWorkspace(){
 
     {mode==="online"&&<div className="wb-boardbar">
       <div className="wb-board-select"><span>ДОСКА</span><select value={boardId||""} onChange={event=>{setBoardId(event.target.value||null);window.history.replaceState(null,"","/board?mode=shared&board="+encodeURIComponent(event.target.value));}}><option value="">Выбери доску</option>{boards.map(board=><option key={board.id} value={board.id}>{board.name}{board.owner_id===userId?" · владелец":""}</option>)}</select></div>
-      <div className="wb-create-board"><input value={boardName} onChange={event=>setBoardName(event.target.value)} onKeyDown={event=>{if(event.key==="Enter")void createBoard();}} placeholder="Название новой доски"/><button onClick={()=>void createBoard()} disabled={saving}><BoardIcon name="zoomIn" size={14}/>Создать доску</button></div>
+      <div className="wb-create-board"><input value={boardName} onChange={event=>setBoardName(event.target.value)} onKeyDown={event=>{if(event.key==="Enter")void createBoard();}} placeholder="Название новой доски"/><button onClick={()=>void createBoard()} disabled={saving}><BoardIcon name="plus" size={14}/>Создать доску</button></div>
       {boardId&&isOwner&&<div className="wb-invite"><input value={inviteName} onChange={event=>setInviteName(event.target.value)} onKeyDown={event=>{if(event.key==="Enter")void inviteMember();}} placeholder="@username"/><button onClick={()=>void inviteMember()} disabled={saving||!inviteName.trim()}>Пригласить</button></div>}
       {boardId&&<span className="wb-member-count">{onlineIds.length} в сети · {members.length} участников</span>}
     </div>}
