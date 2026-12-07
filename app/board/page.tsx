@@ -143,6 +143,7 @@ function BoardWorkspace() {
   const changedRef = useRef(false);
   const remoteRefreshPendingRef = useRef(false);
   const remoteRefreshTimerRef = useRef<ReturnType<typeof setTimeout>|null>(null);
+  const boardSyncChannelRef = useRef<{send:(payload:{type:"broadcast";event:string;payload?:Record<string,unknown>})=>Promise<unknown>}|null>(null);
   const lastTextClickRef = useRef<{id:string;at:number}|null>(null);
   const historyRef = useRef<Item[][]>([]);
   const futureRef = useRef<Item[][]>([]);
@@ -252,7 +253,10 @@ function BoardWorkspace() {
   useEffect(()=>{setLoading(true);setSelected(null);historyRef.current=[];futureRef.current=[];void refresh();},[refresh]);
   useEffect(()=>{
     if(mode!=="online"||!boardId||!supabase)return;
-    const channel=supabase.channel("miro-sync-"+boardId)
+    const channel=supabase.channel("miro-sync-"+boardId);
+    boardSyncChannelRef.current=channel;
+    channel
+      .on("broadcast",{event:"clear"},()=>{remoteRefreshPendingRef.current=false;void refresh();})
       .on("postgres_changes",{event:"*",schema:"public",table:"board_items",filter:"board_id=eq."+boardId},()=>{
         if(dragRef.current||resizeRef.current||draft||editingId){remoteRefreshPendingRef.current=true;return;}
         if(remoteRefreshTimerRef.current)window.clearTimeout(remoteRefreshTimerRef.current);
@@ -263,7 +267,7 @@ function BoardWorkspace() {
           .eq("board_id",boardId).order("created_at",{ascending:true}).limit(100);
         setMessages((data||[]) as BoardMessage[]);
       }).subscribe();
-    return()=>{if(remoteRefreshTimerRef.current){window.clearTimeout(remoteRefreshTimerRef.current);remoteRefreshTimerRef.current=null;}void supabase!.removeChannel(channel);};
+    return()=>{if(remoteRefreshTimerRef.current){window.clearTimeout(remoteRefreshTimerRef.current);remoteRefreshTimerRef.current=null;}if(boardSyncChannelRef.current===channel)boardSyncChannelRef.current=null;void supabase!.removeChannel(channel);};
   },[mode,boardId,refresh,draft,editingId]);
 
   useEffect(()=>{
@@ -775,6 +779,7 @@ function BoardWorkspace() {
       const {error}=await supabase.rpc("clear_board_items",{p_board_id:boardId});
       setSaving(false);
       if(error){setNotice("Не удалось очистить общую доску: "+error.message);return;}
+      await boardSyncChannelRef.current?.send({type:"broadcast",event:"clear",payload:{}});
     }
     itemsRef.current=[];setItems([]);setSelected(null);setEditingId(null);setDraft(null);
     setNotice(mode==="online"?"Общая доска очищена":"Личная доска очищена");
