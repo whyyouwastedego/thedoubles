@@ -3977,3 +3977,71 @@ input[type="checkbox"]:focus-visible,
   }
   .miro-right-panel-notes .board-note-editor textarea{min-height:145px!important}
 }
+
+
+/* Definitive flat VK-style checkbox, including profile privacy and group invite. */
+input[type="checkbox"],
+.chat-group-picks input[type="checkbox"],
+.profile-message-privacy input[type="checkbox"]{
+  -webkit-appearance:none!important;
+  appearance:none!important;
+  box-sizing:border-box!important;
+  display:inline-grid!important;
+  place-items:center!important;
+  width:16px!important;
+  height:16px!important;
+  min-width:16px!important;
+  flex:0 0 16px!important;
+  margin:0!important;
+  padding:0!important;
+  border:1px solid var(--line-steel)!important;
+  border-radius:1px!important;
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  box-shadow:none!important;
+  accent-color:transparent!important;
+  cursor:pointer!important;
+  vertical-align:middle!important;
+}
+input[type="checkbox"]::before,
+.chat-group-picks input[type="checkbox"]::before,
+.profile-message-privacy input[type="checkbox"]::before{
+  content:""!important;
+  display:block!important;
+  width:8px!important;
+  height:4px!important;
+  margin-top:-1px!important;
+  border-left:1.6px solid var(--ink-primary)!important;
+  border-bottom:1.6px solid var(--ink-primary)!important;
+  border-top:0!important;
+  border-right:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  transform:rotate(-45deg) scale(0)!important;
+  transform-origin:center!important;
+}
+input[type="checkbox"]:checked,
+.chat-group-picks input[type="checkbox"]:checked,
+.profile-message-privacy input[type="checkbox"]:checked{
+  border-color:var(--line-steel)!important;
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  box-shadow:none!important;
+}
+input[type="checkbox"]:checked::before,
+.chat-group-picks input[type="checkbox"]:checked::before,
+.profile-message-privacy input[type="checkbox"]:checked::before{
+  transform:rotate(-45deg) scale(1)!important;
+}
+input[type="checkbox"]:focus-visible,
+.chat-group-picks input[type="checkbox"]:focus-visible,
+.profile-message-privacy input[type="checkbox"]:focus-visible{
+  outline:1px solid var(--line-steel)!important;
+  outline-offset:2px!important;
+  box-shadow:none!important;
+}
+.profile-message-privacy input[type="checkbox"]{
+  margin-top:2px!important;
+}
