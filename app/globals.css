@@ -4249,3 +4249,18 @@ input[type="checkbox"]:focus-visible,
 @media(max-width:760px){
  .chat-layout.has-active .chat-window{height:calc(100dvh - 190px)!important;max-height:calc(100dvh - 190px)!important}
 }
+
+
+/* Board drag must be frame-synchronous: never animate SVG transforms while pointer is held. */
+.miro-canvas [data-item]{
+  transition:none!important;
+  animation:none!important;
+}
+.miro-canvas [data-item].miro-object-selected{
+  will-change:transform;
+}
+.miro-canvas.is-dragging,
+.miro-canvas.is-dragging *{
+  cursor:grabbing!important;
+  user-select:none!important;
+}
