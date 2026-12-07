@@ -132,8 +132,11 @@ function BoardWorkspace() {
   const [imageBusy,setImageBusy] = useState(false);
   const itemsRef = useRef<Item[]>([]);
   const svgRef = useRef<SVGSVGElement>(null);
-  const dragRef = useRef<{id:string;startX:number;startY:number;originX:number;originY:number;currentX:number;currentY:number}|null>(null);
-  const resizeRef = useRef<{id:string;startX:number;startY:number;w:number;h:number;currentW:number;currentH:number}|null>(null);
+  const pointerMapRef = useRef<{left:number;top:number;scale:number;offsetX:number;offsetY:number;originX:number;originY:number}|null>(null);
+  const connectedLinksRef = useRef<{lines:SVGLineElement[];other:Item;activeIsFrom:boolean}[]>([]);
+  const connectionPreviewLineRef = useRef<SVGLineElement|null>(null);
+  const dragRef = useRef<{id:string;item:Item;startX:number;startY:number;originX:number;originY:number;currentX:number;currentY:number}|null>(null);
+  const resizeRef = useRef<{id:string;item:Item;startX:number;startY:number;w:number;h:number;currentW:number;currentH:number}|null>(null);
   const panRef = useRef<{clientX:number;clientY:number;x:number;y:number;currentX:number;currentY:number;scale:number}|null>(null);
   const changedRef = useRef(false);
   const lastTextClickRef = useRef<{id:string;at:number}|null>(null);
@@ -332,14 +335,38 @@ function BoardWorkspace() {
   }
 
   function canvasPoint(event:PointerEvent<SVGSVGElement>){
-    const rect=event.currentTarget.getBoundingClientRect();
-    const width=2400/zoom,height=1500/zoom;
-    const scale=Math.min(rect.width/width,rect.height/height);
-    const offsetX=(rect.width-width*scale)/2,offsetY=(rect.height-height*scale)/2;
-    return {x:origin.x+(event.clientX-rect.left-offsetX)/scale,y:origin.y+(event.clientY-rect.top-offsetY)/scale};
+    let map=pointerMapRef.current;
+    if(!map){
+      const rect=event.currentTarget.getBoundingClientRect();
+      const width=2400/zoom,height=1500/zoom;
+      const scale=Math.min(rect.width/width,rect.height/height);
+      map={left:rect.left,top:rect.top,scale,offsetX:(rect.width-width*scale)/2,offsetY:(rect.height-height*scale)/2,originX:origin.x,originY:origin.y};
+      pointerMapRef.current=map;
+    }
+    return {x:map.originX+(event.clientX-map.left-map.offsetX)/map.scale,y:map.originY+(event.clientY-map.top-map.offsetY)/map.scale};
+  }
+
+  function captureConnectedLinks(activeId:string){
+    const groups=svgRef.current?.querySelectorAll<SVGGElement>("[data-connector-from][data-connector-to]");
+    const next:{lines:SVGLineElement[];other:Item;activeIsFrom:boolean}[]=[];
+    if(groups){
+      for(const group of Array.from(groups)){
+        const fromId=group.getAttribute("data-connector-from");
+        const toId=group.getAttribute("data-connector-to");
+        const activeIsFrom=fromId===activeId;
+        if(!activeIsFrom&&toId!==activeId)continue;
+        const otherId=activeIsFrom?toId:fromId;
+        const other=itemsRef.current.find(item=>item.id===otherId);
+        if(!other)continue;
+        const lines=Array.from(group.querySelectorAll<SVGLineElement>("line"));
+        if(lines.length)next.push({lines,other,activeIsFrom});
+      }
+    }
+    connectedLinksRef.current=next;
   }
 
   function pointerDown(event:PointerEvent<SVGSVGElement>){
+    pointerMapRef.current=null;
     if(tool==="hand"||(event.button===1)){
       lastTextClickRef.current=null;
       const rect=event.currentTarget.getBoundingClientRect();
@@ -362,7 +389,7 @@ function BoardWorkspace() {
     const resizeId=resizeEl?.getAttribute("data-resize-id");
     if(tool==="select"&&resizeId){
       const item=itemsRef.current.find(value=>value.id===resizeId);
-      if(item){historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(value=>({...value}))];futureRef.current=[];setSelected(resizeId);resizeRef.current={id:resizeId,startX:point.x,startY:point.y,w:item.w,h:item.h,currentW:item.w,currentH:item.h};event.currentTarget.setPointerCapture(event.pointerId);}
+      if(item){historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(value=>({...value}))];futureRef.current=[];setSelected(resizeId);captureConnectedLinks(resizeId);resizeRef.current={id:resizeId,item,startX:point.x,startY:point.y,w:item.w,h:item.h,currentW:item.w,currentH:item.h};event.currentTarget.setPointerCapture(event.pointerId);}
       return;
     }
     const itemEl=target.closest("[data-item]") as SVGElement|null;
@@ -411,7 +438,8 @@ function BoardWorkspace() {
         if(event.shiftKey){setSelected(itemId);return;}
         historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(value=>({...value}))];futureRef.current=[];
         setSelected(itemId);
-        dragRef.current={id:itemId,startX:point.x,startY:point.y,originX:item.x,originY:item.y,currentX:item.x,currentY:item.y};
+        captureConnectedLinks(itemId);
+        dragRef.current={id:itemId,item,startX:point.x,startY:point.y,originX:item.x,originY:item.y,currentX:item.x,currentY:item.y};
         changedRef.current=false;event.currentTarget.setPointerCapture(event.pointerId);
       }
       return;
@@ -432,30 +460,22 @@ function BoardWorkspace() {
     }
   }
 
-  function updateConnectorGeometry(activeId:string,dx:number,dy:number,width?:number,height?:number){
-    const svg=svgRef.current;
-    if(!svg)return;
-    const groups=svg.querySelectorAll<SVGGElement>("[data-connector-from][data-connector-to]");
-    groups.forEach(group=>{
-      const fromId=group.getAttribute("data-connector-from");
-      const toId=group.getAttribute("data-connector-to");
-      const from=itemsRef.current.find(item=>item.id===fromId);
-      const to=itemsRef.current.find(item=>item.id===toId);
-      if(!from||!to)return;
-      const adjust=(item:Item):Item=>item.id!==activeId?item:{...item,x:item.x+dx,y:item.y+dy,w:width??item.w,h:height??item.h};
-      const nextFrom=adjust(from),nextTo=adjust(to);
-      const vx=nextTo.x+nextTo.w/2-(nextFrom.x+nextFrom.w/2);
-      const vy=nextTo.y+nextTo.h/2-(nextFrom.y+nextFrom.h/2);
+  function updateConnectorGeometry(active:Item){
+    for(const link of connectedLinksRef.current){
+      const from=link.activeIsFrom?active:link.other;
+      const to=link.activeIsFrom?link.other:active;
+      const vx=to.x+to.w/2-(from.x+from.w/2);
+      const vy=to.y+to.h/2-(from.y+from.h/2);
       const length=Math.hypot(vx,vy)||1,ux=vx/length,uy=vy/length;
-      const start=connectorBoundary(nextFrom,ux,uy,4);
-      const end=connectorBoundary(nextTo,-ux,-uy,4);
-      group.querySelectorAll("line").forEach(line=>{
+      const start=connectorBoundary(from,ux,uy,4);
+      const end=connectorBoundary(to,-ux,-uy,4);
+      for(const line of link.lines){
         line.setAttribute("x1",String(start.x));
         line.setAttribute("y1",String(start.y));
         line.setAttribute("x2",String(end.x));
         line.setAttribute("y2",String(end.y));
-      });
-    });
+      }
+    }
   }
 
   function pointerMove(event:PointerEvent<SVGSVGElement>){
@@ -467,7 +487,7 @@ function BoardWorkspace() {
       return;
     }
     const point=canvasPoint(event);
-    if(connectionDragRef.current){setConnectionPreview(point);return;}
+    if(connectionDragRef.current){const line=connectionPreviewLineRef.current;if(line){line.setAttribute("x2",String(point.x));line.setAttribute("y2",String(point.y));}return;}
     if(draft)setDraft(current=>current?{...current,points:[...(current.points||[]),{x:point.x-current.x,y:point.y-current.y}]}:current);
     if(dragRef.current){
       const drag=dragRef.current;
@@ -475,7 +495,7 @@ function BoardWorkspace() {
       drag.currentY=drag.originY+(point.y-drag.startY);
       const group=svgRef.current?.querySelector<SVGGElement>('[data-item="'+drag.id+'"]');
       group?.setAttribute("transform","translate("+(drag.currentX-drag.originX)+" "+(drag.currentY-drag.originY)+")");
-      updateConnectorGeometry(drag.id,drag.currentX-drag.originX,drag.currentY-drag.originY);
+      updateConnectorGeometry({...drag.item,x:drag.currentX,y:drag.currentY});
       changedRef.current=true;
     }
     if(resizeRef.current){
@@ -488,15 +508,17 @@ function BoardWorkspace() {
         const sx=resize.currentW/resize.w,sy=resize.currentH/resize.h;
         group.setAttribute("transform","translate("+item.x+" "+item.y+") scale("+sx+" "+sy+") translate("+(-item.x)+" "+(-item.y)+")");
       }
-      updateConnectorGeometry(resize.id,0,0,resize.currentW,resize.currentH);
+      updateConnectorGeometry({...resize.item,w:resize.currentW,h:resize.currentH});
       changedRef.current=true;
     }
   }
 
     async function pointerUp(event:PointerEvent<SVGSVGElement>){
+    pointerMapRef.current=null;
     if(panRef.current){
       const pan=panRef.current;panRef.current=null;
       setOrigin({x:pan.currentX,y:pan.currentY});
+      connectedLinksRef.current=[];
       return;
     }
     if(connectionDragRef.current){
@@ -508,7 +530,7 @@ function BoardWorkspace() {
         const connector:Item={id:crypto.randomUUID(),kind:"connector",x:0,y:0,w:0,h:0,color:"#65758b",fromId,toId};
         await commit([...itemsRef.current,connector]);setSelected(connector.id);
       }
-      setConnectionStart(null);setConnectionPreview(null);return;
+      setConnectionStart(null);setConnectionPreview(null);connectedLinksRef.current=[];return;
     }
     if(draft){
       const next=[...itemsRef.current,draft];itemsRef.current=next;setItems(next);setDraft(null);
@@ -534,6 +556,7 @@ function BoardWorkspace() {
         setItems(next);
         await persist(next);
       }
+      connectedLinksRef.current=[];
     }
   }
 
@@ -787,7 +810,7 @@ function BoardWorkspace() {
                 {item.kind==="image"&&<g><rect x={item.x} y={item.y} width={item.w} height={item.h} rx="4" fill="#fff" stroke="#d1d8df" strokeWidth="2"/>{item.imageUrl&&<image href={item.imageUrl} x={item.x+4} y={item.y+4} width={item.w-8} height={item.h-8} preserveAspectRatio="xMidYMid meet" pointerEvents="none"/>}</g>}
                 {selected===item.id&&<g><rect x={item.x-4} y={item.y-4} width={item.w+8} height={item.h+8} rx="5" fill="none" stroke="#2775e8" strokeWidth="2" strokeDasharray="7 4"/><rect data-resize-id={item.id} x={item.x+item.w-9} y={item.y+item.h-9} width="18" height="18" rx="4" fill="#2775e8" stroke="#fff" strokeWidth="2" style={{cursor:"nwse-resize"}}/>{[[item.x+item.w/2,item.y-5],[item.x+item.w+5,item.y+item.h/2],[item.x+item.w/2,item.y+item.h+5],[item.x-5,item.y+item.h/2]].map(([cx,cy],index)=><circle key={index} data-connect-id={item.id} cx={cx} cy={cy} r="7" fill="#fff" stroke="#2775e8" strokeWidth="3" style={{cursor:"crosshair"}}/> )}</g>}
               </g>)}
-              {connectionStart&&connectionPreview&&(()=>{const from=items.find(value=>value.id===connectionStart);return from?<line x1={from.x+from.w/2} y1={from.y+from.h/2} x2={connectionPreview.x} y2={connectionPreview.y} stroke="#2775e8" strokeWidth="3" strokeDasharray="8 6" pointerEvents="none"/>:null})()}
+              {connectionStart&&connectionPreview&&(()=>{const from=items.find(value=>value.id===connectionStart);return from?<line ref={connectionPreviewLineRef} x1={from.x+from.w/2} y1={from.y+from.h/2} x2={connectionPreview.x} y2={connectionPreview.y} stroke="#2775e8" strokeWidth="3" strokeDasharray="8 6" pointerEvents="none"/>:null})()}
               {draft&&<polyline points={(draft.points||[]).map(point=>(draft.x+point.x)+","+(draft.y+point.y)).join(" ")} fill="none" stroke={draft.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>}
             </svg>}
             {connectionStart&&<div className="miro-hint-banner">Выбери второй объект, чтобы соединить их стрелкой <button onClick={()=>setConnectionStart(null)}>Отмена</button></div>}
