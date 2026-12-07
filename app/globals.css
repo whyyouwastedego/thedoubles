@@ -4101,3 +4101,43 @@ input[type="checkbox"]:focus-visible,
   flex-basis:11px!important;
   margin-left:3px!important;
 }
+
+
+/* Conversation list avatars: fixed circular frame, image cannot escape or shift. */
+.chat-person.chat-conversation{
+  display:flex!important;
+  align-items:center!important;
+}
+.chat-person.chat-conversation .chat-avatar{
+  position:relative!important;
+  display:grid!important;
+  place-items:center!important;
+  flex:0 0 43px!important;
+  width:43px!important;
+  min-width:43px!important;
+  height:43px!important;
+  min-height:43px!important;
+  padding:0!important;
+  border-radius:50%!important;
+  overflow:hidden!important;
+  isolation:isolate;
+}
+.chat-person.chat-conversation .chat-avatar img{
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:100%!important;
+  max-width:none!important;
+  min-height:100%!important;
+  max-height:none!important;
+  object-fit:cover!important;
+  object-position:center!important;
+  border-radius:50%!important;
+}
+.chat-person.chat-conversation .chat-avatar .presence-dot{
+  right:0!important;
+  bottom:0!important;
+  z-index:2!important;
+}
