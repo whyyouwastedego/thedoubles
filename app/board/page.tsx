@@ -132,9 +132,9 @@ function BoardWorkspace() {
   const [imageBusy,setImageBusy] = useState(false);
   const itemsRef = useRef<Item[]>([]);
   const svgRef = useRef<SVGSVGElement>(null);
-  const dragRef = useRef<{id:string;startX:number;startY:number;originX:number;originY:number}|null>(null);
-  const resizeRef = useRef<{id:string;startX:number;startY:number;w:number;h:number}|null>(null);
-  const panRef = useRef<{clientX:number;clientY:number;x:number;y:number}|null>(null);
+  const dragRef = useRef<{id:string;startX:number;startY:number;originX:number;originY:number;currentX:number;currentY:number}|null>(null);
+  const resizeRef = useRef<{id:string;startX:number;startY:number;w:number;h:number;currentW:number;currentH:number}|null>(null);
+  const panRef = useRef<{clientX:number;clientY:number;x:number;y:number;currentX:number;currentY:number;scale:number}|null>(null);
   const changedRef = useRef(false);
   const lastTextClickRef = useRef<{id:string;at:number}|null>(null);
   const historyRef = useRef<Item[][]>([]);
@@ -342,7 +342,9 @@ function BoardWorkspace() {
   function pointerDown(event:PointerEvent<SVGSVGElement>){
     if(tool==="hand"||(event.button===1)){
       lastTextClickRef.current=null;
-      panRef.current={clientX:event.clientX,clientY:event.clientY,x:origin.x,y:origin.y};
+      const rect=event.currentTarget.getBoundingClientRect();
+      const scale=Math.min(rect.width/(2400/zoom),rect.height/(1500/zoom));
+      panRef.current={clientX:event.clientX,clientY:event.clientY,x:origin.x,y:origin.y,currentX:origin.x,currentY:origin.y,scale};
       event.currentTarget.setPointerCapture(event.pointerId);return;
     }
     const point=canvasPoint(event);
@@ -360,7 +362,7 @@ function BoardWorkspace() {
     const resizeId=resizeEl?.getAttribute("data-resize-id");
     if(tool==="select"&&resizeId){
       const item=itemsRef.current.find(value=>value.id===resizeId);
-      if(item){historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(value=>({...value}))];futureRef.current=[];setSelected(resizeId);resizeRef.current={id:resizeId,startX:point.x,startY:point.y,w:item.w,h:item.h};event.currentTarget.setPointerCapture(event.pointerId);}
+      if(item){historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(value=>({...value}))];futureRef.current=[];setSelected(resizeId);resizeRef.current={id:resizeId,startX:point.x,startY:point.y,w:item.w,h:item.h,currentW:item.w,currentH:item.h};event.currentTarget.setPointerCapture(event.pointerId);}
       return;
     }
     const itemEl=target.closest("[data-item]") as SVGElement|null;
@@ -409,7 +411,7 @@ function BoardWorkspace() {
         if(event.shiftKey){setSelected(itemId);return;}
         historyRef.current=[...historyRef.current.slice(-39),itemsRef.current.map(value=>({...value}))];futureRef.current=[];
         setSelected(itemId);
-        dragRef.current={id:itemId,startX:point.x,startY:point.y,originX:item.x,originY:item.y};
+        dragRef.current={id:itemId,startX:point.x,startY:point.y,originX:item.x,originY:item.y,currentX:item.x,currentY:item.y};
         changedRef.current=false;event.currentTarget.setPointerCapture(event.pointerId);
       }
       return;
@@ -432,9 +434,10 @@ function BoardWorkspace() {
 
   function pointerMove(event:PointerEvent<SVGSVGElement>){
     if(panRef.current){
-      const rect=event.currentTarget.getBoundingClientRect();
-      const scale=Math.min(rect.width/(2400/zoom),rect.height/(1500/zoom));
-      setOrigin({x:panRef.current.x-(event.clientX-panRef.current.clientX)/scale,y:panRef.current.y-(event.clientY-panRef.current.clientY)/scale});
+      const pan=panRef.current;
+      pan.currentX=pan.x-(event.clientX-pan.clientX)/pan.scale;
+      pan.currentY=pan.y-(event.clientY-pan.clientY)/pan.scale;
+      svgRef.current?.setAttribute("viewBox",pan.currentX+" "+pan.currentY+" "+2400/zoom+" "+1500/zoom);
       return;
     }
     const point=canvasPoint(event);
@@ -442,18 +445,32 @@ function BoardWorkspace() {
     if(draft)setDraft(current=>current?{...current,points:[...(current.points||[]),{x:point.x-current.x,y:point.y-current.y}]}:current);
     if(dragRef.current){
       const drag=dragRef.current;
-      const next=itemsRef.current.map(item=>item.id===drag.id?{...item,x:drag.originX+(point.x-drag.startX),y:drag.originY+(point.y-drag.startY)}:item);
-      itemsRef.current=next;setItems(next);changedRef.current=true;
+      drag.currentX=drag.originX+(point.x-drag.startX);
+      drag.currentY=drag.originY+(point.y-drag.startY);
+      const group=svgRef.current?.querySelector<SVGGElement>('[data-item="'+drag.id+'"]');
+      group?.setAttribute("transform","translate("+(drag.currentX-drag.originX)+" "+(drag.currentY-drag.originY)+")");
+      changedRef.current=true;
     }
     if(resizeRef.current){
       const resize=resizeRef.current;
-      const next=itemsRef.current.map(item=>item.id===resize.id?{...item,w:Math.max(70,resize.w+(point.x-resize.startX)),h:Math.max(55,resize.h+(point.y-resize.startY))}:item);
-      itemsRef.current=next;setItems(next);changedRef.current=true;
+      resize.currentW=Math.max(70,resize.w+(point.x-resize.startX));
+      resize.currentH=Math.max(55,resize.h+(point.y-resize.startY));
+      const item=itemsRef.current.find(value=>value.id===resize.id);
+      const group=svgRef.current?.querySelector<SVGGElement>('[data-item="'+resize.id+'"]');
+      if(item&&group){
+        const sx=resize.currentW/resize.w,sy=resize.currentH/resize.h;
+        group.setAttribute("transform","translate("+item.x+" "+item.y+") scale("+sx+" "+sy+") translate("+(-item.x)+" "+(-item.y)+")");
+      }
+      changedRef.current=true;
     }
   }
 
-  async function pointerUp(event:PointerEvent<SVGSVGElement>){
-    if(panRef.current){panRef.current=null;return;}
+    async function pointerUp(event:PointerEvent<SVGSVGElement>){
+    if(panRef.current){
+      const pan=panRef.current;panRef.current=null;
+      setOrigin({x:pan.currentX,y:pan.currentY});
+      return;
+    }
     if(connectionDragRef.current){
       const fromId=connectionDragRef.current;
       connectionDragRef.current=null;
@@ -471,8 +488,24 @@ function BoardWorkspace() {
       await persist(next);
     }
     if(dragRef.current||resizeRef.current){
+      const drag=dragRef.current;
+      const resize=resizeRef.current;
       dragRef.current=null;resizeRef.current=null;
-      if(changedRef.current){changedRef.current=false;await persist(itemsRef.current);}
+      if(changedRef.current){
+        changedRef.current=false;
+        let next=itemsRef.current;
+        if(drag){
+          next=next.map(item=>item.id===drag.id?{...item,x:drag.currentX,y:drag.currentY}:item);
+          svgRef.current?.querySelector<SVGGElement>('[data-item="'+drag.id+'"]')?.removeAttribute("transform");
+        }
+        if(resize){
+          next=next.map(item=>item.id===resize.id?{...item,w:resize.currentW,h:resize.currentH}:item);
+          svgRef.current?.querySelector<SVGGElement>('[data-item="'+resize.id+'"]')?.removeAttribute("transform");
+        }
+        itemsRef.current=next;
+        setItems(next);
+        await persist(next);
+      }
     }
   }
 
