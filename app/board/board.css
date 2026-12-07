@@ -1,5 +1,5 @@
 
-.wb-shell{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;min-width:0;min-height:0;background:#f7f8fa;color:#26313d;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}
+.wb-shell{position:fixed;inset:0 0 0 226px;z-index:90;display:flex;flex-direction:column;min-width:0;min-height:0;background:#f7f8fa;color:#26313d;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}
 .wb-shell *{box-sizing:border-box}
 .wb-topbar{height:62px;flex:0 0 62px;display:flex;align-items:center;gap:16px;padding:0 18px;background:#fff;border-bottom:1px solid #e6e9ed;z-index:5}
 .wb-brand{display:flex;align-items:center;justify-content:center;min-width:42px;text-decoration:none}
@@ -181,3 +181,34 @@
 .wb-text-format{display:flex;align-items:center;gap:4px;margin:-1px 0 8px}
 .wb-text-format button{min-width:27px;height:27px;padding:0 6px;border:1px solid #e5e9ee;border-radius:5px;background:#fff;color:#566373;font-size:10px;font-weight:650;cursor:pointer}
 .wb-text-format button:hover,.wb-text-format button.active{border-color:#cbdcf0;background:#edf4ff;color:#2867b6}
+
+/* Keep the board canvas inside the space left by the global app navigation. */
+body.board-page-sidebar-collapsed .app-sidebar{
+ transform:translateX(-100%)!important;
+ visibility:hidden!important;
+ pointer-events:none!important;
+}
+body.board-page-sidebar-collapsed .app-main{margin-left:0!important}
+.wb-shell.wb-fullscreen,
+.wb-shell:fullscreen{
+ inset:0!important;
+ width:100vw!important;
+ height:100vh!important;
+ z-index:200!important;
+ border-radius:0!important;
+}
+.wb-sidebar-toggle{width:31px;min-width:31px;padding:0;font-size:17px;line-height:1}
+.wb-fullscreen-toggle{white-space:nowrap}
+.wb-topbar{min-width:0}
+@media(max-width:760px){
+ .wb-shell{left:0!important}
+ body.board-page-sidebar-collapsed .app-sidebar{display:none!important}
+ .wb-sidebar-toggle{min-width:29px;width:29px;padding:0 5px}
+ .wb-fullscreen-toggle{font-size:9px;padding:0 7px}
+}
+@media(max-width:430px){
+ .wb-doc{display:none}
+ .wb-mode-switch{margin-left:2px}
+ .wb-top-actions{gap:3px}
+ .wb-fullscreen-toggle{max-width:75px;white-space:normal;line-height:1.1}
+}
