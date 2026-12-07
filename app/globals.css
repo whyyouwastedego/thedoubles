@@ -4264,3 +4264,10 @@ input[type="checkbox"]:focus-visible,
   cursor:grabbing!important;
   user-select:none!important;
 }
+
+
+/* Clear-all control for the investigation board */
+.miro-toolbar-group button.miro-clear-board{color:#a33d3d;border:1px solid #f0d5d5;background:#fffafa;margin-left:4px}
+.miro-toolbar-group button.miro-clear-board:hover{color:#8f2929;background:#fff0f0;border-color:#e8bcbc}
+.miro-toolbar-group button.miro-clear-board:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:760px){.miro-toolbar-group button.miro-clear-board{padding:0 6px;font-size:11px}}
