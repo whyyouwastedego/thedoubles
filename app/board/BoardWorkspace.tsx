@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type FormEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type FormEvent, type ReactNode } from "react";
 import { supabase } from "../../lib/supabase";
 import DoubleLogo from "../../components/brand/DoubleLogo";
 import "./board.css";
@@ -21,20 +21,64 @@ type Box = { x:number; y:number; w:number; h:number };
 
 const LOCAL_KEY = "the-double-miro-board-v2";
 const COLORS = ["#F9E58A","#F7B8B8","#FFD4A8","#C7E9C0","#B8E6F5","#D5C8FA","#F2C6E8","#F4F5F6","#343A40"];
-const TOOLS: {id:Tool;label:string;key:string;icon:string}[] = [
-  {id:"select",label:"Выбор",key:"V",icon:"↖"},
-  {id:"hand",label:"Рука",key:"H",icon:"✋"},
-  {id:"note",label:"Стикер",key:"N",icon:"▧"},
-  {id:"text",label:"Текст",key:"T",icon:"T"},
-  {id:"rect",label:"Прямоугольник",key:"R",icon:"▭"},
-  {id:"ellipse",label:"Эллипс",key:"O",icon:"◯"},
-  {id:"diamond",label:"Ромб",key:"D",icon:"◇"},
-  {id:"connector",label:"Связь",key:"C",icon:"↗"},
-  {id:"pen",label:"Рисование",key:"P",icon:"✎"},
-  {id:"frame",label:"Фрейм",key:"F",icon:"▣"},
-  {id:"checklist",label:"Список",key:"L",icon:"☷"},
-  {id:"comment",label:"Комментарий",key:"M",icon:"◉"},
-  {id:"sticker",label:"Стикер",key:"S",icon:"⭐"}
+type BoardIconName = "select"|"hand"|"note"|"text"|"rect"|"ellipse"|"diamond"|"connector"|"pen"|"frame"|"checklist"|"comment"|"sticker"|"image"|"template"|"settings"|"panelClose"|"panelOpen"|"chat"|"download"|"upload"|"share"|"undo"|"redo"|"duplicate"|"copy"|"paste"|"delete"|"fit"|"grid"|"zoomOut"|"zoomIn"|"close"|"alignLeft"|"alignCenter"|"alignRight";
+
+function BoardIcon({name,size=18}:{name:BoardIconName;size?:number}){
+  const shapes:Record<BoardIconName,ReactNode>={
+    select:<path d="M5 3.5v16l4.2-4.2 2.8 5.9 2.4-1.1-2.8-5.8h6.1L5 3.5Z"/>,
+    hand:<path d="M8 12V5.8a1.5 1.5 0 0 1 3 0V11 4.8a1.5 1.5 0 0 1 3 0V11 6.2a1.5 1.5 0 0 1 3 0v6.2l.8-1.1a1.7 1.7 0 0 1 2.8 1.8l-3.1 5.1a4 4 0 0 1-3.4 1.8h-2.3a4 4 0 0 1-3-1.4l-3-3.6A1.7 1.7 0 0 1 8 12Z"/>,
+    note:<><path d="M5 3.5h9l5 5v12H5z"/><path d="M14 3.5v5h5M8 13h8M8 17h6"/></>,
+    text:<><path d="M4 6V4h16v2M12 4v16M8.5 20h7"/></>,
+    rect:<rect x="4" y="5" width="16" height="14" rx="1.8"/>,
+    ellipse:<circle cx="12" cy="12" r="8"/>,
+    diamond:<path d="m12 3 9 9-9 9-9-9 9-9Z"/>,
+    connector:<><path d="M6 18 18 6M10 6h8v8"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/></>,
+    pen:<><path d="m4 20 4.4-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.4 16 4 20Z"/><path d="m14.8 7.2 3 3"/></>,
+    frame:<><rect x="3.5" y="4" width="17" height="16" rx="1.6"/><path d="M3.5 9h17M8 4v5"/></>,
+    checklist:<><rect x="4" y="4" width="5" height="5" rx="1"/><path d="m5.5 6.5 1.2 1.2L9 5.4M12 6.5h8"/><rect x="4" y="14" width="5" height="5" rx="1"/><path d="M12 16.5h8"/></>,
+    comment:<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5a7.5 7.5 0 1 1 17-3Z"/>,
+    sticker:<path d="m12 3 2.6 5.4 6 .9-4.3 4.2 1 6-5.3-2.8-5.3 2.8 1-6-4.3-4.2 6-.9L12 3Z"/>,
+    image:<><rect x="3.5" y="4.5" width="17" height="15" rx="1.8"/><circle cx="9" cy="10" r="1.8"/><path d="m5 17 5-4 3 2 3-3 4 4"/></>,
+    template:<><rect x="3.5" y="4" width="7.5" height="7" rx="1.2"/><rect x="13" y="4" width="7.5" height="7" rx="1.2"/><rect x="3.5" y="13" width="7.5" height="7" rx="1.2"/><rect x="13" y="13" width="7.5" height="7" rx="1.2"/></>,
+    settings:<><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1 1.9-2 2-1.9-1.1a8 8 0 0 1-1.7.7l-.6 2.1h-2.8l-.6-2.1a8 8 0 0 1-1.7-.7l-1.9 1.1-2-2L5.5 15a8 8 0 0 1-.7-1.7L2.7 12.7V10l2.1-.6a8 8 0 0 1 .7-1.7L4.4 5.8l2-2 1.9 1.1a8 8 0 0 1 1.7-.7l.6-2.1h2.8l.6 2.1a8 8 0 0 1 1.7.7l1.9-1.1 2 2-1.1 1.9a8 8 0 0 1 .7 1.7l2.1.6v2.8l-2.1.6a8 8 0 0 1-.7 1.6Z"/></>,
+    panelClose:<><rect x="3.5" y="4" width="17" height="16" rx="1.8"/><path d="M9 4v16M15 9l-3 3 3 3"/></>,
+    panelOpen:<><rect x="3.5" y="4" width="17" height="16" rx="1.8"/><path d="M9 4v16M13 9l3 3-3 3"/></>,
+    chat:<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5a7.5 7.5 0 1 1 17-3Z"/>,
+    download:<><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 17v3h14v-3"/></>,
+    upload:<><path d="M12 16V4m-5 5 5-5 5 5"/><path d="M5 17v3h14v-3"/></>,
+    share:<><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></>,
+    undo:<><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 7 7v2"/></>,
+    redo:<><path d="m15 14 5-5-5-5"/><path d="M20 9h-9a7 7 0 0 0-7 7v2"/></>,
+    duplicate:<><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5a1.5 1.5 0 0 0-1.5-1.5h-9A1.5 1.5 0 0 0 4 5v9A1.5 1.5 0 0 0 5.5 15H8"/></>,
+    copy:<><rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5a1.5 1.5 0 0 0-1.5-1.5h-9A1.5 1.5 0 0 0 4 5v9A1.5 1.5 0 0 0 5.5 15H8"/></>,
+    paste:<><path d="M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/></>,
+    delete:<><path d="M4 7h16M10 11v6m4-6v6"/><path d="m6 7 1 13h10l1-13M9 7V4h6v3"/></>,
+    fit:<><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M9 4v4H5m10-4v4h4M9 20v-4H5m10 4v-4h4"/></>,
+    grid:<><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M9.2 3.5v17m5.6-17v17M3.5 9.2h17m-17 5.6h17"/></>,
+    zoomOut:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M7.5 10.5h6"/></>,
+    zoomIn:<><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M7.5 10.5h6m-3-3v6"/></>,
+    close:<path d="m6 6 12 12M18 6 6 18"/>,
+    alignLeft:<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>,
+    alignCenter:<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>,
+    alignRight:<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>
+  };
+  return <svg className="wb-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shapes[name]}</svg>;
+}
+
+const TOOLS: {id:Tool;label:string;key:string;icon:BoardIconName}[] = [
+  {id:"select",label:"Выбор",key:"V",icon:"select"},
+  {id:"hand",label:"Рука",key:"H",icon:"hand"},
+  {id:"note",label:"Стикер",key:"N",icon:"note"},
+  {id:"text",label:"Текст",key:"T",icon:"text"},
+  {id:"rect",label:"Прямоугольник",key:"R",icon:"rect"},
+  {id:"ellipse",label:"Эллипс",key:"O",icon:"ellipse"},
+  {id:"diamond",label:"Ромб",key:"D",icon:"diamond"},
+  {id:"connector",label:"Связь",key:"C",icon:"connector"},
+  {id:"pen",label:"Рисование",key:"P",icon:"pen"},
+  {id:"frame",label:"Фрейм",key:"F",icon:"frame"},
+  {id:"checklist",label:"Список",key:"L",icon:"checklist"},
+  {id:"comment",label:"Комментарий",key:"M",icon:"comment"},
+  {id:"sticker",label:"Стикер",key:"S",icon:"sticker"}
 ];
 
 function makeId(){return typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2);}
@@ -114,6 +158,9 @@ export default function BoardWorkspace(){
   const [fullscreen,setFullscreen]=useState(false);
 
   const itemsRef=useRef<Item[]>([]);
+  const zoomRef=useRef(zoom);
+  const viewRef=useRef(view);
+  zoomRef.current=zoom;viewRef.current=view;
   const shellRef=useRef<HTMLElement>(null);
   const viewportRef=useRef<HTMLDivElement>(null);
   const sidebarBeforeFullscreenRef=useRef(false);
@@ -170,6 +217,27 @@ export default function BoardWorkspace(){
     });
     observer.observe(node);
     return()=>observer.disconnect();
+  },[]);
+
+  useEffect(()=>{
+    const viewport=viewportRef.current;
+    if(!viewport)return;
+    const onWheel=(event:WheelEvent)=>{
+      const factor=event.deltaMode===1?16:event.deltaMode===2?Math.max(1,viewport.clientHeight):1;
+      const deltaX=event.deltaX*factor,deltaY=event.deltaY*factor;
+      if(event.ctrlKey||event.metaKey){
+        if(event.cancelable)event.preventDefault();
+        const rect=viewport.getBoundingClientRect();
+        zoomAt(zoomRef.current*Math.exp(-deltaY*0.0018),{x:event.clientX-rect.left,y:event.clientY-rect.top});
+      }else{
+        if(event.cancelable)event.preventDefault();
+        const current=viewRef.current;
+        const next={x:current.x-deltaX,y:current.y-deltaY};
+        viewRef.current=next;setView(next);
+      }
+    };
+    viewport.addEventListener("wheel",onWheel,{passive:false});
+    return()=>viewport.removeEventListener("wheel",onWheel);
   },[]);
 
   useEffect(()=>{
@@ -696,15 +764,16 @@ export default function BoardWorkspace(){
     setZoom(nextZoom);setView({x:rect.width/2-(minX+maxX)/2*nextZoom,y:rect.height/2-(minY+maxY)/2*nextZoom});
   }
 
-  function onWheel(event:ReactWheelEvent<HTMLDivElement>){
-    if(!event.ctrlKey&&!event.metaKey){setView(current=>({x:current.x-event.deltaX,y:current.y-event.deltaY}));return;}
-    if(event.cancelable)event.preventDefault();
-    event.preventDefault();
-    const rect=viewportRef.current?.getBoundingClientRect();if(!rect)return;
-    const px=event.clientX-rect.left,py=event.clientY-rect.top;
-    const nextZoom=Math.max(.15,Math.min(2.5,zoom*Math.exp(-event.deltaY*.001)));
-    const worldX=(px-view.x)/zoom,worldY=(py-view.y)/zoom;
-    setView({x:px-worldX*nextZoom,y:py-worldY*nextZoom});setZoom(nextZoom);
+  function zoomAt(requestedZoom:number,anchor?:Point){
+    const nextZoom=Math.max(.15,Math.min(2.5,requestedZoom));
+    const rect=viewportRef.current?.getBoundingClientRect();
+    if(!rect){zoomRef.current=nextZoom;setZoom(nextZoom);return;}
+    const px=anchor?.x??rect.width/2,py=anchor?.y??rect.height/2;
+    const currentZoom=zoomRef.current||1,currentView=viewRef.current;
+    const worldX=(px-currentView.x)/currentZoom,worldY=(py-currentView.y)/currentZoom;
+    const nextView={x:px-worldX*nextZoom,y:py-worldY*nextZoom};
+    zoomRef.current=nextZoom;viewRef.current=nextView;
+    setZoom(nextZoom);setView(nextView);
   }
 
   useEffect(()=>{
@@ -768,22 +837,22 @@ export default function BoardWorkspace(){
   return <main ref={shellRef} className={"wb-shell"+(fullscreen?" wb-fullscreen":"")}>
     <header className="wb-topbar">
       <a className="wb-brand" href="/tools" aria-label="THE DOUBLE"><DoubleLogo style={{height:29,color:"var(--chrome)"}}/></a>
-      <button className="wb-top-button wb-sidebar-toggle" onClick={()=>setSidebarCollapsed(value=>!value)} title={sidebarCollapsed?"Развернуть боковое меню":"Свернуть боковое меню"} aria-label={sidebarCollapsed?"Развернуть боковое меню":"Свернуть боковое меню"}>{sidebarCollapsed?"☰":"‹"}</button>
+      <button className="wb-top-button wb-sidebar-toggle" onClick={()=>setSidebarCollapsed(value=>!value)} title={sidebarCollapsed?"Развернуть боковое меню":"Свернуть боковое меню"} aria-label={sidebarCollapsed?"Развернуть боковое меню":"Свернуть боковое меню"}><BoardIcon name={sidebarCollapsed?"panelOpen":"panelClose"} size={16}/></button>
       <div className="wb-doc"><span>РАБОЧЕЕ ПРОСТРАНСТВО</span><strong>{mode==="online"?(activeBoard?.name||"Совместная доска"):"Личная доска"}</strong></div>
       <div className="wb-mode-switch"><button className={mode==="offline"?"active":""} onClick={()=>{setMode("offline");window.history.replaceState(null,"","/board?mode=local");}}>Личная</button><button className={mode==="online"?"active":""} onClick={()=>{setMode("online");window.history.replaceState(null,"","/board?mode=shared");}}>Общая</button></div>
       {mode==="online"&&boardId&&<div className="wb-presence" title="Участники на доске">{(onlineIds.length?onlineIds:members).slice(0,5).map(id=><span className="wb-avatar" key={id}>{profiles[id]?.avatar_url?<img src={profiles[id].avatar_url} alt=""/>:(profiles[id]?.display_name||"?").slice(0,1).toUpperCase()}</span>)}{members.length>5&&<span className="wb-avatar wb-more">+{members.length-5}</span>}</div>}
       <div className="wb-top-actions">
-        <button className={"wb-top-button"+(panel==="chat"?" active":"")} onClick={()=>setPanel(panel==="chat"?"none":"chat")}>Чат</button>
-        <button className="wb-top-button" onClick={exportBoard}>Экспорт</button>
-        <button className="wb-top-button wb-fullscreen-toggle" onClick={()=>void toggleFullscreen()} title={fullscreen?"Выйти из полноэкранного режима":"Развернуть доску на весь экран"}>{fullscreen?"Свернуть экран":"Во весь экран"} ⛶</button>
-        <label className="wb-top-button wb-import">Импорт<input type="file" accept=".json,application/json" onChange={event=>{void importBoard(event.target.files?.[0]);event.currentTarget.value="";}}/></label>
-        {mode==="online"&&boardId&&<button className="wb-primary" onClick={()=>void shareBoard()}>Поделиться</button>}
+        <button className={"wb-top-button"+(panel==="chat"?" active":"")} onClick={()=>setPanel(panel==="chat"?"none":"chat")}><BoardIcon name="chat" size={15}/>Чат</button>
+        <button className="wb-top-button" onClick={exportBoard}><BoardIcon name="download" size={15}/>Экспорт</button>
+        <button className="wb-top-button wb-fullscreen-toggle" onClick={()=>void toggleFullscreen()} title={fullscreen?"Выйти из полноэкранного режима":"Развернуть доску на весь экран"}>{fullscreen?"Свернуть экран":"Во весь экран"} <BoardIcon name={fullscreen?"close":"fit"} size={15}/></button>
+        <label className="wb-top-button wb-import"><BoardIcon name="upload" size={15}/>Импорт<input type="file" accept=".json,application/json" onChange={event=>{void importBoard(event.target.files?.[0]);event.currentTarget.value="";}}/></label>
+        {mode==="online"&&boardId&&<button className="wb-primary" onClick={()=>void shareBoard()}><BoardIcon name="share" size={15}/>Поделиться</button>}
       </div>
     </header>
 
     {mode==="online"&&<div className="wb-boardbar">
       <div className="wb-board-select"><span>ДОСКА</span><select value={boardId||""} onChange={event=>{setBoardId(event.target.value||null);window.history.replaceState(null,"","/board?mode=shared&board="+encodeURIComponent(event.target.value));}}><option value="">Выбери доску</option>{boards.map(board=><option key={board.id} value={board.id}>{board.name}{board.owner_id===userId?" · владелец":""}</option>)}</select></div>
-      <div className="wb-create-board"><input value={boardName} onChange={event=>setBoardName(event.target.value)} onKeyDown={event=>{if(event.key==="Enter")void createBoard();}} placeholder="Название новой доски"/><button onClick={()=>void createBoard()} disabled={saving}>＋ Создать доску</button></div>
+      <div className="wb-create-board"><input value={boardName} onChange={event=>setBoardName(event.target.value)} onKeyDown={event=>{if(event.key==="Enter")void createBoard();}} placeholder="Название новой доски"/><button onClick={()=>void createBoard()} disabled={saving}><BoardIcon name="zoomIn" size={14}/>Создать доску</button></div>
       {boardId&&isOwner&&<div className="wb-invite"><input value={inviteName} onChange={event=>setInviteName(event.target.value)} onKeyDown={event=>{if(event.key==="Enter")void inviteMember();}} placeholder="@username"/><button onClick={()=>void inviteMember()} disabled={saving||!inviteName.trim()}>Пригласить</button></div>}
       {boardId&&<span className="wb-member-count">{onlineIds.length} в сети · {members.length} участников</span>}
     </div>}
@@ -791,37 +860,37 @@ export default function BoardWorkspace(){
     <div className="wb-editor">
       <aside className="wb-toolbar" aria-label="Инструменты доски">
         <div className="wb-tool-section">
-          {TOOLS.map(entry=><button key={entry.id} className={"wb-tool"+(tool===entry.id?" active":"")} title={entry.label+" · "+entry.key} aria-label={entry.label} onClick={()=>{if(entry.id==="sticker"){setStickerPickerOpen(value=>!value);return;}setTool(entry.id);setStickerPickerOpen(false);connectFromRef.current=null;}}><span>{entry.icon}</span><small>{entry.label}</small></button>)}
+          {TOOLS.map(entry=><button key={entry.id} className={"wb-tool"+(tool===entry.id?" active":"")} title={entry.label+" · "+entry.key} aria-label={entry.label} onClick={()=>{if(entry.id==="sticker"){setStickerPickerOpen(value=>!value);return;}setTool(entry.id);setStickerPickerOpen(false);connectFromRef.current=null;}}><span className="wb-tool-icon"><BoardIcon name={entry.icon} size={19}/></span><small>{entry.label}</small></button>)}
           {stickerPickerOpen&&<div className="wb-sticker-picker">{["⭐","💡","❤️","🎯","🔥","✅","❗","🎉","🚀","👀","💬","👏"].map(emoji=><button key={emoji} onClick={()=>{setStickerChoice(emoji);setTool("sticker");setStickerPickerOpen(false);}}>{emoji}</button>)}</div>}
         </div>
         <div className="wb-tool-bottom">
-          <label className="wb-tool wb-upload" title="Добавить изображение"><span>▧</span><small>Фото</small><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event=>{void addImage(event.target.files?.[0]);event.currentTarget.value="";}}/></label>
-          <button className="wb-tool" title="Шаблоны" onClick={()=>setTemplateOpen(true)}><span>▦</span><small>Шаблоны</small></button>
-          <button className="wb-tool" title="Свойства" onClick={()=>setPanel(panel==="properties"?"none":"properties")}><span>⚙</span><small>Свойства</small></button>
+          <label className="wb-tool wb-upload" title="Добавить изображение"><span className="wb-tool-icon"><BoardIcon name="image" size={19}/></span><small>Фото</small><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event=>{void addImage(event.target.files?.[0]);event.currentTarget.value="";}}/></label>
+          <button className="wb-tool" title="Шаблоны" onClick={()=>setTemplateOpen(true)}><span className="wb-tool-icon"><BoardIcon name="template" size={19}/></span><small>Шаблоны</small></button>
+          <button className="wb-tool" title="Свойства" onClick={()=>setPanel(panel==="properties"?"none":"properties")}><span className="wb-tool-icon"><BoardIcon name="settings" size={19}/></span><small>Свойства</small></button>
         </div>
       </aside>
 
       <section className="wb-canvas-wrap">
         <div className="wb-canvas-actions">
           <div className="wb-action-group">
-            <button title="Отменить · Ctrl+Z" onClick={()=>void undo()} disabled={!historyRef.current.length}>↶</button>
-            <button title="Повторить · Ctrl+Shift+Z" onClick={()=>void redo()} disabled={!futureRef.current.length}>↷</button>
+            <button title="Отменить · Ctrl+Z" aria-label="Отменить" onClick={()=>void undo()} disabled={!historyRef.current.length}><BoardIcon name="undo"/></button>
+            <button title="Повторить · Ctrl+Shift+Z" aria-label="Повторить" onClick={()=>void redo()} disabled={!futureRef.current.length}><BoardIcon name="redo"/></button>
             <i/>
-            <button title="Дублировать · Ctrl+D" onClick={()=>void duplicateSelected()} disabled={!selected.length}>▣</button>
-            <button title="Копировать · Ctrl+C" onClick={copySelected} disabled={!selected.length}>⧉</button>
-            <button title="Вставить · Ctrl+V" onClick={()=>void pasteCopied()} disabled={!clipboardRef.current.length}>↧</button>
-            <button title="Удалить · Delete" onClick={()=>void deleteSelected()} disabled={!selected.length}>⌫</button>
+            <button title="Дублировать · Ctrl+D" aria-label="Дублировать" onClick={()=>void duplicateSelected()} disabled={!selected.length}><BoardIcon name="duplicate"/></button>
+            <button title="Копировать · Ctrl+C" aria-label="Копировать" onClick={copySelected} disabled={!selected.length}><BoardIcon name="copy"/></button>
+            <button title="Вставить · Ctrl+V" aria-label="Вставить" onClick={()=>void pasteCopied()} disabled={!clipboardRef.current.length}><BoardIcon name="paste"/></button>
+            <button title="Удалить · Delete" aria-label="Удалить" onClick={()=>void deleteSelected()} disabled={!selected.length}><BoardIcon name="delete"/></button>
           </div>
           <div className="wb-color-strip" aria-label="Цвет объектов">{COLORS.slice(0,8).map(color=><button key={color} title={"Цвет "+color} className={activeColor===color?"active":""} style={{background:color}} onClick={()=>{setActiveColor(color);if(selected.length)updateSelected({color});}}/>)}</div>
           <div className="wb-action-group">
             <button title="Очистить доску" className="wb-danger" onClick={()=>void clearBoard()} disabled={!items.length||(mode==="online"&&!isOwner)}>Очистить всё</button>
-            <button title="Показать все объекты" onClick={fitBoard}>Вписать</button>
-            <button className={grid?"active":""} title="Сетка" onClick={()=>setGrid(value=>!value)}>▦</button>
+            <button title="Показать все объекты" aria-label="Вписать доску" onClick={fitBoard}><BoardIcon name="fit"/></button>
+            <button className={grid?"active":""} title="Сетка" aria-label="Сетка" onClick={()=>setGrid(value=>!value)}><BoardIcon name="grid"/></button>
           </div>
         </div>
 
-        <div ref={viewportRef} className={"wb-viewport"+(tool==="hand"?" hand-mode":"")} style={grid?gridStyle:{backgroundImage:"none"}} onPointerDown={onCanvasDown} onPointerMove={onCanvasMove} onPointerUp={()=>void onCanvasUp()} onPointerCancel={()=>void onCanvasUp()} onWheel={onWheel} onContextMenu={event=>event.preventDefault()}>
-          {loading?<div className="wb-loading">Загружаем доску…</div>:mode==="online"&&!boardId?<div className="wb-empty"><div>▧</div><strong>Создай совместную доску</strong><p>Или выбери уже существующую в верхней панели.</p></div>:null}
+        <div ref={viewportRef} className={"wb-viewport"+(tool==="hand"?" hand-mode":"")} style={grid?gridStyle:{backgroundImage:"none"}} onPointerDown={onCanvasDown} onPointerMove={onCanvasMove} onPointerUp={()=>void onCanvasUp()} onPointerCancel={()=>void onCanvasUp()} onContextMenu={event=>event.preventDefault()}>
+          {loading?<div className="wb-loading">Загружаем доску…</div>:mode==="online"&&!boardId?<div className="wb-empty"><div><BoardIcon name="frame" size={42}/></div><strong>Создай совместную доску</strong><p>Или выбери уже существующую в верхней панели.</p></div>:null}
           <div className="wb-world" style={worldStyle}>
             <svg className="wb-connectors" viewBox="-100000 -100000 200000 200000" aria-hidden="true">
               <defs><marker id="wb-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 z" fill="#68788d"/></marker></defs>
@@ -835,7 +904,7 @@ export default function BoardWorkspace(){
               {draftStroke&&<polyline points={(draftStroke.points||[]).map(point=>(draftStroke.x+point.x)+","+(draftStroke.y+point.y)).join(" ")} fill="none" stroke={draftStroke.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
             </svg>
             {drawItems.filter(item=>item.kind!=="stroke").map(item=><div key={item.id} data-board-item={item.id} className={"wb-item wb-"+item.kind+(selected.includes(item.id)?" selected":"")} style={{left:item.x,top:item.y,width:item.w,height:item.h,"--item-color":item.color} as CSSProperties} onPointerDown={event=>onNodeDown(event,item)} onDoubleClick={event=>{if(["note","text","checklist","frame","rect","ellipse","diamond","comment"].includes(item.kind)){event.stopPropagation();setEditingId(item.id);setEditValue(item.text||"");}}}>
-              {item.kind==="comment"&&<div className="wb-comment-card">{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:<><span>◉</span><p>{item.text||"Комментарий"}</p><small>Комментарий</small></>}</div>}
+              {item.kind==="comment"&&<div className="wb-comment-card">{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:<><span><BoardIcon name="comment" size={16}/></span><p>{item.text||"Комментарий"}</p><small>Комментарий</small></>}</div>}
               {item.kind==="note"&&<div className="wb-note-content" style={{fontSize:item.fontSize||16,fontWeight:item.bold?700:520,textAlign:item.align||"left"}}>{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Escape"){setEditingId(null);setEditValue("");}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();void saveText();}}}/>:<div>{item.text||"Напиши что-нибудь…"}</div>}</div>}
               {item.kind==="text"&&(editingId===item.id?<textarea className="wb-text-editor" autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()} onKeyDown={event=>{if(event.key==="Escape"){setEditingId(null);setEditValue("");}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();void saveText();}}}/>:<div className="wb-text-content" style={{fontSize:item.fontSize||22,fontWeight:item.bold?700:500,textAlign:item.align||"left"}}>{item.text||"Текст"}</div>)}
               {item.kind==="rect"&&<div className="wb-shape-box" style={{fontSize:item.fontSize||15,fontWeight:item.bold?700:600,textAlign:item.align||"center"}}>{editingId===item.id?<textarea autoFocus value={editValue} onChange={event=>setEditValue(event.target.value)} onBlur={()=>void saveText()} onPointerDown={event=>event.stopPropagation()}/>:<span>{item.text}</span>}</div>}
@@ -848,20 +917,20 @@ export default function BoardWorkspace(){
             </div>)}
             {lasso&&<div className="wb-lasso" style={{left:lasso.x,top:lasso.y,width:lasso.w,height:lasso.h}}/>}
           </div>
-          {Object.values(cursors).map(cursor=><div key={cursor.user_id} className="wb-remote-cursor" style={{left:view.x+cursor.x*zoom,top:view.y+cursor.y*zoom}}><span>↖</span><b>{cursor.name}</b></div>)}
+          {Object.values(cursors).map(cursor=><div key={cursor.user_id} className="wb-remote-cursor" style={{left:view.x+cursor.x*zoom,top:view.y+cursor.y*zoom}}><span><BoardIcon name="select" size={18}/></span><b>{cursor.name}</b></div>)}
           {!loading&&<div className="wb-canvas-hint">{tool==="connector"?"Нажми на первый объект, затем на второй":tool==="pen"?"Зажми и веди, чтобы рисовать":"Перетаскивай поле для перемещения · Ctrl/⌘ + колёсико — масштаб"}</div>}
-          <div className="wb-zoom"><button onClick={()=>setZoom(value=>Math.max(.15,value-.1))}>−</button><span>{zoomPercent}%</span><button onClick={()=>setZoom(value=>Math.min(2.5,value+.1))}>＋</button></div>
+          <div className="wb-zoom"><button title="Уменьшить масштаб" aria-label="Уменьшить масштаб" onClick={()=>zoomAt(zoomRef.current-.1)}><BoardIcon name="zoomOut" size={16}/></button><span>{zoomPercent}%</span><button title="Увеличить масштаб" aria-label="Увеличить масштаб" onClick={()=>zoomAt(zoomRef.current+.1)}><BoardIcon name="zoomIn" size={16}/></button></div>
         </div>
         <div className="wb-statusbar"><span><i className={mode==="online"?"online":""}/>{mode==="online"?"Совместный режим":"Личный режим"}</span><span>{items.length} объектов</span><span>{saving?"Сохраняем…":notice}</span></div>
       </section>
 
       {templateOpen&&<div className="wb-modal-backdrop" onPointerDown={event=>{if(event.target===event.currentTarget)setTemplateOpen(false);}}><section className="wb-template-modal"><header><div><span>БЫСТРЫЙ СТАРТ</span><h2>Шаблоны доски</h2></div><button onClick={()=>setTemplateOpen(false)}>×</button></header><div className="wb-template-grid">{[{id:"brain",title:"Мозговой штурм",desc:"Свободное поле для идей",icon:"✦"},{id:"flow",title:"Блок-схема",desc:"Последовательность шагов",icon:"↗"},{id:"mind",title:"Карта мыслей",desc:"Центральная идея и ветви",icon:"◎"},{id:"retro",title:"Ретроспектива",desc:"Что сработало и что улучшить",icon:"◫"},{id:"business",title:"Бизнес-модель",desc:"Девять ключевых блоков",icon:"▦"},{id:"roadmap",title:"Дорожная карта",desc:"Приоритеты по времени",icon:"→"}].map(template=><button key={template.id} onClick={()=>applyTemplate(template.id)}><span>{template.icon}</span><strong>{template.title}</strong><small>{template.desc}</small></button>)}</div></section></div>}
     {panel!=="none"&&<aside className="wb-sidepanel">
-        <div className="wb-panel-head"><strong>{panel==="chat"?"Чат доски":"Свойства"}</strong><button onClick={()=>setPanel("none")}>×</button></div>
+        <div className="wb-panel-head"><strong>{panel==="chat"?"Чат доски":"Свойства"}</strong><button aria-label="Закрыть панель" onClick={()=>setPanel("none")}><BoardIcon name="close"/></button></div>
         {panel==="chat"?<><div className="wb-chat-messages">{messages.map(message=><article key={message.id}><small>{profiles[message.user_id]?.display_name||profiles[message.user_id]?.username||"Участник"} · {new Date(message.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</small><p>{message.content}</p></article>)}{!messages.length&&<p className="wb-panel-empty">Сообщений пока нет</p>}</div><form className="wb-chat-form" onSubmit={event=>void sendMessage(event)}><textarea value={chatDraft} onChange={event=>setChatDraft(event.target.value)} placeholder="Напиши сообщение…" maxLength={1000}/><button disabled={!chatDraft.trim()||mode!=="online"||!boardId}>Отправить</button></form></>:<div className="wb-properties">
           {!selectedItem?<p className="wb-panel-empty">Выбери объект на доске, чтобы изменить его параметры.</p>:<>
             <label>Цвет</label><div className="wb-color-grid">{COLORS.map(color=><button key={color} style={{background:color}} className={selectedItem.color===color?"active":""} onClick={()=>updateSelected({color})}/>)}</div>
-            {selectedItem.text!==undefined&&<><label>Текст</label><textarea value={selectedItem.text||""} onChange={event=>{const id=selectedItem.id;const next=itemsRef.current.map(item=>item.id===id?{...item,text:event.target.value}:item);itemsRef.current=next;setItems(next);}} onBlur={()=>{const id=selectedItem.id;void persistChanges(itemsRef.current,[id],[]);}}/><div className="wb-text-format"><button className={selectedItem.bold?"active":""} onClick={()=>updateSelected({bold:!selectedItem.bold})}>B</button><button title="Уменьшить текст" onClick={()=>updateSelected({fontSize:Math.max(12,(selectedItem.fontSize||22)-2)})}>A−</button><button title="Увеличить текст" onClick={()=>updateSelected({fontSize:Math.min(64,(selectedItem.fontSize||22)+2)})}>A＋</button><button className={selectedItem.align==="left"||!selectedItem.align?"active":""} onClick={()=>updateSelected({align:"left"})}>≡</button><button className={selectedItem.align==="center"?"active":""} onClick={()=>updateSelected({align:"center"})}>☷</button><button className={selectedItem.align==="right"?"active":""} onClick={()=>updateSelected({align:"right"})}>⇥</button></div></>}
+            {selectedItem.text!==undefined&&<><label>Текст</label><textarea value={selectedItem.text||""} onChange={event=>{const id=selectedItem.id;const next=itemsRef.current.map(item=>item.id===id?{...item,text:event.target.value}:item);itemsRef.current=next;setItems(next);}} onBlur={()=>{const id=selectedItem.id;void persistChanges(itemsRef.current,[id],[]);}}/><div className="wb-text-format"><button className={selectedItem.bold?"active":""} onClick={()=>updateSelected({bold:!selectedItem.bold})}>B</button><button title="Уменьшить текст" onClick={()=>updateSelected({fontSize:Math.max(12,(selectedItem.fontSize||22)-2)})}>A−</button><button title="Увеличить текст" onClick={()=>updateSelected({fontSize:Math.min(64,(selectedItem.fontSize||22)+2)})}>A＋</button><button className={selectedItem.align==="left"||!selectedItem.align?"active":""} title="По левому краю" onClick={()=>updateSelected({align:"left"})}><BoardIcon name="alignLeft" size={15}/></button><button className={selectedItem.align==="center"?"active":""} title="По центру" onClick={()=>updateSelected({align:"center"})}><BoardIcon name="alignCenter" size={15}/></button><button className={selectedItem.align==="right"?"active":""} title="По правому краю" onClick={()=>updateSelected({align:"right"})}><BoardIcon name="alignRight" size={15}/></button></div></>}
             <label>Размер</label><div className="wb-size-grid"><input type="number" min="40" value={Math.round(selectedItem.w)} onChange={event=>updateSelected({w:Math.max(40,Number(event.target.value)||40)})}/><input type="number" min="40" value={Math.round(selectedItem.h)} onChange={event=>updateSelected({h:Math.max(40,Number(event.target.value)||40)})}/></div>
             <button className="wb-delete-property" onClick={()=>void deleteSelected()}>Удалить объект</button>
           </>}
