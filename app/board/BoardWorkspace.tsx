@@ -82,7 +82,15 @@ const TOOLS: {id:Tool;label:string;key:string;icon:BoardIconName}[] = [
   {id:"sticker",label:"Стикер",key:"S",icon:"sticker"}
 ];
 
-function makeId(){return typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2);}
+function makeId(){
+  if(typeof crypto!=="undefined"&&"randomUUID" in crypto)return crypto.randomUUID();
+  // board_items.id is a PostgreSQL UUID. Keep the fallback UUID-shaped too,
+  // so offline/insecure contexts can still create items that sync online.
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,char=>{
+    const random=Math.floor(Math.random()*16);
+    return (char==="x"?random:(random&0x3)|0x8).toString(16);
+  });
+}
 function copyItems(items:Item[]){return items.map(item=>({...item,points:item.points?.map(point=>({...point}))}));}
 function itemBounds(item:Item):Box{
   if(item.kind!=="text"||typeof document==="undefined")return {x:item.x,y:item.y,w:item.w,h:item.h};
