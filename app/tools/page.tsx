@@ -5,7 +5,7 @@ export default function ToolsPage() {
     <main className="tool-page tools-hub-page">
       <header className="tool-topbar">
         <a className="tool-brand" href="/feed"><DoubleLogo style={{height:34,color:"var(--chrome)"}}/></a>
-        <nav><a href="/feed">Лента</a><a href="/chats">Сообщения</a><a href="/board?mode=shared">Общая доска</a><a href="/games">Игры</a></nav>
+        <nav><a href="/feed">Лента</a><a href="/chats">Сообщения</a><a href="/board?mode=local">Личная доска</a><a href="/board?mode=shared">Общая доска</a><a href="/games">Игры</a></nav>
       </header>
       <section className="tool-content tools-content">
         <div className="tools-hero">
