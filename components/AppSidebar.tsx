@@ -6,7 +6,7 @@ import { supabase } from "../lib/supabase";
 import DoubleLogo from "./brand/DoubleLogo";
 import ThemeToggle from "./ThemeToggle";
 
-type IconName = "feed" | "chat" | "profile" | "board" | "library" | "games" | "tools" | "feedback" | "search" | "bell" | "bookmark" | "notes" | "anonymous" | "builder";
+type IconName = "feed" | "chat" | "profile" | "board" | "library" | "games" | "tools" | "feedback" | "search" | "bell" | "bookmark" | "notes" | "builder";
 
 function SidebarIcon({ name }: { name: IconName }) {
   const common = { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
@@ -23,7 +23,6 @@ function SidebarIcon({ name }: { name: IconName }) {
     bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
     bookmark: <><path d="M6 4h12v17l-6-4-6 4z"/></>,
     notes: <><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></>,
-    anonymous: <><circle cx="12" cy="8" r="3"/><path d="M5 20c.7-3.5 3-5.2 7-5.2s6.3 1.7 7 5.2"/><path d="M18 4l2 2m0-2-2 2"/></>,
     builder: <><path d="M4 20h16M6 16l9-9 3 3-9 9H6z"/><path d="m13.5 8.5 3 3"/></>,
   };
   return <svg {...common}>{paths[name]}</svg>;
@@ -40,7 +39,6 @@ const links: { href: string; label: string; icon: IconName; group: string }[] = 
   { href: "/library", label: "Библиотека", icon: "library", group: "РАБОТА" },
   { href: "/games", label: "Игры", icon: "games", group: "РАБОТА" },
   { href: "/tools", label: "Все инструменты", icon: "tools", group: "ИНСТРУМЕНТЫ" },
-  { href: "/tools/anonymous", label: "Анонимные вопросы", icon: "anonymous", group: "ИНСТРУМЕНТЫ" },
   { href: "/tools/page-builder", label: "Конструктор страницы", icon: "builder", group: "ИНСТРУМЕНТЫ" },
   { href: "/feedback", label: "Обратная связь", icon: "feedback", group: "ДРУГОЕ" },
 ];
