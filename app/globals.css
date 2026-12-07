@@ -4045,3 +4045,45 @@ input[type="checkbox"]:focus-visible,
 .profile-message-privacy input[type="checkbox"]{
   margin-top:2px!important;
 }
+
+
+/* Official-account verification: neutral, crisp VK-style checkmark, never a blue disc. */
+.verified-badge,
+.verified-badge[title]{
+  display:inline-block!important;
+  position:relative!important;
+  top:0!important;
+  flex:0 0 14px!important;
+  width:14px!important;
+  min-width:14px!important;
+  height:12px!important;
+  margin-left:4px!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:var(--ink-secondary)!important;
+  color:var(--ink-secondary)!important;
+  font-size:0!important;
+  line-height:0!important;
+  text-align:left!important;
+  clip-path:polygon(0 45%,14% 30%,39% 57%,86% 0,100% 14%,42% 100%)!important;
+  box-shadow:none!important;
+  vertical-align:middle!important;
+}
+
+/* The board's mode toggle lives in this header; keep it visible inside the app shell. */
+.app-main header.miro-topbar{
+  display:flex!important;
+  position:relative!important;
+  visibility:visible!important;
+  height:66px;
+  min-height:66px;
+  flex:0 0 66px;
+}
+@media(max-width:760px){
+  .app-main header.miro-topbar{
+    height:auto;
+    min-height:58px;
+    flex-basis:auto;
+  }
+}
