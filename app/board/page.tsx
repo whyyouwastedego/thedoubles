@@ -92,7 +92,7 @@ function escapeMarkdown(value:string){
 function BoardWorkspace() {
   const [boardAccess,setBoardAccess] = useState<"checking"|"allowed"|"denied">("checking");
   const [mode,setMode] = useState<"offline"|"online">("offline");
-  useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get("mode")==="shared"||params.has("board"))setMode("online");if(params.get("panel")==="notes"){setShowNotes(true);setShowInspector(false);}},[]);
+  useEffect(()=>{const params=new URLSearchParams(window.location.search);if(params.get("mode")==="shared"||params.has("board"))setMode("online");else if(params.get("mode")==="local")setMode("offline");if(params.get("panel")==="notes"){setShowNotes(true);setShowInspector(false);}},[]);
   const [items,setItems] = useState<Item[]>([]);
   const [tool,setTool] = useState<Tool>("select");
   const [color,setColor] = useState(COLORS[0]);
