@@ -341,6 +341,7 @@ function BoardWorkspace() {
 
   function pointerDown(event:PointerEvent<SVGSVGElement>){
     if(tool==="hand"||(event.button===1)){
+      lastTextClickRef.current=null;
       panRef.current={clientX:event.clientX,clientY:event.clientY,x:origin.x,y:origin.y};
       event.currentTarget.setPointerCapture(event.pointerId);return;
     }
@@ -497,11 +498,16 @@ function BoardWorkspace() {
       }else{
         if(!supabase||!boardId||!userId)throw new Error("Войди и выбери общую доску");
         const path=boardId+"/"+userId+"/"+item.id+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-        const {error}=await supabase.storage.from("board-images").upload(path,file,{contentType:file.type,upsert:false});
-        if(error)throw error;
+        setNotice("Загружаем изображение в общую доску…");
+        const {error:uploadError}=await supabase.storage.from("board-images").upload(path,file,{contentType:file.type,cacheControl:"3600",upsert:false});
+        if(uploadError)throw uploadError;
         item.imagePath=path;
         const {data:signed,error:signedError}=await supabase.storage.from("board-images").createSignedUrl(path,3600);
-        if(signedError)throw signedError;
+        if(signedError){
+          await supabase.storage.from("board-images").remove([path]);
+          throw signedError;
+        }
+        if(!signed?.signedUrl)throw new Error("Не удалось получить ссылку на загруженное изображение");
         item.imageUrl=signed.signedUrl;
       }
       await commit([...itemsRef.current,item]);setSelected(item.id);
