@@ -432,6 +432,32 @@ function BoardWorkspace() {
     }
   }
 
+  function updateConnectorGeometry(activeId:string,dx:number,dy:number,width?:number,height?:number){
+    const svg=svgRef.current;
+    if(!svg)return;
+    const groups=svg.querySelectorAll<SVGGElement>("[data-connector-from][data-connector-to]");
+    groups.forEach(group=>{
+      const fromId=group.getAttribute("data-connector-from");
+      const toId=group.getAttribute("data-connector-to");
+      const from=itemsRef.current.find(item=>item.id===fromId);
+      const to=itemsRef.current.find(item=>item.id===toId);
+      if(!from||!to)return;
+      const adjust=(item:Item):Item=>item.id!==activeId?item:{...item,x:item.x+dx,y:item.y+dy,w:width??item.w,h:height??item.h};
+      const nextFrom=adjust(from),nextTo=adjust(to);
+      const vx=nextTo.x+nextTo.w/2-(nextFrom.x+nextFrom.w/2);
+      const vy=nextTo.y+nextTo.h/2-(nextFrom.y+nextFrom.h/2);
+      const length=Math.hypot(vx,vy)||1,ux=vx/length,uy=vy/length;
+      const start=connectorBoundary(nextFrom,ux,uy,4);
+      const end=connectorBoundary(nextTo,-ux,-uy,4);
+      group.querySelectorAll("line").forEach(line=>{
+        line.setAttribute("x1",String(start.x));
+        line.setAttribute("y1",String(start.y));
+        line.setAttribute("x2",String(end.x));
+        line.setAttribute("y2",String(end.y));
+      });
+    });
+  }
+
   function pointerMove(event:PointerEvent<SVGSVGElement>){
     if(panRef.current){
       const pan=panRef.current;
@@ -449,6 +475,7 @@ function BoardWorkspace() {
       drag.currentY=drag.originY+(point.y-drag.startY);
       const group=svgRef.current?.querySelector<SVGGElement>('[data-item="'+drag.id+'"]');
       group?.setAttribute("transform","translate("+(drag.currentX-drag.originX)+" "+(drag.currentY-drag.originY)+")");
+      updateConnectorGeometry(drag.id,drag.currentX-drag.originX,drag.currentY-drag.originY);
       changedRef.current=true;
     }
     if(resizeRef.current){
@@ -461,6 +488,7 @@ function BoardWorkspace() {
         const sx=resize.currentW/resize.w,sy=resize.currentH/resize.h;
         group.setAttribute("transform","translate("+item.x+" "+item.y+") scale("+sx+" "+sy+") translate("+(-item.x)+" "+(-item.y)+")");
       }
+      updateConnectorGeometry(resize.id,0,0,resize.currentW,resize.currentH);
       changedRef.current=true;
     }
   }
@@ -745,7 +773,7 @@ function BoardWorkspace() {
                 const dx=to.x+to.w/2-(from.x+from.w/2),dy=to.y+to.h/2-(from.y+from.h/2);
                 const length=Math.hypot(dx,dy)||1,ux=dx/length,uy=dy/length;
                 const start=connectorBoundary(from,ux,uy,4),end=connectorBoundary(to,-ux,-uy,4);
-                return <g key={item.id} data-item={item.id}><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={item.color||"#687481"} strokeWidth="2.4" markerEnd="url(#miro-arrow)"/><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="transparent" strokeWidth="16"/></g>;
+                return <g key={item.id} data-item={item.id} data-connector-from={item.fromId} data-connector-to={item.toId}><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={item.color||"#687481"} strokeWidth="2.4" markerEnd="url(#miro-arrow)"/><line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="transparent" strokeWidth="16"/></g>;
               })}
               {items.filter(item=>item.kind!=="connector"&&item.kind!=="line").map(item=><g key={item.id} data-item={item.id} className={selected===item.id?"miro-object-selected":""} filter={item.kind==="note"||item.kind==="image"?"url(#miro-shadow)":undefined}>
                 {item.kind==="stroke"&&<polyline points={(item.points||[]).map(point=>(item.x+point.x)+","+(item.y+point.y)).join(" ")} fill="none" stroke={item.color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" data-item={item.id}/>}
