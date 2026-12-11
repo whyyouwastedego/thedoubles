@@ -211,7 +211,8 @@ export default function BoardWorkspace() {
         }
         return;
       }
-      if (!supabase || !boardId || !userId || remoteUpdateRef.current) return;
+      const client = supabase;
+      if (!client || !boardId || !userId || remoteUpdateRef.current) return;
 
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(async () => {
@@ -221,7 +222,7 @@ export default function BoardWorkspace() {
           appState: next.appState,
           files: next.files,
         };
-        const { error } = await supabase
+        const { error } = await client
           .from("board_items")
           .upsert(
             {
