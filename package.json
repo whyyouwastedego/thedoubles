@@ -14,7 +14,8 @@
     "react-dom": "^19.0.0",
     "@supabase/supabase-js": "^2.49.1",
     "chess.js": "^1.4.0",
-    "stockfish": "19.0.1"
+    "stockfish": "19.0.1",
+    "@excalidraw/excalidraw": "^0.18.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
