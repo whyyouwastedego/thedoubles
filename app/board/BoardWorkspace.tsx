@@ -189,7 +189,7 @@ export default function BoardWorkspace() {
     return () => {
       alive = false;
       if (channelRef.current === channel) channelRef.current = null;
-      void supabase.removeChannel(channel);
+      void supabase?.removeChannel(channel);
     };
   }, [mode, boardId, userId]);
 
