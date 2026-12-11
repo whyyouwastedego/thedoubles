@@ -1,63 +1,356 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import "@excalidraw/excalidraw/index.css";
 import "./board.css";
 
-type Kind="note"|"text"|"rect"|"ellipse"|"diamond"|"connector"|"stroke"|"image"|"frame"|"checklist"|"comment";
-type Item={id:string;kind:Kind;x:number;y:number;w:number;h:number;text?:string;color:string;points?:{x:number;y:number}[];fromId?:string;toId?:string;imagePath?:string;imageUrl?:string;imageData?:string};
-type Board={id:string;name:string;owner_id:string};
-type Tool="select"|"hand"|"note"|"text"|"rect"|"ellipse"|"diamond"|"connector"|"pen"|"frame"|"checklist"|"comment";
-const LOCAL_KEY="the-double-miro-board-v2";
-const colors=["#F9E58A","#F7B8B8","#FFD4A8","#C7E9C0","#B8E6F5","#D5C8FA","#F2C6E8"];
-const tools:{id:Tool;label:string;key:string}[]=[{id:"select",label:"Выбор",key:"V"},{id:"hand",label:"Рука",key:"H"},{id:"note",label:"Стикер",key:"N"},{id:"text",label:"Текст",key:"T"},{id:"rect",label:"Фигура",key:"R"},{id:"ellipse",label:"Эллипс",key:"O"},{id:"diamond",label:"Ромб",key:"D"},{id:"connector",label:"Связь",key:"C"},{id:"pen",label:"Рисование",key:"P"},{id:"frame",label:"Фрейм",key:"F"},{id:"checklist",label:"Список",key:"L"},{id:"comment",label:"Комментарий",key:"M"}];
-function ToolIcon({tool}:{tool:Tool}){const shapes:Record<Tool,React.ReactNode>={select:<path d="M5 3v17l4.5-4.5L13 22l2.5-1.2-3.6-6H19L5 3Z"/>,hand:<path d="M7 12V6a1.5 1.5 0 0 1 3 0v5V4.8a1.5 1.5 0 0 1 3 0V11 6a1.5 1.5 0 0 1 3 0v6l1-1a1.7 1.7 0 0 1 2.5 2.2l-3 5a4 4 0 0 1-3.4 1.8h-2a4 4 0 0 1-3-1.4l-3-3.5A1.7 1.7 0 0 1 7 12Z"/>,note:<><path d="M5 3h9l5 5v13H5z"/><path d="M14 3v5h5M8 13h8M8 17h6"/></>,text:<><path d="M4 5V3h16v2M12 3v18M8 21h8"/></>,rect:<rect x="4" y="5" width="16" height="14" rx="2"/>,ellipse:<ellipse cx="12" cy="12" rx="9" ry="7"/>,diamond:<path d="m12 3 9 9-9 9-9-9 9-9Z"/>,connector:<><path d="M5 19 19 5M11 5h8v8"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/></>,pen:<><path d="m4 20 4-1 11-11a2 2 0 0 0-3-3L5 16l-1 4Z"/><path d="m14 7 3 3"/></>,frame:<><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/></>,checklist:<><rect x="4" y="4" width="5" height="5" rx="1"/><path d="m5 6 1.5 1.5L9 5M12 6.5h8"/><rect x="4" y="14" width="5" height="5" rx="1"/><path d="M12 16.5h8"/></>,comment:<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5a7.5 7.5 0 1 1 17-3Z"/>};return <svg className="wb-tool-icon" viewBox="0 0 24 24" aria-hidden="true">{shapes[tool]}</svg>}
-const uid=()=>typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16)});
-const clone=(a:Item[])=>a.map(x=>({...x,points:x.points?.map(p=>({...p}))}));
-function bounds(a:Item){return{x:a.x,y:a.y,w:a.kind==="text"?Math.max(a.w,(a.text||"").length*10):a.w,h:a.kind==="text"?Math.max(44,Math.ceil((a.text||"").length/35)*30):a.h}}
-function anchor(a:Item,b:Item){const A=bounds(a),B=bounds(b),cx=A.x+A.w/2,cy=A.y+A.h/2,dx=B.x+B.w/2-cx,dy=B.y+B.h/2-cy,t=Math.min((A.w/2)/Math.max(Math.abs(dx),.001),(A.h/2)/Math.max(Math.abs(dy),.001));return{x:cx+dx*t,y:cy+dy*t}}
+const Excalidraw = dynamic(
+  () => import("@excalidraw/excalidraw").then((module) => module.Excalidraw),
+  {
+    ssr: false,
+    loading: () => <div className="board-loading">Подготавливаем бесконечный холст…</div>,
+  },
+);
 
-export default function BoardWorkspace(){
- const [mode,setMode]=useState<"offline"|"online">("offline"),[userId,setUserId]=useState<string|null>(null),[boards,setBoards]=useState<Board[]>([]),[boardId,setBoardId]=useState<string|null>(null),[boardName,setBoardName]=useState("Новая доска"),[items,setItems]=useState<Item[]>([]),[tool,setTool]=useState<Tool>("select"),[selected,setSelected]=useState<string[]>([]),[zoom,setZoom]=useState(1),[offset,setOffset]=useState({x:0,y:0}),[color,setColor]=useState(colors[0]),[grid,setGrid]=useState(true),[notice,setNotice]=useState("Личная доска готова"),[online,setOnline]=useState(false),[editId,setEditId]=useState<string|null>(null),[editText,setEditText]=useState(""),[dragPoint,setDragPoint]=useState<{x:number;y:number}|null>(null),[chatOpen,setChatOpen]=useState(false),[chatDraft,setChatDraft]=useState(""),[chatMessages,setChatMessages]=useState<{id:string;user_id:string;content:string;created_at:string}[]>([]),[invite,setInvite]=useState("");
- const [sidebarCollapsed,setSidebarCollapsed]=useState(false),[fullscreen,setFullscreen]=useState(false);
- const viewport=useRef<HTMLDivElement>(null),itemsRef=useRef<Item[]>([]),boardRef=useRef<string|null>(null),modeRef=useRef(mode),userRef=useRef<string|null>(null),gesture=useRef<any>(null),hist=useRef<Item[][]>([]),future=useRef<Item[][]>([]),queue=useRef<Promise<void>>(Promise.resolve()),ignoreRealtime=useRef(false);
- useEffect(()=>{itemsRef.current=items},[items]);
- useEffect(()=>{document.body.classList.toggle("board-page-sidebar-collapsed",sidebarCollapsed||fullscreen);return()=>document.body.classList.remove("board-page-sidebar-collapsed")},[sidebarCollapsed,fullscreen]);
- useEffect(()=>{const fn=()=>setFullscreen(!!document.fullscreenElement);document.addEventListener("fullscreenchange",fn);return()=>document.removeEventListener("fullscreenchange",fn)},[]);
- const toggleFullscreen=()=>setFullscreen(value=>!value);useEffect(()=>{boardRef.current=boardId},[boardId]);useEffect(()=>{modeRef.current=mode},[mode]);
- const setAll=(next:Item[])=>{itemsRef.current=next;setItems(next)};
- const save=useCallback((snapshot:Item[],removed:string[]=[])=>{queue.current=queue.current.then(async()=>{if(modeRef.current==="offline"){try{localStorage.setItem(LOCAL_KEY,JSON.stringify(snapshot));setNotice("Сохранено локально")}catch{setNotice("Не удалось сохранить локальную доску")};return}const board=boardRef.current;if(!supabase||!board)return;if(removed.length){const {error}=await supabase.from("board_items").delete().eq("board_id",board).in("id",removed);if(error){setNotice("Ошибка удаления: "+error.message);return}}const rows=snapshot.filter(item=>!removed.includes(item.id)).map(item=>{const {imageUrl,imageData,...data}=item;return{id:item.id,board_id:board,data,updated_at:new Date().toISOString()}});if(rows.length){const {error}=await supabase.from("board_items").upsert(rows,{onConflict:"id"});if(error)setNotice("Ошибка синхронизации: "+error.message);else setNotice("Онлайн-синхронизация включена")}}).catch(e=>setNotice("Ошибка сохранения: "+String(e)) )},[]);
- const commit=(next:Item[])=>{const nextIds=new Set(next.map(i=>i.id));const removed=itemsRef.current.filter(i=>!nextIds.has(i.id)).map(i=>i.id);hist.current=[...hist.current.slice(-49),clone(itemsRef.current)];future.current=[];setAll(next);void save(next,removed)};
- useEffect(()=>{const params=new URLSearchParams(location.search);if(params.get("mode")==="shared"||params.has("board"))setMode("online");try{const raw=localStorage.getItem(LOCAL_KEY)||localStorage.getItem("the-double-local-board-v1");if(raw){const parsed=JSON.parse(raw);if(Array.isArray(parsed))setAll(parsed)}}catch{setNotice("Локальная доска повреждена и не загрузилась")}},[]);
- useEffect(()=>{let active=true;const init=async()=>{if(!supabase){setNotice("Supabase не настроен");return}const {data,error}=await supabase.auth.getUser();if(!active)return;if(error||!data.user){setNotice("Войди в аккаунт, чтобы использовать онлайн-доски");return}userRef.current=data.user.id;setUserId(data.user.id);const {data:boardsData,error:boardsError}=await supabase.from("boards").select("id,name,owner_id").order("created_at",{ascending:false});if(boardsError){setNotice("Не удалось загрузить доски: "+boardsError.message);return}if(active){const list=(boardsData||[]) as Board[];setBoards(list);const requested=new URLSearchParams(location.search).get("board");setBoardId(requested&&list.some(b=>b.id===requested)?requested:list[0]?.id||null)}};void init();return()=>{active=false}},[]);
- useEffect(()=>{if(mode!=="online"||!boardId||!supabase){setOnline(false);setChatMessages([]);return}let active=true;const board=boardId;void(async()=>{setNotice("Подключаем доску…");const [itemsResult,chatResult]=await Promise.all([supabase!.from("board_items").select("id,data").eq("board_id",board).order("created_at"),supabase!.from("board_chat_messages").select("id,user_id,content,created_at").eq("board_id",board).order("created_at").limit(100)]);if(!active)return;if(itemsResult.error){setNotice("Не удалось загрузить доску: "+itemsResult.error.message);return}setAll(await restoreImages((itemsResult.data||[]).map(row=>row.data as Item)));setChatMessages((chatResult.data||[]) as typeof chatMessages);setOnline(true);setNotice("Онлайн-синхронизация включена")})();const channel=supabase.channel("board-rewrite-"+board).on("postgres_changes",{event:"*",schema:"public",table:"board_items",filter:"board_id=eq."+board},async(payload:any)=>{if(!active)return;if(payload.eventType==="DELETE"){setAll(itemsRef.current.filter(i=>i.id!==payload.old.id));return}const row=payload.new;if(!row?.data)return;const item=(await restoreImages([row.data as Item]))[0];const next=itemsRef.current.some(i=>i.id===item.id)?itemsRef.current.map(i=>i.id===item.id?item:i):[...itemsRef.current,item];setAll(next)}).on("postgres_changes",{event:"INSERT",schema:"public",table:"board_chat_messages",filter:"board_id=eq."+board},(payload:any)=>{if(active&&payload.new)setChatMessages(current=>current.some(m=>m.id===payload.new.id)?current:[...current,payload.new])}).subscribe((s:string)=>{if(s==="SUBSCRIBED"&&active)setOnline(true);if(s==="CHANNEL_ERROR"||s==="TIMED_OUT")setNotice("Потеряно соединение с онлайн-доской")});return()=>{active=false;void supabase!.removeChannel(channel)}},[mode,boardId]);
- const createBoard=async()=>{if(!supabase||!userId){setNotice("Сначала войди в аккаунт");return}const {data,error}=await supabase.from("boards").insert({name:boardName.trim()||"Новая доска",owner_id:userId}).select("id,name,owner_id").single();if(error){setNotice("Не удалось создать доску: "+error.message);return}setBoards([data as Board,...boards]);setBoardId(data.id);setAll([]);setNotice("Онлайн-доска создана")};
- const inviteMember=async()=>{if(!supabase||!boardId||!invite.trim())return;const {data:person,error:profileError}=await supabase.from("profiles").select("user_id").ilike("username",invite.trim()).maybeSingle();if(profileError||!person){setNotice("Пользователь не найден");return}const {error}=await supabase.from("board_members").insert({board_id:boardId,user_id:person.user_id,role:"member"});if(error){setNotice("Не удалось пригласить: "+error.message);return}setInvite("");setNotice("Участник добавлен на доску")};
- const sendMessage=async()=>{const content=chatDraft.trim();if(!content||!supabase||!boardId||!userId)return;const {data,error}=await supabase.from("board_chat_messages").insert({board_id:boardId,user_id:userId,content}).select("id,user_id,content,created_at").single();if(error){setNotice("Не удалось отправить сообщение: "+error.message);return}if(data)setChatMessages(current=>current.some(m=>m.id===data.id)?current:[...current,data]);setChatDraft("")};
- const addImage=async(file?:File)=>{if(!file)return;if(!file.type.startsWith("image/")||file.size>8*1024*1024){setNotice("Поддерживаются изображения до 8 МБ");return}let imageUrl="",imagePath:string|undefined;if(modeRef.current==="online"){if(!supabase||!boardRef.current||!userRef.current){setNotice("Войди в аккаунт и выбери онлайн-доску");return}imagePath=`${boardRef.current}/${userRef.current}/${uid()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;const {error}=await supabase.storage.from("board-images").upload(imagePath,file,{contentType:file.type,upsert:false});if(error){setNotice("Не удалось загрузить изображение: "+error.message);return}const {data}=await supabase.storage.from("board-images").createSignedUrl(imagePath,3600);imageUrl=data?.signedUrl||""}else imageUrl=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result));r.onerror=()=>reject(r.error);r.readAsDataURL(file)});const p={x:100-offset.x/zoom,y:90-offset.y/zoom};const item:Item={id:uid(),kind:"image",x:p.x,y:p.y,w:320,h:220,color:"#fff",imagePath,imageUrl:modeRef.current==="offline"?"":imageUrl,imageData:modeRef.current==="offline"?imageUrl:undefined};commit([...itemsRef.current,item])};
- const restoreImages=async(raw:Item[])=>{if(!supabase)return raw;return Promise.all(raw.map(async item=>{if(item.kind!=="image"||!item.imagePath)return item;const {data}=await supabase!.storage.from("board-images").createSignedUrl(item.imagePath,3600);return{...item,imageUrl:data?.signedUrl||""}}))};
- const changeMode=(next:"offline"|"online")=>{if(mode===next)return;setMode(next);setSelected([]);if(next==="offline"){setBoardId(null);try{const raw=localStorage.getItem(LOCAL_KEY)||"[]";setAll(JSON.parse(raw));setNotice("Личная доска сохранена на этом устройстве")}catch{setAll([])}}else{window.history.replaceState(null,"","/board?mode=shared");if(!boardId&&boards[0])setBoardId(boards[0].id)}};
- const world=(clientX:number,clientY:number)=>{const r=viewport.current!.getBoundingClientRect();return{x:(clientX-r.left-offset.x)/zoom,y:(clientY-r.top-offset.y)/zoom}};
- const add=(kind:Tool,p:{x:number;y:number})=>{const spec:Record<string,[number,number,string]>={note:[220,160,"Новая заметка"],text:[260,70,"Текст"],rect:[180,110,""],ellipse:[180,110,""],diamond:[180,130,""],frame:[480,320,"Фрейм"],checklist:[260,190,"☐ Первая задача\n☐ Вторая задача\n☐ Третья задача"],comment:[230,110,"Комментарий"]};const [w,h,text]=spec[kind];const item:Item={id:uid(),kind:kind as Kind,x:p.x,y:p.y,w,h,text,color};commit([...itemsRef.current,item]);setSelected([item.id]);setEditId(kind==="text"||kind==="note"||kind==="checklist"||kind==="comment"||kind==="frame"?item.id:null);setEditText(text);setTool("select")};
- const onDown=(e:PointerEvent<HTMLDivElement>)=>{if(e.button!==0&&e.button!==1)return;const target=(e.target as HTMLElement).closest<HTMLElement>("[data-item]");const p=world(e.clientX,e.clientY);const vp=viewport.current!;vp.setPointerCapture(e.pointerId);if(e.button===1||tool==="hand"){gesture.current={type:"pan",x:e.clientX,y:e.clientY,ox:offset.x,oy:offset.y};return}if(tool==="pen"){hist.current=[...hist.current.slice(-49),clone(itemsRef.current)];future.current=[];gesture.current={type:"pen",item:{id:uid(),kind:"stroke",x:p.x,y:p.y,w:0,h:0,color,points:[{x:0,y:0}]}};setSelected([]);return}if(tool==="connector"||e.altKey){if(target){gesture.current={type:"connect",from:target.dataset.item,to:p};setSelected([target.dataset.item!])}return}if(tool!=="select"){if(!target)add(tool,p);return}if(target){const id=target.dataset.item!;const item=itemsRef.current.find(i=>i.id===id);if(!item)return;if(e.detail===2&&item.text!==undefined){setEditId(id);setEditText(item.text);return}if((e.target as HTMLElement).classList.contains("wb-resize-handle")){gesture.current={type:"resize",id,start:p,w:item.w,h:item.h};hist.current=[...hist.current.slice(-49),clone(itemsRef.current)];future.current=[];return}hist.current=[...hist.current.slice(-49),clone(itemsRef.current)];future.current=[];setSelected([id]);gesture.current={type:"move",id,start:p,x:item.x,y:item.y};return}setSelected([]);gesture.current={type:"pan",x:e.clientX,y:e.clientY,ox:offset.x,oy:offset.y}};
- const onMove=(e:PointerEvent<HTMLDivElement>)=>{const g=gesture.current;if(!g)return;const p=world(e.clientX,e.clientY);if(g.type==="pan")setOffset({x:g.ox+e.clientX-g.x,y:g.oy+e.clientY-g.y});if(g.type==="move"){const next=itemsRef.current.map(i=>i.id===g.id?{...i,x:g.x+p.x-g.start.x,y:g.y+p.y-g.start.y}:i);setAll(next)}if(g.type==="resize"){const next=itemsRef.current.map(i=>i.id===g.id?{...i,w:Math.max(80,g.w+p.x-g.start.x),h:Math.max(55,g.h+p.y-g.start.y)}:i);setAll(next)}if(g.type==="pen"){const q={x:p.x-g.item.x,y:p.y-g.item.y};g.item={...g.item,points:[...g.item.points!,q]};setAll([...itemsRef.current.filter(i=>i.id!==g.item.id),g.item])}if(g.type==="connect"){g.to=p;setDragPoint(p)}};
- const onUp=()=>{const g=gesture.current;if(!g)return;gesture.current=null;if(g.type==="move"||g.type==="resize")void save(itemsRef.current);if(g.type==="pen"){const stroke=g.item;setAll([...itemsRef.current.filter(i=>i.id!==stroke.id),stroke]);void save(itemsRef.current.filter(i=>i.id!==stroke.id).concat(stroke))}if(g.type==="connect"){const el=document.elementFromPoint(lastPointer.current.x,lastPointer.current.y)?.closest<HTMLElement>("[data-item]");const to=el?.dataset.item;if(to&&to!==g.from)commit([...itemsRef.current,{id:uid(),kind:"connector",x:0,y:0,w:0,h:0,color:"#53677e",fromId:g.from,toId:to}])}setDragPoint(null)};
- const lastPointer=useRef({x:0,y:0});
- const undo=(redo=false)=>{const src=redo?future.current:hist.current,dst=redo?hist.current:future.current;const prev=src.pop();if(!prev)return;dst.push(clone(itemsRef.current));const ids=new Set(prev.map(i=>i.id));const removed=itemsRef.current.filter(i=>!ids.has(i.id)).map(i=>i.id);setAll(prev);void save(prev,removed)};
- const remove=()=>{const next=itemsRef.current.filter(i=>!selected.includes(i.id)&&!selected.includes(i.fromId||"")&&!selected.includes(i.toId||""));setSelected([]);commit(next)};
- const exportJson=()=>{const blob=new Blob([JSON.stringify(itemsRef.current,null,2)],{type:"application/json"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="board.json";a.click();URL.revokeObjectURL(a.href)};
- const importJson=(file?:File)=>{if(!file)return;void file.text().then(t=>{const data=JSON.parse(t);if(!Array.isArray(data))throw Error("Неверный формат");commit(data.map(i=>({...i,id:uid()})));}).catch(()=>setNotice("Не удалось прочитать файл доски"))};
- useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.target as HTMLElement).matches("input,textarea"))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();undo(e.shiftKey)}else if(e.key==="Delete"||e.key==="Backspace")remove();else{const match=tools.find(t=>t.key.toLowerCase()===e.key.toLowerCase());if(match)setTool(match.id)}};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key)});
- const zoomAt=(delta:number,cx?:number,cy?:number)=>{const z=Math.max(.2,Math.min(2.5,zoom+delta));const r=viewport.current?.getBoundingClientRect();if(r){const x=cx??r.width/2,y=cy??r.height/2,k=z/zoom;setOffset(o=>({x:x-(x-o.x)*k,y:y-(y-o.y)*k}))}setZoom(z)};
- const linkItems=items.filter(i=>i.kind==="connector"),nodes=items.filter(i=>i.kind!=="connector"&&i.kind!=="stroke"),strokes=items.filter(i=>i.kind==="stroke"),g=gesture.current;
- const selectedItem=items.find(i=>selected.includes(i.id));
- const updateSelected=(patch:Partial<Item>)=>{if(!selectedItem)return;commit(itemsRef.current.map(i=>i.id===selectedItem.id?{...i,...patch}:i))};
- return <main className={"wb-shell"+(fullscreen?" wb-fullscreen":"")}>
-  <header className="wb-topbar"><a className="wb-brand" href="/tools">THE DOUBLE</a><button className="wb-header-icon" title={sidebarCollapsed?"Развернуть меню":"Свернуть меню"} aria-label={sidebarCollapsed?"Развернуть меню":"Свернуть меню"} onClick={()=>setSidebarCollapsed(v=>!v)}>{sidebarCollapsed?"☰":"◧"}</button><strong className="wb-title">Рабочая доска</strong><div className="wb-mode-switch"><button className={mode==="offline"?"active":""} onClick={()=>changeMode("offline")}>Локальная</button><button className={mode==="online"?"active":""} onClick={()=>changeMode("online")}>Онлайн</button></div>{mode==="online"&&<><select className="wb-board-select" value={boardId||""} onChange={e=>setBoardId(e.target.value||null)}><option value="">Выбери доску</option>{boards.map(b=><option value={b.id} key={b.id}>{b.name}</option>)}</select><input className="wb-board-name" value={boardName} onChange={e=>setBoardName(e.target.value)} aria-label="Имя новой доски"/><button className="wb-primary" onClick={()=>void createBoard()}>＋ Создать</button></>}<span className={online?"wb-online":"wb-offline"}>{mode==="online"?(online?"● В сети":"○ Не подключено"):"● Локально"}</span><button className="wb-header-icon" title={fullscreen?"Выйти из полного экрана":"На весь экран"} aria-label={fullscreen?"Выйти из полного экрана":"На весь экран"} onClick={()=>void toggleFullscreen()}>{fullscreen?"⤢":"⛶"}</button></header>
-  <div className="wb-toolbar">{tools.map(t=><button key={t.id} title={`${t.label} (${t.key})`} className={tool===t.id?"active":""} onClick={()=>setTool(t.id)}><span>{({select:"↖",hand:"✋",note:"▤",text:"T",rect:"▭",ellipse:"◯",diamond:"◇",connector:"↗",pen:"✎",frame:"▣",checklist:"☑",comment:"▰"} as Record<string,string>)[t.id]}</span>{t.label}</button>)}<i/><button onClick={()=>undo()}>↶ Отменить</button><button onClick={()=>undo(true)}>↷ Вернуть</button><button disabled={!selected.length} onClick={remove}>⌫ Удалить</button><button disabled={!selected.length} onClick={()=>{const item=items.find(i=>selected.includes(i.id)&&i.text!==undefined);if(item){setEditId(item.id);setEditText(item.text||"")}}}>✎ Редактировать</button><i/><button onClick={()=>setGrid(!grid)} className={grid?"active":""}>▦ Сетка</button><button onClick={()=>zoomAt(-.1)}>−</button><span className="wb-zoom-label">{Math.round(zoom*100)}%</span><button onClick={()=>zoomAt(.1)}>＋</button><button onClick={()=>{setZoom(1);setOffset({x:0,y:0})}}>Сброс</button><button onClick={exportJson}>Экспорт</button><label className="wb-file">Изображение<input type="file" accept="image/*" onChange={e=>{void addImage(e.target.files?.[0]);e.currentTarget.value=""}}/></label><label className="wb-file">Импорт<input type="file" accept="application/json,.json" onChange={e=>{importJson(e.target.files?.[0]);e.currentTarget.value=""}}/></label>{mode==="online"&&<><i/><button onClick={()=>setChatOpen(v=>!v)}>▤ Чат</button><input className="wb-invite-input" value={invite} onChange={e=>setInvite(e.target.value)} placeholder="username для приглашения"/><button onClick={()=>void inviteMember()}>Пригласить</button></>}<div className="wb-palette">{colors.map(c=><button key={c} aria-label={`Цвет ${c}`} className={c===color?"chosen":""} style={{background:c}} onClick={()=>setColor(c)}/>)}</div></div>
-  <div className="wb-work"><aside className="wb-rail"><b>ИНСТРУМЕНТЫ</b>{tools.map(t=><button key={t.id} className={tool===t.id?"active":""} title={t.label} onClick={()=>setTool(t.id)}><ToolIcon tool={t.id}/></button>)}</aside><div ref={viewport} className={`wb-viewport ${grid?"with-grid":""} ${tool==="hand"?"hand-mode":""}`} onPointerDown={onDown} onPointerMove={e=>{lastPointer.current={x:e.clientX,y:e.clientY};onMove(e)}} onPointerUp={onUp} onPointerCancel={onUp} onWheel={e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();const r=e.currentTarget.getBoundingClientRect();zoomAt(-e.deltaY*.001,e.clientX-r.left,e.clientY-r.top)}else setOffset(o=>({x:o.x-e.deltaX,y:o.y-e.deltaY}))}}>
-   <div className="wb-world" style={{transform:`translate(${offset.x}px,${offset.y}px) scale(${zoom})`}}><svg className="wb-lines" viewBox="-30000 -30000 60000 60000" aria-hidden="true"><g>{strokes.map(i=><polyline key={i.id} points={(i.points||[]).map(p=>`${i.x+p.x},${i.y+p.y}`).join(" ")} fill="none" stroke={i.color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>)}{linkItems.map(i=>{const a=items.find(n=>n.id===i.fromId),b=items.find(n=>n.id===i.toId);if(!a||!b)return null;const p=anchor(a,b),q=anchor(b,a);return <g key={i.id}><path d={`M${p.x} ${p.y} L${q.x} ${q.y}`} stroke={i.color} strokeWidth="2.5" markerEnd="url(#arrow)"/><circle cx={p.x} cy={p.y} r="4" fill="white" stroke={i.color} strokeWidth="2"/></g>})}<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9z" fill="#53677e"/></marker></defs>{g?.type==="connect"&&(()=>{const a=items.find(i=>i.id===g.from);if(!a)return null;const p=anchor(a,{x:g.to.x,y:g.to.y,w:1,h:1} as Item);return <path d={`M${p.x} ${p.y} L${g.to.x} ${g.to.y}`} fill="none" stroke="#3579dc" strokeDasharray="6 5" strokeWidth="2"/>})()}</g></svg>{nodes.map(i=><div key={i.id} data-item={i.id} className={`wb-item wb-${i.kind} ${selected.includes(i.id)?"selected":""}`} style={{left:i.x,top:i.y,width:i.w,height:i.h,"--item-color":i.color} as React.CSSProperties} onPointerDown={()=>{}} onDoubleClick={e=>{e.stopPropagation();if(i.text!==undefined){setEditId(i.id);setEditText(i.text)}}}>{i.kind==="image"?<img className="wb-image-preview" src={i.imageUrl||i.imageData||""} alt="Изображение на доске" draggable={false}/>:editId===i.id?<textarea autoFocus value={editText} onChange={e=>setEditText(e.target.value)} onBlur={()=>{const next=itemsRef.current.map(n=>n.id===i.id?{...n,text:editText}:n);setEditId(null);commit(next)}} onPointerDown={e=>e.stopPropagation()}/>:<div onClick={e=>{if(e.detail===2&&i.text!==undefined){setEditId(i.id);setEditText(i.text)}}} style={{textAlign:"center",whiteSpace:"pre-wrap"}}>{i.text}</div>}{selected.includes(i.id)&&tool==="select"&&<><button className="wb-link-handle" title="Потяни к объекту, чтобы соединить" onPointerDown={e=>{e.stopPropagation();setTool("connector");gesture.current={type:"connect",from:i.id,to:{x:i.x+i.w,y:i.y+i.h/2}};lastPointer.current={x:e.clientX,y:e.clientY};viewport.current?.setPointerCapture(e.pointerId)}}>＋</button><button className="wb-resize-handle" title="Изменить размер" onPointerDown={e=>{e.stopPropagation();const p=world(e.clientX,e.clientY);hist.current=[...hist.current.slice(-49),clone(itemsRef.current)];future.current=[];gesture.current={type:"resize",id:i.id,start:p,w:i.w,h:i.h};viewport.current?.setPointerCapture(e.pointerId)}}/></>}</div>)}</div>
-   <div className="wb-hint">{tool==="connector"?"Потяни от одного объекта к другому":"Перетаскивай объекты · Alt+тяни за объект для связи · Ctrl/⌘+колесо — масштаб"}</div><div className="wb-zoom-controls"><button onClick={()=>zoomAt(-.1)}>−</button>{Math.round(zoom*100)}%<button onClick={()=>zoomAt(.1)}>＋</button></div>
-  </div><aside className={"wb-inspector"+(chatOpen?" chat-open":"")}><header className="wb-inspector-head"><div><small>СВОЙСТВА</small><strong>{selectedItem?({note:"Заметка",text:"Текст",rect:"Прямоугольник",ellipse:"Эллипс",diamond:"Ромб",connector:"Связь",stroke:"Рисунок",image:"Изображение",frame:"Фрейм",checklist:"Список",comment:"Комментарий"} as Record<string,string>)[selectedItem.kind]:"Доска"}</strong></div><span>{selectedItem?"1 выбран":"—"}</span></header>{selectedItem?<div className="wb-inspector-body"><label className="wb-field-label">Содержимое</label>{selectedItem.text!==undefined?<textarea className="wb-property-text" value={selectedItem.text||""} onChange={e=>updateSelected({text:e.target.value})}/>:<div className="wb-property-empty">У этого объекта нет текстового содержимого</div>}<label className="wb-field-label">Цвет объекта</label><div className="wb-inspector-colors">{colors.map(c=><button key={c} aria-label={"Выбрать цвет "+c} className={selectedItem.color===c?"chosen":""} style={{background:c}} onClick={()=>updateSelected({color:c})}/>)}</div><div className="wb-field-grid"><label><span>Ширина</span><input type="number" min="40" value={Math.round(selectedItem.w)} onChange={e=>updateSelected({w:Math.max(40,Number(e.target.value)||40)})}/></label><label><span>Высота</span><input type="number" min="40" value={Math.round(selectedItem.h)} onChange={e=>updateSelected({h:Math.max(40,Number(e.target.value)||40)})}/></label></div><div className="wb-inspector-actions"><button onClick={()=>{const copy={...selectedItem,id:uid(),x:selectedItem.x+24,y:selectedItem.y+24};commit([...itemsRef.current,copy]);setSelected([copy.id])}}>Дублировать</button><button className="danger" onClick={remove}>Удалить объект</button></div></div>:<div className="wb-inspector-empty"><div className="wb-inspector-empty-icon">⌖</div><strong>Ничего не выбрано</strong><p>Выбери объект на доске, чтобы изменить его содержимое, цвет и размер.</p><div className="wb-inspector-tip"><b>Быстрые действия</b><span>V — выбор объекта</span><span>N — новая заметка</span><span>T — текстовый блок</span><span>⌘ Z — отменить действие</span></div></div>}</aside></div>{chatOpen&&mode==="online"&&<aside className="wb-chat"><header><b>Чат доски</b><button onClick={()=>setChatOpen(false)}>×</button></header><div className="wb-chat-messages">{chatMessages.map(m=><p key={m.id}><small>{m.user_id===userId?"Вы":m.user_id.slice(0,8)}</small><br/>{m.content}</p>)}</div><form onSubmit={e=>{e.preventDefault();void sendMessage()}}><input value={chatDraft} onChange={e=>setChatDraft(e.target.value)} maxLength={1000} placeholder="Сообщение…"/><button>Отправить</button></form></aside>}<footer className="wb-status"><span>{items.length} объектов</span><span>{notice}</span>{mode==="online"&&boardId&&<button onClick={()=>navigator.clipboard.writeText(location.origin+"/board?mode=shared&board="+boardId)}>Копировать ссылку</button>}</footer>
- </main>
+type Board = { id: string; name: string; owner_id: string };
+type Scene = {
+  elements: any[];
+  appState: Record<string, any>;
+  files: Record<string, any>;
+};
+
+const EMPTY_SCENE: Scene = { elements: [], appState: {}, files: {} };
+const LOCAL_SCENE_KEY = "the-double-excalidraw-scene-v1";
+
+function getStoredScene(): Scene {
+  try {
+    const raw = localStorage.getItem(LOCAL_SCENE_KEY);
+    if (!raw) return EMPTY_SCENE;
+    const value = JSON.parse(raw);
+    if (!value || !Array.isArray(value.elements)) return EMPTY_SCENE;
+    return { ...EMPTY_SCENE, ...value };
+  } catch {
+    return EMPTY_SCENE;
+  }
+}
+
+function sceneForStorage(elements: any[], appState: any, files: any): Scene {
+  const {
+    collaborators,
+    selectedElementIds,
+    selectedGroupIds,
+    editingElement,
+    editingLinearElement,
+    cursorButton,
+    cursorType,
+    activeTool,
+    openMenu,
+    contextMenu,
+    ...stableAppState
+  } = appState || {};
+  return {
+    elements,
+    appState: stableAppState,
+    files: files || {},
+  };
+}
+
+export default function BoardWorkspace() {
+  const [mode, setMode] = useState<"local" | "online">("local");
+  const [boards, setBoards] = useState<Board[]>([]);
+  const [boardId, setBoardId] = useState("");
+  const [boardName, setBoardName] = useState("Новое расследование");
+  const [scene, setScene] = useState<Scene>(EMPTY_SCENE);
+  const [userId, setUserId] = useState("");
+  const [status, setStatus] = useState("Личная доска");
+  const [loading, setLoading] = useState(false);
+  const apiRef = useRef<any>(null);
+  const channelRef = useRef<any>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const remoteUpdateRef = useRef(false);
+  const sceneRef = useRef<Scene>(EMPTY_SCENE);
+
+  useEffect(() => {
+    sceneRef.current = scene;
+  }, [scene]);
+
+  useEffect(() => {
+    let alive = true;
+    const loadAccount = async () => {
+      if (!supabase) {
+        setStatus("Supabase не настроен — доступен локальный режим");
+        return;
+      }
+      const { data, error } = await supabase.auth.getUser();
+      if (!alive) return;
+      if (error || !data.user) {
+        setStatus("Войди в аккаунт, чтобы открыть онлайн-доски");
+        return;
+      }
+      setUserId(data.user.id);
+      const { data: rows, error: boardsError } = await supabase
+        .from("boards")
+        .select("id,name,owner_id")
+        .order("created_at", { ascending: false });
+      if (!alive) return;
+      if (boardsError) {
+        setStatus("Не удалось загрузить список досок: " + boardsError.message);
+        return;
+      }
+      const list = (rows || []) as Board[];
+      setBoards(list);
+      if (list.length) setBoardId(list[0].id);
+      setStatus("Аккаунт подключён");
+    };
+    void loadAccount();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mode === "local") {
+      const local = getStoredScene();
+      setScene(local);
+      setStatus("Личная доска сохраняется на этом устройстве");
+      return;
+    }
+    if (!supabase || !boardId) {
+      setScene(EMPTY_SCENE);
+      return;
+    }
+
+    let alive = true;
+    const board = boardId;
+    setLoading(true);
+    setStatus("Загружаем онлайн-доску…");
+
+    const channel = supabase
+      .channel("excalidraw-board-" + board, {
+        config: { broadcast: { self: false } },
+      })
+      .on("broadcast", { event: "scene" }, ({ payload }: any) => {
+        if (!alive || !payload?.scene || payload.userId === userId) return;
+        const incoming = payload.scene as Scene;
+        remoteUpdateRef.current = true;
+        sceneRef.current = incoming;
+        setScene(incoming);
+        apiRef.current?.updateScene({
+          elements: incoming.elements,
+          appState: incoming.appState,
+          captureUpdate: "NEVER",
+        });
+        apiRef.current?.addFiles(Object.values(incoming.files || {}));
+        setTimeout(() => {
+          remoteUpdateRef.current = false;
+        }, 0);
+        setStatus("Получены изменения участника");
+      })
+      .subscribe((state: string) => {
+        if (state === "SUBSCRIBED" && alive) setStatus("Онлайн-соединение активно");
+        if ((state === "CHANNEL_ERROR" || state === "TIMED_OUT") && alive) {
+          setStatus("Проблема соединения с Realtime");
+        }
+      });
+    channelRef.current = channel;
+
+    void (async () => {
+      const { data, error } = await supabase
+        .from("board_items")
+        .select("data")
+        .eq("id", board)
+        .eq("board_id", board)
+        .maybeSingle();
+      if (!alive) return;
+      if (error) {
+        setStatus("Не удалось загрузить холст: " + error.message);
+        setLoading(false);
+        return;
+      }
+      const stored = data?.data;
+      const next: Scene =
+        stored?.kind === "excalidraw-scene"
+          ? { elements: stored.elements || [], appState: stored.appState || {}, files: stored.files || {} }
+          : EMPTY_SCENE;
+      sceneRef.current = next;
+      setScene(next);
+      setLoading(false);
+      setStatus("Онлайн-соединение активно");
+    })();
+
+    return () => {
+      alive = false;
+      if (channelRef.current === channel) channelRef.current = null;
+      void supabase.removeChannel(channel);
+    };
+  }, [mode, boardId, userId]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, []);
+
+  const persistScene = useCallback(
+    (next: Scene) => {
+      sceneRef.current = next;
+      if (mode === "local") {
+        try {
+          localStorage.setItem(LOCAL_SCENE_KEY, JSON.stringify(next));
+          setStatus("Все изменения сохранены локально");
+        } catch {
+          setStatus("Не удалось сохранить доску в браузере");
+        }
+        return;
+      }
+      if (!supabase || !boardId || !userId || remoteUpdateRef.current) return;
+
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(async () => {
+        const payload = {
+          kind: "excalidraw-scene",
+          elements: next.elements,
+          appState: next.appState,
+          files: next.files,
+        };
+        const { error } = await supabase
+          .from("board_items")
+          .upsert(
+            {
+              id: boardId,
+              board_id: boardId,
+              data: payload,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "id" },
+          );
+        if (error) {
+          setStatus("Ошибка сохранения: " + error.message);
+          return;
+        }
+        await channelRef.current?.send({
+          type: "broadcast",
+          event: "scene",
+          payload: { scene: next, userId },
+        });
+        setStatus("Синхронизировано");
+      }, 650);
+    },
+    [mode, boardId, userId],
+  );
+
+  const handleChange = useCallback(
+    (elements: readonly any[], appState: any, files: any) => {
+      if (remoteUpdateRef.current) return;
+      const next = sceneForStorage([...elements], appState, files);
+      persistScene(next);
+    },
+    [persistScene],
+  );
+
+  const createBoard = async () => {
+    if (!supabase || !userId) {
+      setStatus("Сначала войди в аккаунт");
+      return;
+    }
+    const name = boardName.trim() || "Новое расследование";
+    const { data, error } = await supabase
+      .from("boards")
+      .insert({ name, owner_id: userId })
+      .select("id,name,owner_id")
+      .single();
+    if (error) {
+      setStatus("Не удалось создать доску: " + error.message);
+      return;
+    }
+    const created = data as Board;
+    setBoards((current) => [created, ...current]);
+    setBoardId(created.id);
+    setMode("online");
+    setStatus("Онлайн-доска создана");
+  };
+
+  const switchMode = (next: "local" | "online") => {
+    if (next === "online" && !userId) {
+      setStatus("Для онлайн-доски войди в аккаунт");
+      return;
+    }
+    setMode(next);
+  };
+
+  return (
+    <main className="board-shell">
+      <header className="board-header">
+        <a className="board-brand" href="/board" aria-label="The Double — доска">
+          <span className="board-brand-mark">D</span>
+          <span>THE DOUBLE</span>
+        </a>
+        <div className="board-heading">
+          <strong>Доска расследования</strong>
+          <span>{mode === "local" ? "Личное пространство" : "Совместная работа"}</span>
+        </div>
+        <div className="board-mode-switch">
+          <button className={mode === "local" ? "active" : ""} onClick={() => switchMode("local")}>
+            Локальная
+          </button>
+          <button className={mode === "online" ? "active" : ""} onClick={() => switchMode("online")}>
+            Онлайн
+          </button>
+        </div>
+        {mode === "online" && (
+          <>
+            <select
+              aria-label="Выбрать доску"
+              value={boardId}
+              onChange={(event) => setBoardId(event.target.value)}
+            >
+              <option value="">Выбери доску</option>
+              {boards.map((board) => (
+                <option key={board.id} value={board.id}>{board.name}</option>
+              ))}
+            </select>
+            <input
+              className="board-name-input"
+              value={boardName}
+              onChange={(event) => setBoardName(event.target.value)}
+              aria-label="Название новой доски"
+              placeholder="Название доски"
+            />
+            <button className="board-create-button" onClick={createBoard}>＋ Создать</button>
+          </>
+        )}
+        <span className="board-status"><i />{loading ? "Загрузка…" : status}</span>
+      </header>
+      <section className="board-canvas">
+        <Excalidraw
+          key={mode + ":" + (mode === "online" ? boardId : "local")}
+          excalidrawAPI={(api: any) => {
+            apiRef.current = api;
+            const current = sceneRef.current;
+            if (current.elements.length) {
+              api.updateScene({ elements: current.elements, appState: current.appState, captureUpdate: "NEVER" });
+              api.addFiles(Object.values(current.files || {}));
+            }
+          }}
+          initialData={scene}
+          onChange={handleChange}
+          theme="dark"
+          name="The Double — Investigation Board"
+          langCode="ru-RU"
+          gridModeEnabled
+          UIOptions={{
+            canvasActions: {
+              loadScene: true,
+              saveToActiveFile: true,
+              export: { saveFileToDisk: true },
+              toggleTheme: true,
+              changeViewBackgroundColor: true,
+            },
+          }}
+        />
+      </section>
+    </main>
+  );
 }
