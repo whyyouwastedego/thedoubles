@@ -176,6 +176,12 @@ export default function BoardWorkspace() {
           : EMPTY_SCENE;
       sceneRef.current = next;
       setScene(next);
+      apiRef.current?.updateScene({
+        elements: next.elements,
+        appState: next.appState,
+        captureUpdate: "NEVER",
+      });
+      apiRef.current?.addFiles(Object.values(next.files || {}));
       setLoading(false);
       setStatus("Онлайн-соединение активно");
     })();
